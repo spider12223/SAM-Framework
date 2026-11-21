@@ -314,6 +314,7 @@ namespace
 	SAMNet::HelloHook s_uiHello(&uiHello);
 	SAMNet::ClearHook s_uiClear(&uiClear);
 	SAMNet::AllowEvent s_allowClick("ui.on_click");
+	SAMNet::AllowEvent s_allowRightClick("ui.on_right_click");
 	SAMNet::AllowEvent s_allowSelect("ui.on_select");
 	SAMNet::AllowEvent s_allowSubmit("ui.on_submit");
 
@@ -342,10 +343,10 @@ namespace
 	// the host, which fires it with player = this client -- after the panel report, so the host's copy
 	// of what is open and typed is already current when a handler reads it. Everywhere else it fires
 	// here, carrying the clicking player like every other player event.
-	// `button` ("left" / "right") and `shift` (1 / 0) go only into ui.on_click; the other events
-	// pass nullptr and carry the fields they always did.
+	// `shift` (1 / 0) goes only into the two click events; the others pass -1 and carry the fields
+	// they always did.
 	void fireUi(const char* name, const std::string& ns, const std::string& panel,
-		const std::string& widget, const std::string& value, const char* button = nullptr, int shift = 0)
+		const std::string& widget, const std::string& value, int shift = -1)
 	{
 		if ( multiplayer == CLIENT )
 		{
@@ -355,14 +356,14 @@ namespace
 			f.addStr("panel", panel);
 			f.addStr("widget", widget);
 			f.addStr("value", value);
-			if ( button ) { f.addStr("button", button); f.addInt("shift", shift); }
+			if ( shift >= 0 ) { f.addInt("shift", shift); }
 			if ( SAMNet::sendEventToHost(name, f) ) { return; }
 		}
 		DispatchGuard g;
 		SamEvent ev(name);
 		ev.i("player", (long long)localClicker());
 		ev.s("mod", ns).s("panel", panel).s("widget", widget).s("value", value);
-		if ( button ) { ev.s("button", button).i("shift", shift); }
+		if ( shift >= 0 ) { ev.i("shift", shift); }
 		ev.fire();
 	}
 
@@ -377,14 +378,16 @@ namespace
 	{
 		std::string ns, panel, id;
 		if ( !parseWidgetName(b.getName() ? b.getName() : "", ns, panel, id) ) { return; }
-		fireUi("ui.on_click", ns, panel, id, "", "left", shiftHeld());
+		fireUi("ui.on_click", ns, panel, id, "", shiftHeld());
 	}
 
-	// Barony's Button answers only the left mouse button, so a right-click (or a controller's
-	// alternate action) on a mod's button is caught here, once a frame. Only over a S.A.M button:
-	// anywhere else the input is left alone and reaches the game as it always did.
+	// Barony's Button answers only the left mouse button, so a right-click on a mod's button (or a
+	// controller's alternate action on the one it has focused) is caught here, once a frame. It is
+	// its own event, ui.on_right_click: a mod that never asked for it sees nothing new. Only over a
+	// S.A.M button: anywhere else the input is left alone and reaches the game as it always did.
 	void rightClickSamButtons(Frame* r)
 	{
+		Input& in = Input::inputs[localClicker()];
 		for ( const auto& kv : s_panels )
 		{
 			const Panel& p = kv.second;
@@ -395,13 +398,14 @@ namespace
 			{
 				if ( w.kind != UiWidget::BUTTON ) { continue; }
 				Button* b = f->findButton(widgetName(p.ns, p.id, w.id).c_str());
-				if ( !b || !b->isHighlighted() ) { continue; }
-				Input& in = Input::inputs[localClicker()];
-				if ( in.consumeBinaryToggle("MenuRightClick") || in.consumeBinaryToggle("MenuAlt1") )
+				if ( !b ) { continue; }
+				const bool mouse = b->isHighlighted() && in.consumeBinaryToggle("MenuRightClick");
+				const bool pad = !mouse && b->isSelected() && in.consumeBinaryToggle("MenuAlt1");
+				if ( mouse || pad )
 				{
-					fireUi("ui.on_click", p.ns, p.id, w.id, "", "right", shiftHeld());
+					fireUi("ui.on_right_click", p.ns, p.id, w.id, "", shiftHeld());
+					return;
 				}
-				return;   // one button can be under the cursor
 			}
 		}
 	}

@@ -2318,10 +2318,15 @@ export const SAM_EVENTS = [
   // panel, so a script can ignore panels it did not open. These are delivered to whichever
   // language the panel's owner wrote their mod in, and a mod may mix Lua and JS.
   { name: "ui.on_click", category: "Panels", cancellable: false,
-    whenFired: "the player clicks a button you placed with sam_ui_button, with the left or the right mouse button (a controller's alternate action button counts as right)",
-    payload: [{ field: "player", type: "int (who clicked)" }, { field: "mod", type: "string (owning namespace)" }, { field: "panel", type: "string" }, { field: "widget", type: "string (the button id)" }, { field: "value", type: "string (empty for a button)" }, { field: "button", type: "string (\"left\" or \"right\"; unreleased)" }, { field: "shift", type: "int (1 if a Shift key was held, else 0; unreleased)" }],
+    whenFired: "the player clicks a button you placed with sam_ui_button",
+    payload: [{ field: "player", type: "int (who clicked)" }, { field: "mod", type: "string (owning namespace)" }, { field: "panel", type: "string" }, { field: "widget", type: "string (the button id)" }, { field: "value", type: "string (empty for a button)" }, { field: "shift", type: "int (1 if a Shift key was held, else 0; nil/undefined from a game older than this field; unreleased)" }],
     gotcha: "only reachable while the panel is open with modal = true: a non-modal panel gives the player no cursor to click with. Answer the clicking player by passing .player to the panel calls (or leave the player out: inside this event it defaults to the clicker).",
     fires: "on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts." },
+  { name: "ui.on_right_click", category: "Panels", cancellable: false,
+    whenFired: "the player right-clicks a button you placed with sam_ui_button, in a panel opened with modal = true (unreleased). A controller's alternate action button on the button it has focused counts too (read in the code, not tested). A right-click anywhere else is left to the game.",
+    payload: [{ field: "player", type: "int (who clicked)" }, { field: "mod", type: "string (owning namespace)" }, { field: "panel", type: "string" }, { field: "widget", type: "string (the button id)" }, { field: "value", type: "string (always empty)" }, { field: "shift", type: "int (1 if a Shift key was held, else 0)" }],
+    gotcha: "its own event, so a mod that only handles ui.on_click is unaffected by right-clicks. Only the player with the keyboard and mouse can right-click.",
+    fires: "on the host (in singleplayer, locally), with player = who clicked. A client's right-click is sent to the host and does not fire in the client's own scripts." },
   { name: "ui.on_select", category: "Panels", cancellable: false,
     whenFired: "the player clicks a row in a list you built with sam_ui_list / sam_ui_list_add",
     payload: [{ field: "player", type: "int (who clicked)" }, { field: "mod", type: "string" }, { field: "panel", type: "string" }, { field: "widget", type: "string (the LIST's id, not the row's)" }, { field: "value", type: "string (the row_id you passed to sam_ui_list_add)" }],
