@@ -6092,7 +6092,7 @@ The engine's one value-rewrite hook: set event.amount (or use sam_modify_value) 
 
 ### `ui.on_click`
 
-Fires the player clicks a button you placed with sam_ui_button.
+Fires the player clicks a button you placed with sam_ui_button, with the left or the right mouse button (a controller's alternate action button counts as right).
 
 | field | type |
 |---|---|
@@ -6101,6 +6101,8 @@ Fires the player clicks a button you placed with sam_ui_button.
 | `panel` | string |
 | `widget` | string (the button id) |
 | `value` | string (empty for a button) |
+| `button` | string ("left" or "right"; unreleased) |
+| `shift` | int (1 if a Shift key was held, else 0; unreleased) |
 
 only reachable while the panel is open with modal = true: a non-modal panel gives the player no cursor to click with. Answer the clicking player by passing .player to the panel calls (or leave the player out: inside this event it defaults to the clicker).
 

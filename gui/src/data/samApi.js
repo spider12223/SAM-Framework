@@ -2318,8 +2318,8 @@ export const SAM_EVENTS = [
   // panel, so a script can ignore panels it did not open. These are delivered to whichever
   // language the panel's owner wrote their mod in, and a mod may mix Lua and JS.
   { name: "ui.on_click", category: "Panels", cancellable: false,
-    whenFired: "the player clicks a button you placed with sam_ui_button",
-    payload: [{ field: "player", type: "int (who clicked)" }, { field: "mod", type: "string (owning namespace)" }, { field: "panel", type: "string" }, { field: "widget", type: "string (the button id)" }, { field: "value", type: "string (empty for a button)" }],
+    whenFired: "the player clicks a button you placed with sam_ui_button, with the left or the right mouse button (a controller's alternate action button counts as right)",
+    payload: [{ field: "player", type: "int (who clicked)" }, { field: "mod", type: "string (owning namespace)" }, { field: "panel", type: "string" }, { field: "widget", type: "string (the button id)" }, { field: "value", type: "string (empty for a button)" }, { field: "button", type: "string (\"left\" or \"right\"; unreleased)" }, { field: "shift", type: "int (1 if a Shift key was held, else 0; unreleased)" }],
     gotcha: "only reachable while the panel is open with modal = true: a non-modal panel gives the player no cursor to click with. Answer the clicking player by passing .player to the panel calls (or leave the player out: inside this event it defaults to the clicker).",
     fires: "on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts." },
   { name: "ui.on_select", category: "Panels", cancellable: false,

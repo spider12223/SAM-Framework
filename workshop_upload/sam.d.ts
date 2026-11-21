@@ -2709,7 +2709,7 @@ declare global {
     | "player.on_unequip"
     /** Fires a player gains XP from a kill. Multiplayer: Fires on the host, for every player. */
     | "player.on_xp_gained"
-    /** Fires the player clicks a button you placed with sam_ui_button. Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts. */
+    /** Fires the player clicks a button you placed with sam_ui_button, with the left or the right mouse button (a controller's alternate action button counts as right). Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_click"
     /** Fires the player clicks a row in a list you built with sam_ui_list / sam_ui_list_add. Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked the row. A client's click is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_select"
