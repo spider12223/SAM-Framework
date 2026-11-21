@@ -136,6 +136,25 @@ can be that late), it fails with `no_answer`. Either way an answer that still co
 leaves gives `player_gone`, and a new run drops the question with no event; those are the cases
 where "nothing is lost" does not hold.
 
+## Keeping gear on (unreleased)
+
+Barony's ally AI picks up gear it rates higher than what it wears and throws the old item on the floor. A mod that
+dressed an ally can stop that for one slot:
+
+```lua
+sam_monster_lock_slot(uid, "helmet", true)    -- the ally keeps this helmet
+sam_monster_lock_slot(uid, "helmet", false)   -- back to Barony's own choices
+```
+
+The lock is Barony's own rule for an item a player handed over (the same rule it applies to cursed gear), so it is on
+the item, not the slot: an item that leaves the slot through `sam_monster_equip_item`, `sam_monster_unequip_to_inventory`
+or `sam_take_item_from_ally` comes out unlocked, anything put on with `sam_monster_equip_item` starts unlocked, and an
+empty slot cannot be locked (`empty_slot`). Barony itself leaves the flag unset on items it makes, so gear an ally had
+before any mod touched it can read as locked at random (tested: most of a fresh monster's gear did); locking or
+unlocking it sets it for certain. A worn item's
+`locked` shows in `sam_monster_get_inventory`. The game does not save it: after a load every slot is unlocked, so a mod
+that wants a lock to last keeps its own record and locks again.
+
 ## Turning it off
 
 Nothing here changes a game that never calls it, and nothing is sent to a client unless a mod calls

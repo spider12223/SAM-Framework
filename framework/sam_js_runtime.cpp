@@ -6878,6 +6878,24 @@ namespace
 #endif
 	}
 
+	// sam_monster_lock_slot(uid, slot, locked) -> { ok, reason, text } | undefined without the flag.
+	JSValue js_sam_monster_lock_slot(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		std::string slot;
+		bool locked = false;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_monster_lock_slot") ) { return JS_UNDEFINED; }
+		if ( !samJsReqStr(ctx, argc, argv, 1, "sam_monster_lock_slot", &slot) ) { return JS_UNDEFINED; }
+		if ( !samBoolReqJs(ctx, argc, argv, 2, "sam_monster_lock_slot", &locked) ) { return JS_UNDEFINED; }
+#ifdef SAM_JS_HAVE_BARONY
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::lockSlot(id, slot, locked)));
+#else
+		return JS_UNDEFINED;
+#endif
+	}
+
 	// sam_give_item_to_ally(player, uid, item_uid, [count]) -> { ok, reason, text, ticket } | undefined.
 	JSValue js_sam_give_item_to_ally(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -9415,6 +9433,7 @@ namespace
 		samJsRegister(ctx, g, "sam_monster_can_equip", js_sam_monster_can_equip, 3);
 		samJsRegister(ctx, g, "sam_monster_equip_item", js_sam_monster_equip_item, 3);
 		samJsRegister(ctx, g, "sam_monster_unequip_to_inventory", js_sam_monster_unequip_to_inventory, 2);
+		samJsRegister(ctx, g, "sam_monster_lock_slot", js_sam_monster_lock_slot, 3);
 		samJsRegister(ctx, g, "sam_give_item_to_ally", js_sam_give_item_to_ally, 4);
 		samJsRegister(ctx, g, "sam_take_item_from_ally", js_sam_take_item_from_ally, 4);
 		samJsRegister(ctx, g, "sam_party_get_info", js_sam_party_get_info, 1);

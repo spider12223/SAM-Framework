@@ -2790,6 +2790,23 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
+	// sam_monster_lock_slot(uid, slot, locked) -> { ok, reason, text }, or nil without the flag.
+	int lua_sam_monster_lock_slot(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+		const char* slot = luaL_checkstring(Ls, 2);
+		bool locked = false;
+		if ( !samBoolReq(Ls, 3, "sam_monster_lock_slot", &locked) ) { lua_pushnil(Ls); return 1; }
+#ifdef SAM_LUA_HAVE_BARONY
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::lockSlot(id, slot, locked)));
+#else
+		(void)uid; (void)slot; (void)locked;
+		lua_pushnil(Ls); return 1;
+#endif
+	}
+
 	// sam_give_item_to_ally(player, uid, item_uid, [count]) -> { ok, reason, text, ticket }.
 	int lua_sam_give_item_to_ally(lua_State* Ls)
 	{
@@ -11330,6 +11347,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_monster_can_equip", lua_sam_monster_can_equip);
 		samLuaRegister(L, "sam_monster_equip_item", lua_sam_monster_equip_item);
 		samLuaRegister(L, "sam_monster_unequip_to_inventory", lua_sam_monster_unequip_to_inventory);
+		samLuaRegister(L, "sam_monster_lock_slot", lua_sam_monster_lock_slot);
 		samLuaRegister(L, "sam_give_item_to_ally", lua_sam_give_item_to_ally);
 		samLuaRegister(L, "sam_take_item_from_ally", lua_sam_take_item_from_ally);
 		samLuaRegister(L, "sam_party_get_info", lua_sam_party_get_info);

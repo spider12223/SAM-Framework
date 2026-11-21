@@ -103,6 +103,7 @@ namespace
 		row.set("identified", SamValue::boolean(it->identified));
 		row.set("equipped", SamValue::boolean(worn));
 		row.set("appearance", SamValue::integer((long long)it->appearance));
+		if ( worn ) { row.set("locked", SamValue::boolean(it->forcedPickupByPlayer)); }
 		return row;
 	}
 
@@ -568,8 +569,15 @@ namespace SAMAllyItems
 		// what the slot points to; what was worn comes back to the list.
 		Item* occupant = *slotPtr;
 		removeFromPockets(item);
+		// Barony never sets this flag when it makes an item (newItem leaves it as it finds the
+		// memory), so whatever a mod puts on starts unlocked: the lock is sam_monster_lock_slot's alone.
+		item->forcedPickupByPlayer = false;
 		*slotPtr = item;
-		if ( occupant && occupant != item && !occupant->node ) { addToPockets(s, occupant); }
+		if ( occupant && occupant != item )
+		{
+			occupant->forcedPickupByPlayer = false;   // a lock stays with the slot's wearer, not the item
+			if ( !occupant->node ) { addToPockets(s, occupant); }
+		}
 		return r;
 	}
 
@@ -585,7 +593,24 @@ namespace SAMAllyItems
 		if ( !canUnequipQuiet(item, s) ) { return refuse("cursed", "It is cursed and will not come off."); }
 		if ( !item->node && pocketsFull(s) ) { return refuse("pockets_full", "Its pockets are full."); }
 		*slotPtr = nullptr;
+		item->forcedPickupByPlayer = false;
 		if ( !item->node ) { addToPockets(s, item); }
+		Result ok;
+		ok.ok = true;
+		return ok;
+	}
+
+	// Barony's ally AI never swaps out a worn item marked as handed over by a player (the same rule
+	// it applies to cursed gear), so the lock is that flag. Not saved by the game: a load drops it.
+	Result lockSlot(std::uint32_t uid, const std::string& slot, bool locked)
+	{
+		Stat* s = nullptr;
+		if ( !monsterOf(uid, &s) ) { return refuse("no_monster", "That is not a monster."); }
+		if ( leaderOf(uid) < 0 ) { return refuse("no_ally", "That monster is not following anyone."); }
+		Item** slotPtr = slotPointer(s, slot);
+		if ( !slotPtr ) { return refuse("bad_slot", "There is no such slot."); }
+		if ( !*slotPtr ) { return refuse("empty_slot", "Nothing is worn there."); }
+		(*slotPtr)->forcedPickupByPlayer = locked;
 		Result ok;
 		ok.ok = true;
 		return ok;
@@ -626,6 +651,7 @@ namespace SAMAllyItems
 			Item* item = findIn(t.give ? &stats[t.player]->inventory : &as->inventory, t.itemUid);
 			if ( !item ) { fail(o, !t.give && findWorn(as, t.itemUid) ? "equipped" : "item_gone"); return; }
 			if ( t.give ? itemIsEquipped(item, t.player) : isWorn(as, item) ) { fail(o, "equipped"); return; }
+			if ( !t.give ) { item->forcedPickupByPlayer = false; }   // a lock never travels to a backpack
 			if ( t.count > item->count || t.count <= 0 ) { fail(o, "bad_count"); return; }
 			const bool whole = t.count == item->count;
 
