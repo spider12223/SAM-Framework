@@ -499,9 +499,12 @@ namespace
 
 		if ( v.kind == UiWidget::ITEM )
 		{
-			// A S.A.M button (same callback, same right-click) with pictures over it. Panel images
-			// draw before buttons unless ontop: the outline sits behind the button and shows 2px
-			// around it; the icon and the corner picture sit on top. The parts' names end in
+			// A S.A.M button (same callback, same right-click) with pictures under it. Frame::draw
+			// paints plain images, then fields, then buttons, and only then on-top fields: so the
+			// outline, a dark backing, the icon and the corner picture are plain images (drawn in
+			// this creation order), the Button on top of them is see-through and only tints on
+			// hover, and the count is an on-top Field that lands above the icon. (On-top images
+			// would come after on-top fields and hide the count.) The parts' names end in
 			// kRowSep + a letter, which parseWidgetName never sees: only the Button routes a click.
 			auto picture = [&](const char* suffix, SDL_Rect pos, Uint32 col, const std::string& path, bool ontop)
 			{
@@ -509,8 +512,8 @@ namespace
 				Frame::image_t* im = panelFrame->findImage(n.c_str());
 				if ( !im )
 				{
-					if ( path.empty() ) { return; }
-					im = panelFrame->addImage(pos, col, path.c_str(), n.c_str());
+					// Always created (hidden when empty) so the draw order stays o, b, i, c.
+					im = panelFrame->addImage(pos, col, path.empty() ? "images/system/white.png" : path.c_str(), n.c_str());
 					if ( !im ) { return; }
 				}
 				im->pos = pos;
@@ -521,6 +524,7 @@ namespace
 			};
 			picture("o", SDL_Rect{ v.x - 2, v.y - 2, v.w + 4, v.h + 4 }, v.outline,
 				v.outline ? "images/system/white.png" : "", false);
+			picture("b", SDL_Rect{ v.x, v.y, v.w, v.h }, makeColor(10, 9, 8, 255), "images/system/white.png", false);
 			Button* b = panelFrame->findButton(wn.c_str());
 			if ( !b )
 			{
@@ -530,13 +534,13 @@ namespace
 			}
 			b->setSize(SDL_Rect{ v.x, v.y, v.w, v.h });
 			b->setText("");
-			// Opaque, so the outline behind it shows only at the edge.
-			b->setColor(makeColor(10, 9, 8, 255));
-			b->setHighlightColor(makeColor(60, 52, 40, 255));
+			// See-through: the backing image is the background; the hover tint draws over the icon.
+			b->setColor(makeColor(0, 0, 0, 0));
+			b->setHighlightColor(makeColor(255, 235, 190, 70));
 			const Uint32 white = makeColor(255, 255, 255, 255);
-			picture("i", SDL_Rect{ v.x + 2, v.y + 2, v.w - 4, v.h - 4 }, white, itemIconPath(v.look), true);
+			picture("i", SDL_Rect{ v.x + 2, v.y + 2, v.w - 4, v.h - 4 }, white, itemIconPath(v.look), false);
 			const int cs = std::max(8, std::min(v.w, v.h) / 3);
-			picture("c", SDL_Rect{ v.x + v.w - cs - 1, v.y + v.h - cs - 1, cs, cs }, white, v.corner, true);
+			picture("c", SDL_Rect{ v.x + v.w - cs - 1, v.y + v.h - cs - 1, cs, cs }, white, v.corner, false);
 			// The count: bottom-right, or bottom-left while the corner picture is there.
 			const std::string nn = wn + std::string(1, kRowSep) + "n";
 			Field* f = panelFrame->findField(nn.c_str());
