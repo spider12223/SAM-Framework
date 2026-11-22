@@ -35,6 +35,7 @@
 	  client -> host  EventFirst+0  USE     [u32 uid][u32 type][u32 status][u32 beatitude][u32 count][u32 appearance][u8 identified]
 	  host -> client  EventFirst+0  VERDICT [u32 uid][u8 allow]
 	  host -> client  EventFirst+1  UNPING  [u32 callout key]
+	  client -> host  EventFirst+1  CLAIMED [u32 uid][u8 modifiers: 1 shift, 2 ctrl, 4 alt]   (unreleased)
 	  (on_item_identified, on_spell_learned and on_spell_failed ride SAMNet's own Event op.)
 
 -------------------------------------------------------------------------------*/
@@ -137,6 +138,24 @@ namespace SAMMpInput
 	// handler built in the host's list for that player; nothing else holds it, so free it
 	// rather than leave a phantom item in the host's list (and the host's save).
 	void dropVetoedUseCopy(int player, Item* item);
+
+	// ------------------------------------------------------------------ claimed use (unreleased)
+	//
+	// Use on your own companion opens Barony's companion menu on your own machine and never reaches
+	// the host, so a mod that wants "Shift + use" on a companion claims it at load (top-level code runs
+	// on every machine) and every machine decides for itself, at once, with no round trip.
+
+	// sam_claim_use. target "own_follower"; modifier "shift", "ctrl" or "alt". False, with a
+	// warning, for any other name. Claiming the same pair twice is fine.
+	bool claimUse(const std::string& target, const std::string& modifier);
+	// Every claim is dropped (the mods are being loaded again or unloaded).
+	void clearClaims();
+	// actplayer.cpp, where a used follower would open the companion menu. `used` is what Barony
+	// selected: a limb or the monster. True when the use is claimed: player.on_use_entity was fired
+	// (host, singleplayer) or sent to the host (client), and the caller drops the use. With no claim
+	// it returns false before reading anything. Modifiers come from the keyboard player's keyboard
+	// only (SAMTest::heldModifiers), so a gamepad press is never claimed.
+	bool takeClaimedUse(int player, Entity* used);
 
 	// player.on_before_equip, decided on the machine of the player who is equipping, before
 	// anything is equipped or sent. False = a handler refused. Nothing is said to the player: the

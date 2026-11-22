@@ -6599,6 +6599,20 @@ namespace
 		return out;
 	}
 
+	// sam_claim_use(target, modifier) -> bool. Lua twin.
+	JSValue js_sam_claim_use(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		std::string target, modifier;
+		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_claim_use", &target) ) { return JS_FALSE; }
+		if ( !samJsReqStr(ctx, argc, argv, 1, "sam_claim_use", &modifier) ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		return JS_NewBool(ctx, SAMMpInput::claimUse(target, modifier));
+#else
+		return JS_FALSE;
+#endif
+	}
+
 	// sam_register_action(id, label, default_key [, default_pad]) -> bool. JS twin.
 	JSValue js_sam_register_action(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -9421,6 +9435,7 @@ namespace
 		samJsRegister(ctx, g, "sam_get_action_binding", js_sam_get_action_binding, 2);
 		// P_SETTINGS: a mod's own rows in the Bindings page and the General tab (sam_settings.cpp).
 		samJsRegister(ctx, g, "sam_register_action", js_sam_register_action, 4);
+		samJsRegister(ctx, g, "sam_claim_use", js_sam_claim_use, 2);
 		samJsRegister(ctx, g, "sam_register_setting", js_sam_register_setting, 2);
 		samJsRegister(ctx, g, "sam_get_setting", js_sam_get_setting, 1);
 		samJsRegister(ctx, g, "sam_set_setting", js_sam_set_setting, 2);

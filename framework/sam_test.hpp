@@ -50,6 +50,8 @@ namespace SAMTest
 	//   -samtesttimeout=<seconds>   the watchdog (default 180, 0 disables it)
 	//   -samtestfloor=<n>           descend to this floor before leaving the mod to it
 	//                               (default 0, stay where the game starts)
+	//   -samtestmodifiers=<list>    stand-in for held modifier keys (unreleased): shift, ctrl, alt or
+	//                               none per entry, e.g. shift,none,shift; see heldModifiers
 	bool parseArg(const char* arg);
 
 	// Hand the test's class to the engine's own quickstart, which is the path that starts a
@@ -90,4 +92,13 @@ namespace SAMTest
 	// Wraps the value main() was going to return. Outside test mode it hands `engineCode`
 	// straight back, so a normal run still reports whatever the engine reported.
 	int overrideExitCode(int engineCode);
+
+	// ---- held modifier keys (unreleased) ----------------------------------------------
+	//
+	// The modifiers a claimed use reads (SAMMpInput::takeClaimedUse), as HELD_* bits. During a test
+	// run with -samtestmodifiers each call takes the next entry of the list (none = nothing held;
+	// past the end, nothing held), so a test can press Use with and without Shift. Otherwise it
+	// reads this machine's keyboard: either Shift, Ctrl or Alt key.
+	enum : unsigned { HELD_SHIFT = 1, HELD_CTRL = 2, HELD_ALT = 4 };
+	unsigned heldModifiers();
 }

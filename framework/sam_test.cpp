@@ -55,6 +55,10 @@ namespace
 	bool s_seedGiven = true;
 	int s_timeout = 180;
 	int s_floor = 0;
+	// -samtestmodifiers: one HELD_* mask per claimed-use decision, taken in order.
+	bool s_modifiersGiven = false;
+	std::vector<unsigned> s_modifiers;
+	std::size_t s_modifierNext = 0;
 	Uint32 s_lastDescend = 0;
 	// (from 3.14.0) -samtestprobe=<name>: one engine-level check run once the game has begun.
 	std::string s_probe;
@@ -352,6 +356,26 @@ bool parseArg(const char* arg)
 		s_probe = v;
 		return true;
 	}
+	if ( const char* v = valueOf(arg, "-samtestmodifiers=") )
+	{
+		s_modifiersGiven = true;
+		std::string list = v;
+		std::size_t start = 0;
+		while ( start <= list.size() )
+		{
+			std::size_t end = list.find(',', start);
+			if ( end == std::string::npos ) { end = list.size(); }
+			const std::string name = list.substr(start, end - start);
+			unsigned m = 0;
+			if ( name == "shift" ) { m = HELD_SHIFT; }
+			else if ( name == "ctrl" ) { m = HELD_CTRL; }
+			else if ( name == "alt" ) { m = HELD_ALT; }
+			else if ( name != "none" ) { SAM_WARN(MOD, "-samtestmodifiers: '" + name + "' is not shift, ctrl, alt or none; read as none."); }
+			s_modifiers.push_back(m);
+			start = end + 1;
+		}
+		return true;
+	}
 	return false;
 }
 
@@ -521,5 +545,22 @@ int overrideExitCode(int engineCode)
 	// and that is a worse answer than anything the test found: report it instead.
 	if ( engineCode != 0 ) { return engineCode; }
 	return s_exitCode;
+}
+
+unsigned heldModifiers()
+{
+	if ( s_active && s_modifiersGiven )
+	{
+		const unsigned m = ( s_modifierNext < s_modifiers.size() ) ? s_modifiers[s_modifierNext] : 0u;
+		SAM_INFO(MOD, "Test run: modifier entry " + std::to_string(s_modifierNext + 1) + " -> " + std::to_string(m) + ".");
+		++s_modifierNext;
+		return m;
+	}
+	auto down = [](SDL_Keycode k) { const auto it = keystatus.find(k); return it != keystatus.end() && it->second; };
+	unsigned m = 0;
+	if ( down(SDLK_LSHIFT) || down(SDLK_RSHIFT) ) { m |= HELD_SHIFT; }
+	if ( down(SDLK_LCTRL) || down(SDLK_RCTRL) ) { m |= HELD_CTRL; }
+	if ( down(SDLK_LALT) || down(SDLK_RALT) ) { m |= HELD_ALT; }
+	return m;
 }
 }

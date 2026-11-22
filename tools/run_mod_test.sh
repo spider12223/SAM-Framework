@@ -17,6 +17,7 @@ CLASS=""
 RACE=""
 SEED=""
 FLOOR=""
+MODIFIERS=""
 TIMEOUT="180"
 SIZE="640x480"
 GAME="${BARONY_DIR:-/c/Program Files (x86)/Steam/steamapps/common/Barony}"
@@ -32,6 +33,8 @@ usage() {
 	echo "  --floor <n>        take the stairs down to floor n before leaving the mod to it."
 	echo "                     Needed by any mod whose checks run on game.on_level_entered,"
 	echo "                     because the floor a new game opens on never fires it."
+	echo "  --modifiers <list> stand-in for held modifier keys, one entry per claimed-use decision"
+	echo "                     (shift, ctrl, alt or none; e.g. shift,none,shift). Past the end: nothing held."
 	echo "  --timeout <s>      watchdog, default 180. 0 disables it (do not, unattended)."
 	echo "  --size <WxH>       window size, default 640x480"
 	echo "  --game <path>      the Barony folder (or set BARONY_DIR)"
@@ -46,6 +49,7 @@ while [ $# -gt 0 ]; do
 		--race)     RACE="$2"; shift 2;;
 		--seed)     SEED="$2"; shift 2;;
 		--floor)    FLOOR="$2"; shift 2;;
+		--modifiers) MODIFIERS="$2"; shift 2;;
 		--timeout)  TIMEOUT="$2"; shift 2;;
 		--size)     SIZE="$2"; shift 2;;
 		--game)     GAME="$2"; shift 2;;
@@ -80,6 +84,7 @@ ARGS=(-samtest="$MODS" -samtesttimeout="$TIMEOUT" -windowed -size="$SIZE")
 [ -n "$SEED" ]  && ARGS+=(-samtestseed="$SEED")
 [ -n "$FLOOR" ] && ARGS+=(-samtestfloor="$FLOOR")
 [ -n "$PROBE" ] && ARGS+=(-samtestprobe="$PROBE")
+[ -n "$MODIFIERS" ] && ARGS+=(-samtestmodifiers="$MODIFIERS")
 
 echo "running $MODS (timeout ${TIMEOUT}s)..."
 started=$(date +%s)

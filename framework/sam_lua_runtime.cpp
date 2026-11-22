@@ -2496,6 +2496,21 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 	}
 #endif   // SAM_LUA_HAVE_BARONY: the three helpers above are only called under the guard
 
+	// sam_claim_use(target, modifier) -> bool. Call at top level: every machine records its own claim.
+	int lua_sam_claim_use(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const char* target = luaL_checkstring(Ls, 1);
+		const char* modifier = luaL_checkstring(Ls, 2);
+#ifdef SAM_LUA_HAVE_BARONY
+		lua_pushboolean(Ls, SAMMpInput::claimUse(target, modifier) ? 1 : 0);
+#else
+		(void)target; (void)modifier;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
 	// sam_register_action(id, label, default_key [, default_pad]) -> bool. One rebindable row in
 	// Settings > Controls > Bindings under the mod's name. The action's full name is "<ns>:<id>":
 	// what on_action_pressed carries in `action`, and what sam_is_action_held and
@@ -11335,6 +11350,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_get_action_binding", lua_sam_get_action_binding);
 		// P_SETTINGS: a mod's own rows in the Bindings page and the General tab (sam_settings.cpp).
 		samLuaRegister(L, "sam_register_action", lua_sam_register_action);
+		samLuaRegister(L, "sam_claim_use", lua_sam_claim_use);
 		samLuaRegister(L, "sam_register_setting", lua_sam_register_setting);
 		samLuaRegister(L, "sam_get_setting", lua_sam_get_setting);
 		samLuaRegister(L, "sam_set_setting", lua_sam_set_setting);

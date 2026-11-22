@@ -629,6 +629,13 @@ for whom. The rules that matter most:
   handler it is works in the host's game and in a joiner's alike, because it draws on the machine
   the handler is running on; `sam_message` is a **host** function and is refused in a joiner's
   game, so it is the wrong tool here even though it reads like the right one.
+- `player.on_use_entity` (unreleased) fires on the host, only for a use some mod claimed with
+  `sam_claim_use` (Shift, Ctrl or Alt plus Use on the player's own follower). Call `sam_claim_use` at
+  top level: that code runs on every machine, so each game skips Barony's companion menu for its own
+  player at once, with no wait. A joiner's game sends the use to the host, which checks that the player
+  still leads that monster before firing. The keys come from the keyboard, so only the player with the
+  keyboard can make a claimed use, and a controller's Use never is one. A game where no mod claimed
+  anything sends nothing and opens the menu as before.
 - `player.on_item_identified`, `player.on_spell_learned` and `player.on_spell_failed` (reason
   `not_enough_mana`) fire on the host for every player, as reported by each joiner's game. A
   joiner without S.A.M reports nothing.
