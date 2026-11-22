@@ -7,6 +7,7 @@
 --
 --   1. the claim and its refusals (top level, as a real mod would claim);
 --   2. a human B follows player 0, one tile ahead; player 0 faces it and presses Use: the event fires with Shift;
+--      and fires it exactly once (counted over the 50 ticks after the press);
 --   3. Use on B again, no modifier this time: nothing fires;
 --   4. B is moved aside and a wild goblin W stands one tile ahead; Use with Shift: nothing fires.
 
@@ -20,6 +21,7 @@ end
 
 local b, w
 local got = nil
+local gotCount = 0   -- events since the last Use press
 local stage, ticksLeft = 0, nil
 
 local function show(e)
@@ -54,6 +56,7 @@ end
 
 local function useB()
 	got = nil
+	gotCount = 0
 	sam_log("B " .. tostring(b) .. " leader " .. tostring(b and sam_get_follower_leader(b)))
 	face(b)
 	sam_press_input(0, "Use")
@@ -62,6 +65,7 @@ end
 local function afterShiftUse()
 	check("Shift + use on your companion fires the event", got and got.player == 0 and got.uid == b
 		and got.target == "own_follower" and got.shift == 1 and got.ctrl == 0 and got.alt == 0, show(got))
+	check("Shift + use fires the event exactly once", gotCount == 1, gotCount .. " events in 50 ticks")
 	useB()
 end
 
@@ -90,6 +94,7 @@ function on_event(e)
 	if e.name == "game.on_game_start" and e.player == 0 and stage == 0 then
 		stage, ticksLeft = 1, 50
 	elseif e.name == "player.on_use_entity" then
+		gotCount = gotCount + 1
 		got = { player = e.player, uid = e.uid, target = e.target, shift = e.shift, ctrl = e.ctrl, alt = e.alt }
 	end
 end
