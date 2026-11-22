@@ -1025,6 +1025,28 @@ bool SAMUi::itemLookOfUid(std::uint32_t uid, ItemLook& out)
 #endif
 }
 
+std::string SAMUi::itemRowWire(double uid)
+{
+#ifdef SAM_UI_HAVE_ENGINE
+	ItemLook look;
+	if ( uid >= 1 && uid <= 4294967295.0 ) { itemLookOfUid((std::uint32_t)uid, look); }
+	SAMNet::Writer w;
+	auto key = [&w](const char* k) { w.u8(SAMNet::Tag::Str); w.str16(k); };
+	w.u8(SAMNet::Tag::Map);
+	w.u16(6);
+	key("type");       w.u8(SAMNet::Tag::Int); w.i64(look.type);
+	key("appearance"); w.u8(SAMNet::Tag::Int); w.i64(look.appearance);
+	key("identified"); w.u8(look.identified ? SAMNet::Tag::True : SAMNet::Tag::False);
+	key("beatitude");  w.u8(SAMNet::Tag::Int); w.i64(look.beatitude);
+	key("status");     w.u8(SAMNet::Tag::Int); w.i64(look.status);
+	key("count");      w.u8(SAMNet::Tag::Int); w.i64(look.count);
+	return std::move(w.buf);
+#else
+	(void)uid;
+	return std::string();
+#endif
+}
+
 bool SAMUi::list(const std::string& ns, const std::string& panel, const std::string& id,
 	int x, int y, int w, int h)
 {

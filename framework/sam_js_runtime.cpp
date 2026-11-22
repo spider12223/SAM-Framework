@@ -294,28 +294,7 @@ namespace
 		return JS_UNDEFINED;
 	}
 
-	// sam_ui_item_button is the one call whose argument 7 may be an item's uid. A uid names an item
-	// on THIS machine, and the screen it is forwarded to cannot find a companion's item by it, so the
-	// host sends the item's row instead (the same six keys the body reads). An unknown uid is a row
-	// with type = -1, an empty slot. Used by the Lua and JS encoders alike.
-	int samItemRowArgFor(const std::string& name) { return name == "sam_ui_item_button" ? 7 : 0; }
-
-	void samWriteItemRow(SAMNet::Writer& w, double uid)
-	{
-		SAMUi::ItemLook look;
-		if ( uid >= 1 && uid <= 4294967295.0 ) { SAMUi::itemLookOfUid((std::uint32_t)uid, look); }
-		auto key = [&w](const char* k) { w.u8(SAMNet::Tag::Str); w.str16(k); };
-		w.u8(SAMNet::Tag::Map);
-		w.u16(6);
-		key("type");       w.u8(SAMNet::Tag::Int); w.i64(look.type);
-		key("appearance"); w.u8(SAMNet::Tag::Int); w.i64(look.appearance);
-		key("identified"); w.u8(look.identified ? SAMNet::Tag::True : SAMNet::Tag::False);
-		key("beatitude");  w.u8(SAMNet::Tag::Int); w.i64(look.beatitude);
-		key("status");     w.u8(SAMNet::Tag::Int); w.i64(look.status);
-		key("count");      w.u8(SAMNet::Tag::Int); w.i64(look.count);
-	}
-
-	// See samLuaEncodeArgs.
+	// See samLuaEncodeArgs; `itemRowArg` is written as SAMUi::itemRowWire builds it, the same bytes.
 	bool samJsEncodeArgs(JSContext* ctx, int argc, JSValueConst* argv, int dropFrom, int replaceArg, long long replaceValue, std::string& out, std::string& err, int itemRowArg = 0)
 	{
 		SAMNet::Writer w;
@@ -330,7 +309,7 @@ namespace
 			{
 				double u = 0.0;
 				JS_ToFloat64(ctx, &u, argv[i - 1]);
-				samWriteItemRow(w, u);
+				w.buf += SAMUi::itemRowWire(u);
 				continue;
 			}
 			std::string why;
@@ -514,7 +493,7 @@ namespace
 			case SAMNet::Route::Forward:
 			{
 				std::string args, err;
-				if ( !samJsEncodeArgs(ctx, argc, argv, opt ? (int)c->arg : 0, remoteItem ? (int)c->arg : 0, (long long)ownerUid, args, err, samItemRowArgFor(name)) )
+				if ( !samJsEncodeArgs(ctx, argc, argv, opt ? (int)c->arg : 0, remoteItem ? (int)c->arg : 0, (long long)ownerUid, args, err, SAMUi::itemRowArgOf(name)) )
 				{
 					SAMNet::warnOnce(name + "|encode", name + ": cannot be sent to player " + std::to_string(d.player) + "'s machine: " + err + ".");
 					return samJsRefusal(ctx, c->refusal, false);
@@ -542,7 +521,7 @@ namespace
 							continue;
 						}
 						std::string args, err;
-						if ( samJsEncodeArgs(ctx, argc, argv, 0, (int)c->arg, p, args, err, samItemRowArgFor(name)) ) { SAMNet::forwardCall(p, 'J', g_currentNs, name, args); }
+						if ( samJsEncodeArgs(ctx, argc, argv, 0, (int)c->arg, p, args, err, SAMUi::itemRowArgOf(name)) ) { SAMNet::forwardCall(p, 'J', g_currentNs, name, args); }
 					}
 					// This machine runs it for its own player: the same arguments with the
 					// player swapped for ours.
@@ -551,7 +530,7 @@ namespace
 					return fn(ctx, this_val, argc, mine.data());
 				}
 				std::string args, err;
-				if ( samJsEncodeArgs(ctx, argc, argv, opt ? (int)c->arg : 0, 0, 0, args, err, samItemRowArgFor(name)) )
+				if ( samJsEncodeArgs(ctx, argc, argv, opt ? (int)c->arg : 0, 0, 0, args, err, SAMUi::itemRowArgOf(name)) )
 				{
 					SAMNet::forwardCallToAll('J', g_currentNs, name, args, c->kind == SAMNet::Kind::All);
 				}

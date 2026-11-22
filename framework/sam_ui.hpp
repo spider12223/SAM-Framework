@@ -132,6 +132,16 @@ namespace SAMUi
 	// False when nothing has that uid.
 	bool itemLookOfUid(std::uint32_t uid, ItemLook& out);
 
+	// The wire form (S.A.M's network encoding, one Map value) of the row for item `uid`: type,
+	// appearance, identified, beatitude, status, count. An unknown uid gives type = -1. The one place
+	// both script runtimes get it from, so Lua and JS clients are sent the same bytes. Empty string
+	// when built without the engine.
+	std::string itemRowWire(double uid);
+
+	// Which argument (1-based) of the named script function is an item that a forwarded call must carry
+	// as a row (see itemRowWire); 0 when none. Only sam_ui_item_button, its 7th.
+	inline int itemRowArgOf(const std::string& fn) { return fn == "sam_ui_item_button" ? 7 : 0; }
+
 	// A scrolling, clickable list. This is the widget a browser is made of: 200 items you can
 	// scroll and pick from. Clicking a row fires ui.on_select with the row's id in .value.
 	//
