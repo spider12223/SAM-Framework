@@ -75,8 +75,8 @@ namespace
 	void setLockMask(Stat* s, unsigned mask)
 	{
 		if ( mask == 0 ) { s->attributes.erase("samlk"); return; }
-		char hex[8];
-		snprintf(hex, sizeof(hex), "%x", mask);
+		std::string hex;   // lower-case hex, no leading zeros (the mask is at most 10 bits)
+		for ( ; mask; mask >>= 4 ) { hex.insert(hex.begin(), "0123456789abcdef"[mask & 0xFu]); }
 		s->attributes["samlk"] = hex;
 	}
 

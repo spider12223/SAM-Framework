@@ -6,8 +6,10 @@
 --   2. the refusals; B's helmet slot is locked, C's is not; an iron helm lands next to each;
 --   3. ten seconds later C has swapped (the control) and B has not; unlock, and unequip, clear the lock;
 --   4. a second helm equipped over a locked one keeps the slot locked, and so does the first one put back;
---   5. down one floor: B's slot is still locked, C's still is not; emptying B's slot drops its lock;
---   6. none of six freshly spawned monsters' own gear reads as locked.
+--   5. down one floor: B's slot is still locked, C's still is not; an iron helm dropped next to B is not swapped in
+--      (this is what fails without reapplyLocks); emptying B's slot drops its lock;
+--   6. none of six freshly spawned monsters' own gear reads as locked (the locked field only: the engine flag fix
+--      is proved by running the engine, not by this check).
 --
 -- The floor change needs a longer watchdog: tools/run_mod_test.sh GearLockTest --timeout 300
 
@@ -98,17 +100,33 @@ local function floorChange()
 	sam_travel_to_level(1)
 end
 
-local function newFloor()
-	-- uids change on a floor change: find player 0's followers again
+-- uids change on a floor change: find player 0's followers again
+local function followersNow()
 	local b2, c2
 	for _, uid in ipairs(sam_get_nearby_entities(0, 20) or {}) do
 		if sam_get_follower_leader(uid) == 0 then
 			if worn(uid).name == "leather_helm" then b2 = uid else c2 = uid end
 		end
 	end
+	return b2, c2
+end
+
+local function newFloor()
+	local b2, c2 = followersNow()
 	check("B and C came along", b2 ~= nil and c2 ~= nil, tostring(b2) .. " " .. tostring(c2))
 	check("B's helmet slot is still locked on the new floor", worn(b2).locked == true, tostring(worn(b2).locked))
 	check("C's slot is still unlocked", worn(c2).locked == false, tostring(worn(c2).name) .. " " .. tostring(worn(c2).locked))
+	if b2 then
+		-- the AI must still refuse the swap here: only reapplyLocks sets the engine flag on the new floor
+		local x, y = sam_get_position(b2)
+		check("an iron helm next to B on the new floor", sam_spawn_item(x, y, "IRON_HELM") ~= nil, x .. "," .. y)
+	end
+end
+
+local function newFloorAfterBait()
+	local b2 = followersNow()
+	check("B keeps its locked helm on the new floor", b2 ~= nil and worn(b2).name == "leather_helm" and worn(b2).locked == true,
+		tostring(b2 and worn(b2).name) .. " " .. tostring(b2 and worn(b2).locked))
 	if b2 then
 		local helm = worn(b2).uid
 		sam_monster_unequip_to_inventory(b2, "helmet")
@@ -131,13 +149,13 @@ local function noRandomLocks()
 		end
 	end
 	sam_log("worn items on fresh monsters: " .. seen .. ", read as locked by the game itself: " .. locked)
-	check("no game-made item reads as locked", locked == 0 and seen > 0, seen .. " worn, " .. locked .. " locked")
+	check("no game-made item reads as locked (guards the locked field, i.e. the slot lock; the engine flag is proved by the engine build)", locked == 0 and seen > 0, seen .. " worn, " .. locked .. " locked")
 	sam_log(string.format("GEAR LOCK RESULT: %d passed, %d FAILED", pass, fail))
 	sam_test_done(pass, fail)
 end
 
 -- { stage function, ticks to wait after it (nil: wait for the transfers it started) }
-local stages = { { setup }, { lockAndBait, 600 }, { verdict }, { replaced, 30 }, { floorChange }, { newFloor, 30 }, { noRandomLocks } }
+local stages = { { setup }, { lockAndBait, 600 }, { verdict }, { replaced, 30 }, { floorChange }, { newFloor, 600 }, { newFloorAfterBait, 30 }, { noRandomLocks } }
 
 function on_event(e)
 	if e.name == "game.on_game_start" and e.player == 0 and stage == 0 then

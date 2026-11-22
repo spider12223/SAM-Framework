@@ -139,17 +139,18 @@ where "nothing is lost" does not hold.
 ## Keeping gear on (unreleased)
 
 Barony's ally AI picks up gear it rates higher than what it wears and throws the old item on the floor. A mod that
-dressed an ally can stop that for one slot:
+dressed an ally can stop that for one slot (a player's own pickup order, given through Barony's follower menu, still
+overrides a lock):
 
 ```lua
 sam_monster_lock_slot(uid, "helmet", true)    -- the ally keeps what it wears there
 sam_monster_lock_slot(uid, "helmet", false)   -- back to Barony's own choices
 ```
 
-A lock belongs to the slot, not the item. It stays when the ally follows its player to another floor and when the game
-is saved and loaded. An item equipped into a locked slot with `sam_monster_equip_item` is kept just the same, and an item
+A lock belongs to the slot, not the item. It stays when the ally follows its player to another floor (run in game). It
+is meant to survive a save and load too: that is read in the code, not yet run in game. An item equipped into a locked slot with `sam_monster_equip_item` is kept just the same, and an item
 that leaves the slot comes out unlocked. Emptying the slot (`sam_monster_unequip_to_inventory`, or the item going away)
-drops the lock, and an empty slot cannot be locked (`empty_slot`). A worn item's `locked` in `sam_monster_get_inventory`
+drops the lock at the end of that frame, and an empty slot cannot be locked (`empty_slot`). A worn item's `locked` in `sam_monster_get_inventory`
 says whether its slot is locked.
 
 Underneath it is Barony's own rule for an item a player handed over (the same rule it applies to cursed gear): the
@@ -172,7 +173,10 @@ game (56 checks), and fails on the shipped 3.12.1 exe, which has none of these c
 half of a remote give (the item off the player at once, whole or in part) is played on player 0 by
 a test probe in the framework's own test suite, whose log check fails on the build that queued the
 destroy.
-The no-answer timeout and the matching answer are read in the code, not run.
+The no-answer timeout and the matching answer are read in the code, not run. `examples/GearLockTest` (35
+checks) also passes on a Windows build: the lock, a locked slot refusing a swap that an unlocked one allows, and the
+lock after a floor change.
 
-Not run: anything online with two machines; whether other players see an ally's new helmet after the ally is relinked or the game
+Not run: the lock after a save and load (read in the code, not watched); what a client sees of a lock (read in the code);
+anything online with two machines; whether other players see an ally's new helmet after the ally is relinked or the game
 is saved and loaded (read in the code, not watched).
