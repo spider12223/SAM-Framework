@@ -331,10 +331,31 @@ namespace
 		return 0;
 	}
 
+	// sam_ui_item_button is the one call whose argument 7 may be an item's uid. A uid names an item
+	// on THIS machine, and the screen it is forwarded to cannot find a companion's item by it, so the
+	// host sends the item's row instead (the same six keys the body reads). An unknown uid is a row
+	// with type = -1, an empty slot. Used by the Lua and JS encoders alike.
+	int samItemRowArgFor(const std::string& name) { return name == "sam_ui_item_button" ? 7 : 0; }
+
+	void samWriteItemRow(SAMNet::Writer& w, double uid)
+	{
+		SAMUi::ItemLook look;
+		if ( uid >= 1 && uid <= 4294967295.0 ) { SAMUi::itemLookOfUid((std::uint32_t)uid, look); }
+		auto key = [&w](const char* k) { w.u8(SAMNet::Tag::Str); w.str16(k); };
+		w.u8(SAMNet::Tag::Map);
+		w.u16(6);
+		key("type");       w.u8(SAMNet::Tag::Int); w.i64(look.type);
+		key("appearance"); w.u8(SAMNet::Tag::Int); w.i64(look.appearance);
+		key("identified"); w.u8(look.identified ? SAMNet::Tag::True : SAMNet::Tag::False);
+		key("beatitude");  w.u8(SAMNet::Tag::Int); w.i64(look.beatitude);
+		key("status");     w.u8(SAMNet::Tag::Int); w.i64(look.status);
+		key("count");      w.u8(SAMNet::Tag::Int); w.i64(look.count);
+	}
+
 	// Arguments 1..top for the far side, as [u8 count][values]. `dropFrom` (1-based, 0 = none)
 	// and everything after it is left out; `replaceArg` (1-based, 0 = none) is written as the
 	// integer `replaceValue` instead of what the script passed.
-	bool samLuaEncodeArgs(lua_State* Ls, int dropFrom, int replaceArg, long long replaceValue, std::string& out, std::string& err)
+	bool samLuaEncodeArgs(lua_State* Ls, int dropFrom, int replaceArg, long long replaceValue, std::string& out, std::string& err, int itemRowArg = 0)
 	{
 		SAMNet::Writer w;
 		int top = lua_gettop(Ls);
@@ -344,6 +365,7 @@ namespace
 		for ( int i = 1; i <= top; ++i )
 		{
 			if ( i == replaceArg ) { w.u8(SAMNet::Tag::Int); w.i64(replaceValue); continue; }
+			if ( i == itemRowArg && lua_type(Ls, i) == LUA_TNUMBER ) { samWriteItemRow(w, (double)lua_tonumber(Ls, i)); continue; }
 			std::string why;
 			if ( !samLuaEncode(Ls, i, w, 0, why) ) { err = "argument " + std::to_string(i) + " is " + why; return false; }
 		}
@@ -546,7 +568,7 @@ namespace
 			case SAMNet::Route::Forward:
 			{
 				std::string args, err;
-				if ( !samLuaEncodeArgs(Ls, opt ? (int)c->arg : 0, remoteItem ? (int)c->arg : 0, (long long)ownerUid, args, err) )
+				if ( !samLuaEncodeArgs(Ls, opt ? (int)c->arg : 0, remoteItem ? (int)c->arg : 0, (long long)ownerUid, args, err, samItemRowArgFor(name)) )
 				{
 					SAMNet::warnOnce(name + "|encode", name + ": cannot be sent to player " + std::to_string(d.player) + "'s machine: " + err + ".");
 					return samLuaPushRefusal(Ls, c->refusal, false);
@@ -579,14 +601,14 @@ namespace
 							continue;
 						}
 						std::string args, err;
-						if ( samLuaEncodeArgs(Ls, 0, (int)c->arg, p, args, err) ) { SAMNet::forwardCall(p, 'L', g_currentNs, name, args); }
+						if ( samLuaEncodeArgs(Ls, 0, (int)c->arg, p, args, err, samItemRowArgFor(name)) ) { SAMNet::forwardCall(p, 'L', g_currentNs, name, args); }
 					}
 					lua_pushinteger(Ls, (lua_Integer)clientnum);
 					lua_replace(Ls, (int)c->arg);
 					return fn(Ls);
 				}
 				std::string args, err;
-				if ( samLuaEncodeArgs(Ls, opt ? (int)c->arg : 0, 0, 0, args, err) )
+				if ( samLuaEncodeArgs(Ls, opt ? (int)c->arg : 0, 0, 0, args, err, samItemRowArgFor(name)) )
 				{
 					SAMNet::forwardCallToAll('L', g_currentNs, name, args, c->kind == SAMNet::Kind::All);
 				}
