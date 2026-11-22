@@ -6,7 +6,7 @@
 --   2. the refusals; B's helmet slot is locked, C's is not; an iron helm lands next to each;
 --   3. ten seconds later C has swapped (the control) and B has not; unlock, and unequip, clear the lock;
 --   4. a second helm equipped over a locked one: both come out unlocked;
---   5. logs how much of six freshly spawned monsters' own gear the game left reading as locked.
+--   5. none of six freshly spawned monsters' own gear reads as locked (the game once left the flag unset).
 
 local pass, fail = 0, 0
 local function check(name, ok, saw)
@@ -102,9 +102,8 @@ local function noRandomLocks()
 			if it.locked ~= false then locked = locked + 1 end
 		end
 	end
-	-- Not a check: Barony leaves this flag unset when it makes an item, so the gear a monster spawns
-	-- with may read as locked at random. That is the game's own behaviour, logged for the record.
 	sam_log("worn items on fresh monsters: " .. seen .. ", read as locked by the game itself: " .. locked)
+	check("no game-made item reads as locked", locked == 0 and seen > 0, seen .. " worn, " .. locked .. " locked")
 	sam_log(string.format("GEAR LOCK RESULT: %d passed, %d FAILED", pass, fail))
 	sam_test_done(pass, fail)
 end
