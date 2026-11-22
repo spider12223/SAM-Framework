@@ -16,3 +16,16 @@ down a floor: the panel must still be open and the item button still there. `loc
 How the buttons look (the item's icon, the count, the outline, the corner picture) and real clicks are not checked
 here: an unattended run cannot see the screen or move the mouse. Check those by hand.
 Ends with `sam_test_done`. On a build without `sam_ui_item_button` it stops at the first call.
+
+## Hands-on checklist
+
+Give yourself a potion you have not identified, an identified item, and a quiver of arrows. Make a panel that shows
+them with `sam_ui_item_button`, with and without `sam_ui_item_button_style` (an outline colour, then a corner image).
+
+- [ ] The icons look like the ones in Barony's inventory.
+- [ ] An unidentified potion looks unidentified.
+- [ ] Arrows show their count at the bottom right, and at the bottom left when a corner image is set.
+- [ ] The outline colour shows.
+- [ ] Left click and right click, each with and without Shift, call `ui.on_click` and `ui.on_right_click`.
+- [ ] After taking the stairs the panel is drawn again.
+- [ ] Online, from a client: all of the above, plus a companion's item on the client's own panel.
