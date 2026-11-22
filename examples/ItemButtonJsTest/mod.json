@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "itembuttonjstest",
+  "name": "Item Button JS Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.13.0",
+  "description": "The JavaScript twin of ItemButtonTest: sam_ui_item_button and sam_ui_item_button_style from a uid, from an inventory row and from a uid that names nothing, the refusals, and style set and cleared. Run it with tools/run_mod_test.sh ItemButtonJsTest."
+}
