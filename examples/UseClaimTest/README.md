@@ -12,3 +12,15 @@ unknown target or modifier is refused. Then a human follows player 0 one tile ah
 must fire with the right fields, and with nothing held it must not. Last, a wild goblin one tile ahead gets a Use with
 Shift, which must fire nothing.
 Ends with `sam_test_done`. On a build without `sam_claim_use` it stops at load.
+
+## Hands-on checklist
+
+The unattended run cannot press a real key. With the test mod loaded (it claims Shift + use on your companion), check
+these yourself:
+
+1. Shift + Use on your companion: no menu opens, and `sam_log.txt` shows the event once.
+2. Plain Use on your companion: the menu opens as normal, no event.
+3. Shift + Use on a door: the door opens as normal, no event.
+4. Shift + C (Show NPC Commands) on your companion: no event, and Barony behaves as without the mod.
+
+Then repeat 1 to 3 online, from a client.
