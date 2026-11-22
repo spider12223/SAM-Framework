@@ -7,7 +7,8 @@
 --   3. ten seconds later C has swapped (the control) and B has not; unlock, and unequip, clear the lock;
 --   4. a second helm equipped over a locked one keeps the slot locked, and so does the first one put back;
 --   5. down one floor: B's slot is still locked, C's still is not; an iron helm dropped next to B is not swapped in
---      (this is what fails without reapplyLocks); emptying B's slot drops its lock;
+--      (the lock flag travels with the item, so this passes even without the per-tick reapply, which only
+--      matters after a load); emptying B's slot drops its lock;
 --   6. none of six freshly spawned monsters' own gear reads as locked (the locked field only: the engine flag fix
 --      is proved by running the engine, not by this check).
 --
@@ -117,7 +118,7 @@ local function newFloor()
 	check("B's helmet slot is still locked on the new floor", worn(b2).locked == true, tostring(worn(b2).locked))
 	check("C's slot is still unlocked", worn(c2).locked == false, tostring(worn(c2).name) .. " " .. tostring(worn(c2).locked))
 	if b2 then
-		-- the AI must still refuse the swap here: only reapplyLocks sets the engine flag on the new floor
+		-- the AI must still refuse the swap here (the flag came across with the item on the floor change)
 		local x, y = sam_get_position(b2)
 		check("an iron helm next to B on the new floor", sam_spawn_item(x, y, "IRON_HELM") ~= nil, x .. "," .. y)
 	end
