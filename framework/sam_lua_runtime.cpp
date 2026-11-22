@@ -3764,6 +3764,65 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		return 1;
 	}
 
+	// sam_ui_item_button(panel, id, x, y, w, h, item) -> boolean. `item` is an item uid (looked up
+	// here; one that names nothing is an empty slot), an inventory row (its six look fields), or nil.
+	int lua_sam_ui_item_button(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const char* panel = luaL_checkstring(Ls, 1);
+		const char* id = luaL_checkstring(Ls, 2);
+		const int x = (int)luaL_checkinteger(Ls, 3);
+		const int y = (int)luaL_checkinteger(Ls, 4);
+		const int w = (int)luaL_checkinteger(Ls, 5);
+		const int h = (int)luaL_checkinteger(Ls, 6);
+		SAMUi::ItemLook look;
+		if ( lua_istable(Ls, 7) )
+		{
+			auto num = [&](const char* k, int dflt)
+			{
+				lua_getfield(Ls, 7, k);
+				const int v = lua_isnumber(Ls, -1) ? (int)(long long)lua_tonumber(Ls, -1) : dflt;
+				lua_pop(Ls, 1);
+				return v;
+			};
+			look.type = num("type", -1);
+			look.appearance = num("appearance", 0);
+			look.beatitude = num("beatitude", 0);
+			look.status = num("status", 0);
+			look.count = num("count", 0);
+			lua_getfield(Ls, 7, "identified");
+			look.identified = lua_toboolean(Ls, -1) != 0;
+			lua_pop(Ls, 1);
+		}
+		else if ( !lua_isnoneornil(Ls, 7) )
+		{
+			const lua_Number u = luaL_checknumber(Ls, 7);
+			if ( u >= 1 && u <= 4294967295.0 ) { SAMUi::itemLookOfUid((std::uint32_t)u, look); }
+		}
+		lua_pushboolean(Ls, SAMUi::itemButton(g_currentNs, panel ? panel : "", id ? id : "",
+			x, y, w, h, look) ? 1 : 0);
+		return 1;
+	}
+
+	// sam_ui_item_button_style(panel, id, outline_rgba, corner_image) -> boolean. nil clears either.
+	int lua_sam_ui_item_button_style(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const char* panel = luaL_checkstring(Ls, 1);
+		const char* id = luaL_checkstring(Ls, 2);
+		const Uint32 outline = samHudColor(Ls, 3, 0);
+		std::string corner;
+		if ( !lua_isnoneornil(Ls, 4) )
+		{
+			const char* img = luaL_checkstring(Ls, 4);
+			corner = SAMImages::resolve(g_currentNs, img ? img : "");
+			if ( corner.empty() ) { lua_pushboolean(Ls, 0); return 1; }
+		}
+		lua_pushboolean(Ls, SAMUi::itemButtonStyle(g_currentNs, panel ? panel : "", id ? id : "",
+			outline, corner) ? 1 : 0);
+		return 1;
+	}
+
 	// sam_ui_list(panel, id, x, y, w, h) -> boolean
 	// A scrolling, clickable list -- the widget a browser is made of. Rows are added
 	// separately with sam_ui_list_add so a search box can rebuild the contents on every
@@ -11431,6 +11490,8 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_ui_clear", lua_sam_ui_clear);
 		samLuaRegister(L, "sam_ui_label", lua_sam_ui_label);
 		samLuaRegister(L, "sam_ui_button", lua_sam_ui_button);
+		samLuaRegister(L, "sam_ui_item_button", lua_sam_ui_item_button);
+		samLuaRegister(L, "sam_ui_item_button_style", lua_sam_ui_item_button_style);
 		samLuaRegister(L, "sam_ui_image", lua_sam_ui_image);
 		samLuaRegister(L, "sam_ui_list", lua_sam_ui_list);
 		samLuaRegister(L, "sam_ui_list_add", lua_sam_ui_list_add);

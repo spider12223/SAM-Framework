@@ -23,6 +23,13 @@
 #	include "sam_lua_runtime.hpp"
 #	include "sam_event.hpp"   // SamEvent: a click reaches Lua and JS alike
 #	include "sam_net.hpp"     // a client's clicks go to the host; the host's copy of its panels
+#	include "items.hpp"       // Item: a temporary one built from a look, only to ask for its icon
+#	include "stat.hpp"
+#	include "entity.hpp"
+#	include "monster.hpp"     // actMonster: whose pockets an item uid may be in
+#	include "interface/interface.hpp"   // getItemSpritePath: Barony's own icon for an item
+#	include "sam_items.hpp"   // a mod item's type is valid only while it is registered
+#	include "sam_mp_inventory.hpp"   // listFor: a player's backpack as this machine holds it
 #	define SAM_UI_HAVE_ENGINE 1
 #endif
 
@@ -42,7 +49,7 @@ namespace
 
 	struct UiWidget
 	{
-		enum Kind { LABEL, BUTTON, IMAGE, LIST, INPUT } kind = LABEL;
+		enum Kind { LABEL, BUTTON, IMAGE, LIST, INPUT, ITEM } kind = LABEL;
 		std::string id;
 		int x = 0, y = 0, w = 0, h = 0;
 		std::string text;      // LABEL / BUTTON / INPUT (current text)
@@ -51,6 +58,9 @@ namespace
 		std::string font;            // empty = inherit the panel's
 		int rowHeight = 0;           // LIST; 0 = derive from the font
 		std::vector<ListRow> rows;   // LIST
+		SAMUi::ItemLook look;        // ITEM
+		unsigned int outline = 0;    // ITEM; 0 = none
+		std::string corner;          // ITEM (already resolved); empty = none
 	};
 
 	struct Panel
@@ -396,7 +406,7 @@ namespace
 			if ( !f ) { continue; }
 			for ( const UiWidget& w : p.widgets )
 			{
-				if ( w.kind != UiWidget::BUTTON ) { continue; }
+				if ( w.kind != UiWidget::BUTTON && w.kind != UiWidget::ITEM ) { continue; }
 				Button* b = f->findButton(widgetName(p.ns, p.id, w.id).c_str());
 				if ( !b ) { continue; }
 				const bool mouse = b->isHighlighted() && in.consumeBinaryToggle("MenuRightClick");
@@ -428,6 +438,21 @@ namespace
 		std::string ns, panel, id;
 		if ( !parseWidgetName(f.getName() ? f.getName() : "", ns, panel, id) ) { return; }
 		fireUi("ui.on_submit", ns, panel, id, f.getText() ? f.getText() : "");
+	}
+
+	// Barony's own icon for an item that looks like this, or "" for an empty slot or a type that is
+	// not an item here. The Item is a temporary on the stack, never a game item.
+	std::string itemIconPath(const SAMUi::ItemLook& l)
+	{
+		if ( l.type < 0 || (l.type >= NUMITEMS && !SAMItems::getItem(l.type)) ) { return ""; }
+		Item item = Item();
+		item.type = (ItemType)l.type;
+		item.status = (Status)std::max(0, std::min(l.status, (int)EXCELLENT));
+		item.beatitude = (Sint16)l.beatitude;
+		item.count = (Sint16)l.count;
+		item.appearance = (Uint32)l.appearance;
+		item.identified = l.identified;
+		return getItemSpritePath(localClicker(), item);
 	}
 
 	void paintWidget(Frame* panelFrame, const Panel& p, const UiWidget& v)
@@ -469,6 +494,64 @@ namespace
 			b->setText(v.text.c_str());
 			b->setTextColor(v.color);
 			b->setTextHighlightColor(makeColor(255, 255, 255, 255));
+			return;
+		}
+
+		if ( v.kind == UiWidget::ITEM )
+		{
+			// A S.A.M button (same callback, same right-click) with pictures over it. Panel images
+			// draw before buttons unless ontop: the outline sits behind the button and shows 2px
+			// around it; the icon and the corner picture sit on top. The parts' names end in
+			// kRowSep + a letter, which parseWidgetName never sees: only the Button routes a click.
+			auto picture = [&](const char* suffix, SDL_Rect pos, Uint32 col, const std::string& path, bool ontop)
+			{
+				const std::string n = wn + std::string(1, kRowSep) + suffix;
+				Frame::image_t* im = panelFrame->findImage(n.c_str());
+				if ( !im )
+				{
+					if ( path.empty() ) { return; }
+					im = panelFrame->addImage(pos, col, path.c_str(), n.c_str());
+					if ( !im ) { return; }
+				}
+				im->pos = pos;
+				im->color = col;
+				if ( !path.empty() ) { im->path = path; }
+				im->ontop = ontop;
+				im->disabled = path.empty();
+			};
+			picture("o", SDL_Rect{ v.x - 2, v.y - 2, v.w + 4, v.h + 4 }, v.outline,
+				v.outline ? "images/system/white.png" : "", false);
+			Button* b = panelFrame->findButton(wn.c_str());
+			if ( !b )
+			{
+				b = panelFrame->addButton(wn.c_str());
+				if ( !b ) { return; }
+				b->setCallback(&onSamButton);
+			}
+			b->setSize(SDL_Rect{ v.x, v.y, v.w, v.h });
+			b->setText("");
+			// Opaque, so the outline behind it shows only at the edge.
+			b->setColor(makeColor(10, 9, 8, 255));
+			b->setHighlightColor(makeColor(60, 52, 40, 255));
+			const Uint32 white = makeColor(255, 255, 255, 255);
+			picture("i", SDL_Rect{ v.x + 2, v.y + 2, v.w - 4, v.h - 4 }, white, itemIconPath(v.look), true);
+			const int cs = std::max(8, std::min(v.w, v.h) / 3);
+			picture("c", SDL_Rect{ v.x + v.w - cs - 1, v.y + v.h - cs - 1, cs, cs }, white, v.corner, true);
+			// The count: bottom-right, or bottom-left while the corner picture is there.
+			const std::string nn = wn + std::string(1, kRowSep) + "n";
+			Field* f = panelFrame->findField(nn.c_str());
+			if ( !f )
+			{
+				f = panelFrame->addField(nn.c_str(), 16);
+				if ( !f ) { return; }
+				f->setOntop(true);
+				f->setVJustify(Field::justify_t::BOTTOM);
+			}
+			f->setHJustify(v.corner.empty() ? Field::justify_t::RIGHT : Field::justify_t::LEFT);
+			f->setFont((v.font.empty() ? (p.font.empty() ? std::string(kDefaultFont) : p.font) : v.font).c_str());
+			f->setSize(SDL_Rect{ v.x + 3, v.y + 2, std::max(0, v.w - 6), std::max(0, v.h - 3) });
+			f->setColor(white);
+			f->setText(v.look.type >= 0 && v.look.count > 1 ? std::to_string(v.look.count).c_str() : "");
 			return;
 		}
 
@@ -844,6 +927,101 @@ bool SAMUi::image(const std::string& ns, const std::string& panel, const std::st
 	UiWidget v; v.kind = UiWidget::IMAGE; v.id = id;
 	v.x = x; v.y = y; v.w = w; v.h = h; v.path = path; v.color = rgba;
 	return setWidget(ns, panel, v);
+#endif
+}
+
+bool SAMUi::itemButton(const std::string& ns, const std::string& panel, const std::string& id,
+	int x, int y, int w, int h, const ItemLook& look)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)ns; (void)panel; (void)id; (void)x; (void)y; (void)w; (void)h; (void)look;
+	return false;
+#else
+	UiWidget v; v.kind = UiWidget::ITEM; v.id = id;
+	v.x = x; v.y = y; v.w = w; v.h = h; v.look = look;
+	// Keep the style, so a mod that refreshes a selected item does not lose its outline.
+	if ( Panel* p = find(ns, panel) )
+	{
+		for ( const UiWidget& e : p->widgets )
+		{
+			if ( e.id == id && e.kind == UiWidget::ITEM ) { v.outline = e.outline; v.corner = e.corner; v.font = e.font; break; }
+		}
+	}
+	return setWidget(ns, panel, v);
+#endif
+}
+
+bool SAMUi::itemButtonStyle(const std::string& ns, const std::string& panel, const std::string& id,
+	unsigned int outlineRgba, const std::string& cornerPath)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)ns; (void)panel; (void)id; (void)outlineRgba; (void)cornerPath;
+	return false;
+#else
+	Panel* p = find(ns, panel);
+	if ( !p ) { return false; }
+	for ( const UiWidget& e : p->widgets )
+	{
+		if ( e.id != id || e.kind != UiWidget::ITEM ) { continue; }
+		UiWidget v = e;
+		v.outline = outlineRgba;
+		v.corner = cornerPath;
+		return setWidget(ns, panel, v);
+	}
+	return false;
+#endif
+}
+
+bool SAMUi::itemLookOfUid(std::uint32_t uid, ItemLook& out)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)uid; (void)out;
+	return false;
+#else
+	if ( uid == 0 ) { return false; }
+	auto inList = [uid](list_t* l) -> const Item*
+	{
+		for ( node_t* n = l ? l->first : nullptr; n; n = n->next )
+		{
+			const Item* it = (const Item*)n->element;
+			if ( it && it->uid == uid ) { return it; }
+		}
+		return nullptr;
+	};
+	// Equipping takes a monster's item out of its pockets, so the slots are searched too.
+	auto inSlots = [uid](const Stat* s) -> const Item*
+	{
+		if ( !s ) { return nullptr; }
+		for ( const Item* it : { s->helmet, s->breastplate, s->gloves, s->shoes, s->shield,
+			s->weapon, s->cloak, s->amulet, s->ring, s->mask } )
+		{
+			if ( it && it->uid == uid ) { return it; }
+		}
+		return nullptr;
+	};
+	const Item* found = nullptr;
+	for ( int pl = 0; pl < MAXPLAYERS && !found; ++pl )
+	{
+		found = inList(SAMMpInventory::listFor(pl));
+		if ( !found && players[pl] && players[pl]->isLocalPlayer() ) { found = inSlots(stats[pl]); }
+	}
+	for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n && !found; n = n->next )
+	{
+		Entity* e = (Entity*)n->element;
+		if ( !e || e->behavior != &actMonster ) { continue; }
+		Stat* s = e->getStats();
+		if ( !s ) { continue; }
+		found = inList(&s->inventory);
+		if ( !found ) { found = inSlots(s); }
+	}
+	if ( !found ) { return false; }
+	out.type = (int)found->type;
+	out.appearance = (int)found->appearance;
+	out.identified = found->identified;
+	out.beatitude = (int)found->beatitude;
+	out.status = (int)found->status;
+	out.count = (int)found->count;
+	return true;
 #endif
 }
 

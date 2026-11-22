@@ -4503,6 +4503,69 @@ namespace
 		return ok ? JS_TRUE : JS_FALSE;
 	}
 
+	// sam_ui_item_button(panel, id, x, y, w, h, item): the Lua twin's rules. `item` is a uid, an
+	// inventory row, or undefined/null (an empty slot).
+	JSValue js_sam_ui_item_button(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		if ( argc < 6 ) { return JS_FALSE; }
+		std::string panel, id;
+		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_ui_item_button", &panel) ) { return JS_FALSE; }
+		if ( !samJsReqStr(ctx, argc, argv, 1, "sam_ui_item_button", &id) ) { return JS_FALSE; }
+		int32_t x = 0, y = 0, w = 0, h = 0;
+		JS_ToInt32(ctx, &x, argv[2]); JS_ToInt32(ctx, &y, argv[3]);
+		JS_ToInt32(ctx, &w, argv[4]); JS_ToInt32(ctx, &h, argv[5]);
+		SAMUi::ItemLook look;
+		if ( samHasArg(argc, argv, 6) )
+		{
+			if ( JS_IsObject(argv[6]) )
+			{
+				auto num = [&](const char* k, int dflt)
+				{
+					JSValue v = JS_GetPropertyStr(ctx, argv[6], k);
+					double d = 0.0;
+					const int r = samJsNum(ctx, v, &d) ? (int)(long long)d : dflt;
+					JS_FreeValue(ctx, v);
+					return r;
+				};
+				look.type = num("type", -1);
+				look.appearance = num("appearance", 0);
+				look.beatitude = num("beatitude", 0);
+				look.status = num("status", 0);
+				look.count = num("count", 0);
+				JSValue idf = JS_GetPropertyStr(ctx, argv[6], "identified");
+				look.identified = JS_ToBool(ctx, idf) > 0;
+				JS_FreeValue(ctx, idf);
+			}
+			else
+			{
+				double u = 0.0;
+				if ( !samJsNum(ctx, argv[6], &u) ) { return JS_FALSE; }
+				if ( u >= 1 && u <= 4294967295.0 ) { SAMUi::itemLookOfUid((std::uint32_t)u, look); }
+			}
+		}
+		return SAMUi::itemButton(g_currentNs, panel, id, x, y, w, h, look) ? JS_TRUE : JS_FALSE;
+	}
+
+	// sam_ui_item_button_style(panel, id, outline_rgba, corner_image): undefined/null clears either.
+	JSValue js_sam_ui_item_button_style(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		std::string panel, id;
+		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_ui_item_button_style", &panel) ) { return JS_FALSE; }
+		if ( !samJsReqStr(ctx, argc, argv, 1, "sam_ui_item_button_style", &id) ) { return JS_FALSE; }
+		const Uint32 outline = samHudColorJS(ctx, argc, argv, 2, 0);
+		std::string corner;
+		if ( samHasArg(argc, argv, 3) )
+		{
+			const char* img = JS_ToCString(ctx, argv[3]);
+			corner = SAMImages::resolve(g_currentNs, img ? img : "");
+			if ( img ) { JS_FreeCString(ctx, img); }
+			if ( corner.empty() ) { return JS_FALSE; }
+		}
+		return SAMUi::itemButtonStyle(g_currentNs, panel, id, outline, corner) ? JS_TRUE : JS_FALSE;
+	}
+
 	JSValue js_sam_ui_list(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
 	{
 		SAMLogger::noteApiCall();
@@ -9323,6 +9386,8 @@ namespace
 		samJsRegister(ctx, g, "sam_ui_clear", js_sam_ui_clear, 1);
 		samJsRegister(ctx, g, "sam_ui_label", js_sam_ui_label, 7);
 		samJsRegister(ctx, g, "sam_ui_button", js_sam_ui_button, 7);
+		samJsRegister(ctx, g, "sam_ui_item_button", js_sam_ui_item_button, 7);
+		samJsRegister(ctx, g, "sam_ui_item_button_style", js_sam_ui_item_button_style, 4);
 		samJsRegister(ctx, g, "sam_ui_image", js_sam_ui_image, 8);
 		samJsRegister(ctx, g, "sam_ui_list", js_sam_ui_list, 6);
 		samJsRegister(ctx, g, "sam_ui_list_add", js_sam_ui_list_add, 5);
