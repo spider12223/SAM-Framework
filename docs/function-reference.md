@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **365 functions** and **97 events**.
+Every script function the framework exposes: **369 functions** and **99 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,12 +15,12 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (167) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (168) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
-| `screen` (29) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
+| `screen` (31) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (50) | Reads a player. The host can read everyone; a client can read only its own player. |
 | `all` (16) | Changes a table every machine keeps (class and item patches, species resists). A host call runs everywhere and reaches players who join later. |
-| `local` (31) | Answers for the machine running it: its clock, its files, its music. |
+| `local` (32) | Answers for the machine running it: its clock, its files, its music. |
 | `any` (57) | The same answer on every machine. Safe anywhere. |
 
 Every event ends with a **Multiplayer:** line that says which machine it fires on and for
@@ -40,7 +40,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Game content](#game-content) (5)
 - [HUD](#hud) (3)
 - [Hooks](#hooks) (2)
-- [Input](#input) (9)
+- [Input](#input) (10)
 - [Inventory](#inventory) (30)
 - [Live patching](#live-patching) (6)
 - [Lobby](#lobby) (4)
@@ -50,8 +50,8 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Monsters](#monsters) (27)
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
-- [Panels](#panels) (16)
-- [Party](#party) (17)
+- [Panels](#panels) (18)
+- [Party](#party) (18)
 - [Persistence](#persistence) (13)
 - [Pictures](#pictures) (16)
 - [Player state](#player-state) (13)
@@ -67,7 +67,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Truth](#truth) (17)
 - [World](#world) (23)
 - [Your own logic](#your-own-logic) (7)
-- [Events](#events) (97)
+- [Events](#events) (99)
 
 
 ## Camera
@@ -1045,6 +1045,21 @@ Rewrite the number the engine is about to use, from inside any hook that offers 
 
 
 ## Input
+
+### `sam_claim_use(target, modifier)`
+
+Take over Use with a modifier key held on a creature: with this claim, Use with Shift (or Ctrl, or Alt) on a monster that follows the player who pressed it no longer opens Barony's companion menu, and player.on_use_entity fires instead. "own_follower" is the only target so far. Claiming the same pair twice is fine. Every loaded mod gets every claimed use, not only the mod that claimed that key, so a handler checks e.shift / e.ctrl / e.alt for the key it claimed. Call it at top level: a claim lasts until the mods are loaded again. (unreleased)
+
+The keys are read from the keyboard, so only the player with the keyboard can make a claimed use; a controller's Use is never claimed. Anything else you need (not in a fight, close enough) goes in your handler, after the fact: the companion menu has already been skipped.
+
+| argument | type |
+|---|---|
+| `target` | string — one of: `own_follower` |
+| `modifier` | string — one of: `shift`, `ctrl`, `alt` |
+
+**Returns:** true if the claim is in place (boolean); false, with a warning in the log, for an unknown target or modifier
+
+**Multiplayer:** `local`. Answers for the machine running the script. Top-level code runs on every machine, and each one records its own claim and decides on its own player's Use at once, with no wait. A joiner's game tells the host, which checks that the player still leads that monster and fires the event there. A machine without S.A.M, or a host without it, opens the menu as before.
 
 ### `sam_get_action_binding(player, action)`
 
@@ -2536,6 +2551,41 @@ Ask whether one of your panels is on screen. Useful to make a key or an item tog
 
 **Multiplayer:** `read`. The host can read every player; a client can read only its own player (`player`), and asking about another is refused with a one-time warning and returns nothing at all -- no value in Lua, `undefined` in JavaScript. Left out, `player` is the player the current event is about, else this machine's own. On the host, a player on another machine is answered from what their game last reported, so right after sam_ui_open it can still say closed for a moment.
 
+### `sam_ui_item_button(panel, id, x, y, w, h, item, [player])`
+
+Put a button in a panel that shows an item with Barony's own icon (right for unidentified items and appearances), and its stack count bottom-right when more than 1. Clicks fire "ui.on_click" and "ui.on_right_click" exactly as sam_ui_button's do. A uid is looked up when you call: any player's backpack or worn items and any monster's pockets or worn slots. A uid that names nothing, or a row with no type, draws an empty slot that is still clickable. The button does not follow the item: call it again when the item changes. Re-declaring the same id keeps its style. A row's beatitude, status and identified are carried, but the button draws only the icon and the count: no identified label, no curse colouring. (unreleased)
+
+| argument | type |
+|---|---|
+| `panel` | string |
+| `id` | string |
+| `x` | int |
+| `y` | int |
+| `w` | int |
+| `h` | int |
+| `item` | int or table (an item uid, or a row from sam_get_inventory / sam_monster_get_inventory: type, appearance, identified, beatitude, status, count; nil: an empty slot) |
+| `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
+
+**Returns:** true, or false if that panel is not open (boolean)
+
+**Multiplayer:** `screen`. Shows on one player's own screen, picked by the optional last argument `player`: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+
+### `sam_ui_item_button_style(panel, id, [outline], [corner_image], [player])`
+
+Mark an item button: an outline around it (selected, say) and a small picture in its corner (a lock, say). While a corner picture is set the count moves to the bottom-left. nil clears either one. (unreleased)
+
+| argument | type |
+|---|---|
+| `panel` | string |
+| `id` | string (an item button's id) |
+| `outline` *(optional)* | colour (0xRRGGBBAA; nil: no outline) |
+| `corner_image` *(optional)* | string (one of your mod's pictures, resolved like sam_ui_image, drawn in the bottom-right corner; nil: none) |
+| `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
+
+**Returns:** true, or false if that panel is not open, the id is not an item button, or the picture could not be resolved (boolean)
+
+**Multiplayer:** `screen`. Shows on one player's own screen, picked by the optional last argument `player`: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+
 ### `sam_ui_label(panel, id, x, y, w, text, [color], [player])`
 
 Put a line of text in a panel. x/y are measured from the panel's top-left corner, not the screen. Give w enough room for the text or it will be cut off — sam_ui_text_size measures a string before you place it. Re-declaring the same id replaces the text, which is how you update a running total.
@@ -2737,7 +2787,23 @@ What a monster carries in its pockets and what it wears, with the uid of each it
 |---|---|
 | `uid` | uid |
 
-**Returns:** a table { pockets, worn }, or nil/undefined for a creature that is not a monster. pockets is an array of items; worn is a table keyed by slot (helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask) holding only the slots that are filled. An item is { uid, type, name, count, beatitude, status, identified, equipped, appearance }: the same fields sam_get_inventory gives, plus appearance.
+**Returns:** a table { pockets, worn }, or nil/undefined for a creature that is not a monster. pockets is an array of items; worn is a table keyed by slot (helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask) holding only the slots that are filled. An item is { uid, type, name, count, beatitude, status, identified, equipped, appearance }: the same fields sam_get_inventory gives (appearance included). A worn item also has locked (see sam_monster_lock_slot).
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+
+### `sam_monster_lock_slot(uid, slot, locked)`
+
+Locks or unlocks an ally's slot. Barony's ally AI picks up gear it rates higher and throws what it wore on the floor; it does not do that with what a locked slot holds, the same rule it applies to cursed gear and to an item a player handed over by hand (a player's own pickup order through Barony's follower menu still overrides it). The lock belongs to the slot: it stays across floor changes (run in game) and is meant to survive a save and load (read in the code, not yet run in game), an item put on with sam_monster_equip_item into a locked slot is kept too, and an item that leaves the slot comes out unlocked. Emptying the slot drops the lock, and an empty slot cannot be locked. The worn rows of sam_monster_get_inventory say locked for a locked slot. (unreleased)
+
+The lock is kept in the ally's attributes under the key samlk; that key is reserved.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+| `locked` | boolean |
+
+**Returns:** a table { ok, reason, text }: ok is true when the slot is now locked or unlocked as asked; otherwise reason is one of no_monster, no_ally, bad_slot, empty_slot. nil/undefined when locked is left out.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 
@@ -4673,7 +4739,7 @@ List a player's inventory. Use each item's uid with the item functions and sam_r
 |---|---|
 | `player` | int |
 
-**Returns:** a list of items, each { uid, type, name, count, beatitude, status, identified, equipped }; empty for an invalid player; nil if this machine cannot see that player's backpack
+**Returns:** a list of items, each { uid, type, name, count, beatitude, status, identified, equipped, appearance (unreleased) }; empty for an invalid player; nil if this machine cannot see that player's backpack
 
 **Multiplayer:** `read`. The host can read every player; a client can read only its own player (`player`), and asking about another is refused with a one-time warning and returns nil (undefined in JavaScript). On the host, a player on another machine is answered from a copy their own game sends a moment after joining and whenever it changes (at most five times a second). nil means this machine cannot see that player's things: the host before their game has reported, or a player whose game does not run S.A.M. That 'not reported yet' moment comes at the start of EVERY run, not only after a join: the host drops the last character's copy when a new run starts and that player's game sends the new one a moment later, so read another player's backpack or spells from a timer or a later event, never from game.on_game_start. A removal is no more visible than any other change until that next report, so never write 'if they still have it, give the reward' without a flag of your own. The uids a remote player's list gives you work with every item function: readers answer from the host's copy, writers are carried to that player's machine. A remote player's item crosses as a type NUMBER, and a mod's item numbers follow the order that machine's mods loaded, so the host names it from its own table: right when both machines load the same mods in the same order, wrong otherwise. An item whose type this host has no definition for is left out of that player's list entirely rather than guessed at.
 
@@ -6075,6 +6141,23 @@ Fires a player unequips an item.
 
 **Multiplayer:** Fires on the host, for every player (a joiner's unequip arrives there as the game's own echo).
 
+### `player.on_use_entity`
+
+Fires a player uses a creature with a modifier key held, and a mod claimed that with sam_claim_use (unreleased).
+
+| field | type |
+|---|---|
+| `player` | int |
+| `uid` | uid (the creature) |
+| `target` | string (own_follower) |
+| `shift` | int (1 if a Shift key was held, else 0) |
+| `ctrl` | int (1 if a Ctrl key was held, else 0) |
+| `alt` | int (1 if an Alt key was held, else 0) |
+
+Fires only for a use some mod claimed; a use nobody claimed does what it always did. Barony's companion menu did not open, so do what the press is for here (open your own panel, for example). Every mod sees every claimed use (including one that claimed nothing): check e.shift / e.ctrl / e.alt for the key you claimed. Distance and any other rule are yours to check.
+
+**Multiplayer:** Fires on the host. The host's own player fires it at once; a joiner's game sends it and the host checks that the player still leads that monster first. A joiner whose game does not run S.A.M never claims a use.
+
 ### `player.on_xp_gained`
 
 Fires a player gains XP from a kill.
@@ -6092,7 +6175,7 @@ The engine's one value-rewrite hook: set event.amount (or use sam_modify_value) 
 
 ### `ui.on_click`
 
-Fires the player clicks a button you placed with sam_ui_button, with the left or the right mouse button (a controller's alternate action button counts as right).
+Fires the player clicks a button you placed with sam_ui_button or sam_ui_item_button (unreleased).
 
 | field | type |
 |---|---|
@@ -6101,12 +6184,28 @@ Fires the player clicks a button you placed with sam_ui_button, with the left or
 | `panel` | string |
 | `widget` | string (the button id) |
 | `value` | string (empty for a button) |
-| `button` | string ("left" or "right"; unreleased) |
-| `shift` | int (1 if a Shift key was held, else 0; unreleased) |
+| `shift` | int (1 if a Shift key was held, else 0; nil/undefined from a game older than this field; unreleased) |
 
 only reachable while the panel is open with modal = true: a non-modal panel gives the player no cursor to click with. Answer the clicking player by passing .player to the panel calls (or leave the player out: inside this event it defaults to the clicker).
 
 **Multiplayer:** Fires on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts.
+
+### `ui.on_right_click`
+
+Fires the player right-clicks a button you placed with sam_ui_button or sam_ui_item_button, in a panel opened with modal = true (unreleased). A controller's alternate action button on the button it has focused counts too (read in the code, not tested). A right-click anywhere else is left to the game..
+
+| field | type |
+|---|---|
+| `player` | int (who clicked) |
+| `mod` | string (owning namespace) |
+| `panel` | string |
+| `widget` | string (the button id) |
+| `value` | string (always empty) |
+| `shift` | int (1 if a Shift key was held, else 0) |
+
+its own event, so a mod that only handles ui.on_click is unaffected by right-clicks. Only the player with the keyboard and mouse can right-click.
+
+**Multiplayer:** Fires on the host (in singleplayer, locally), with player = who clicked. A client's right-click is sent to the host and does not fire in the client's own scripts.
 
 ### `ui.on_select`
 

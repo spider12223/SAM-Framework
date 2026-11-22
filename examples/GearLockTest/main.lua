@@ -58,6 +58,11 @@ local function setup()
 end
 
 local function lockAndBait()
+	-- The game sets a spawned human up on one of its first ticks (setup waits 50 for that): it gives
+	-- it starting gear and, one time in ten, puts it to sleep. A sleeping monster never looks at the
+	-- ground for items, so a sleeping C would never swap helms and the control would fail.
+	for _, m in ipairs({ b, c }) do sam_remove_monster_effect(m, "ASLEEP") end
+	check("B and C are awake", not sam_monster_has_effect(b, "ASLEEP") and not sam_monster_has_effect(c, "ASLEEP"))
 	check("B wears its helm", (sam_monster_equip_item(b, "helmet", helms[1]) or {}).ok == true and worn(b).uid == helms[1])
 	check("C wears its helm", (sam_monster_equip_item(c, "helmet", helms[3]) or {}).ok == true and worn(c).uid == helms[3])
 	check("a fresh item reads unlocked", worn(b).locked == false and worn(c).locked == false, tostring(worn(b).locked))
@@ -65,7 +70,11 @@ local function lockAndBait()
 	sam_kill_monster(wild)   -- left alive it fights B and C through the ten-second wait below
 	check("lock a player: no_monster", lock(sam_get_player_uid(0), true).reason == "no_monster")
 	check("a slot that does not exist: bad_slot", (sam_monster_lock_slot(b, "hat", true) or {}).reason == "bad_slot")
-	check("an empty slot: empty_slot", (sam_monster_lock_slot(b, "shoes", true) or {}).reason == "empty_slot")
+	local bInv, empty = sam_monster_get_inventory(b) or {}, nil   -- its starting gear varies: find a free slot
+	for _, s in ipairs({ "shoes", "gloves", "cloak", "amulet", "ring", "mask" }) do
+		if not (bInv.worn and bInv.worn[s]) then empty = s; break end
+	end
+	check("an empty slot: empty_slot", empty and (sam_monster_lock_slot(b, empty, true) or {}).reason == "empty_slot", empty)
 	check("lock B's helmet", lock(b, true).ok == true and worn(b).locked == true, tostring(worn(b).locked))
 	check("locking twice is fine", lock(b, true).ok == true)
 	check("C stays unlocked", worn(c).locked == false)
@@ -156,7 +165,7 @@ local function noRandomLocks()
 end
 
 -- { stage function, ticks to wait after it (nil: wait for the transfers it started) }
-local stages = { { setup }, { lockAndBait, 600 }, { verdict }, { replaced, 30 }, { floorChange }, { newFloor, 600 }, { newFloorAfterBait, 30 }, { noRandomLocks } }
+local stages = { { setup, 50 }, { lockAndBait, 600 }, { verdict }, { replaced, 30 }, { floorChange }, { newFloor, 600 }, { newFloorAfterBait, 30 }, { noRandomLocks } }
 
 function on_event(e)
 	if e.name == "game.on_game_start" and e.player == 0 and stage == 0 then

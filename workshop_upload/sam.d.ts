@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 365 functions, 97 events. Each function's "Multiplayer:" line starts with
+// 369 functions, 99 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -147,6 +147,13 @@ declare global {
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript).
    */
   function sam_cast_spell_pos(player: number, tile_x: number, tile_y: number, spell: string): number | undefined;
+
+  /**
+   * Take over Use with a modifier key held on a creature: with this claim, Use with Shift (or Ctrl, or Alt) on a monster that follows the player who pressed it no longer opens Barony's companion menu, and player.on_use_entity fires instead. "own_follower" is the only target so far. Claiming the same pair twice is fine. Every loaded mod gets every claimed use, not only the mod that claimed that key, so a handler checks e.shift / e.ctrl / e.alt for the key it claimed. Call it at top level: a claim lasts until the mods are loaded again. (unreleased)
+   *
+   * Multiplayer: local. Answers for the machine running the script. Top-level code runs on every machine, and each one records its own claim and decides on its own player's Use at once, with no wait. A joiner's game tells the host, which checks that the player still leads that monster and fires the event there. A machine without S.A.M, or a host without it, opens the menu as before.
+   */
+  function sam_claim_use(target: string, modifier: string): boolean;
 
   /**
    * Strip EVERY active status effect from a player at once — buffs and debuffs, vanilla and custom.
@@ -1521,6 +1528,13 @@ declare global {
   function sam_monster_has_trait(uid: number, trait: string): boolean | undefined;
 
   /**
+   * Locks or unlocks an ally's slot. Barony's ally AI picks up gear it rates higher and throws what it wore on the floor; it does not do that with what a locked slot holds, the same rule it applies to cursed gear and to an item a player handed over by hand (a player's own pickup order through Barony's follower menu still overrides it). The lock belongs to the slot: it stays across floor changes (run in game) and is meant to survive a save and load (read in the code, not yet run in game), an item put on with sam_monster_equip_item into a locked slot is kept too, and an item that leaves the slot comes out unlocked. Emptying the slot drops the lock, and an empty slot cannot be locked. The worn rows of sam_monster_get_inventory say locked for a locked slot. (unreleased)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+   */
+  function sam_monster_lock_slot(uid: number, slot: string, locked: boolean): any;
+
+  /**
    * Path a monster to a tile using the engine's real pathfinder, then put it in the hunt state so it walks there. Tile coordinates, matching sam_get_position. Returns false when the destination is unreachable.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
@@ -2459,6 +2473,20 @@ declare global {
   function sam_ui_is_open(panel: string, player?: number): boolean | undefined;
 
   /**
+   * Put a button in a panel that shows an item with Barony's own icon (right for unidentified items and appearances), and its stack count bottom-right when more than 1. Clicks fire "ui.on_click" and "ui.on_right_click" exactly as sam_ui_button's do. A uid is looked up when you call: any player's backpack or worn items and any monster's pockets or worn slots. A uid that names nothing, or a row with no type, draws an empty slot that is still clickable. The button does not follow the item: call it again when the item changes. Re-declaring the same id keeps its style. A row's beatitude, status and identified are carried, but the button draws only the icon and the count: no identified label, no curse colouring. (unreleased)
+   *
+   * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_ui_item_button(panel: string, id: string, x: number, y: number, w: number, h: number, item: number | { type?: number; appearance?: number; identified?: boolean; beatitude?: number; status?: number; count?: number } | null, player?: number): boolean;
+
+  /**
+   * Mark an item button: an outline around it (selected, say) and a small picture in its corner (a lock, say). While a corner picture is set the count moves to the bottom-left. nil clears either one. (unreleased)
+   *
+   * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_ui_item_button_style(panel: string, id: string, outline?: number | null, corner_image?: string | null, player?: number): boolean;
+
+  /**
    * Put a line of text in a panel. x/y are measured from the panel's top-left corner, not the screen. Give w enough room for the text or it will be cut off — sam_ui_text_size measures a string before you place it. Re-declaring the same id replaces the text, which is how you update a running total.
    *
    * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
@@ -2707,10 +2735,14 @@ declare global {
     | "player.on_status_effect_tick"
     /** Fires a player unequips an item. Multiplayer: Fires on the host, for every player (a joiner's unequip arrives there as the game's own echo). */
     | "player.on_unequip"
+    /** Fires a player uses a creature with a modifier key held, and a mod claimed that with sam_claim_use (unreleased). Multiplayer: Fires on the host. The host's own player fires it at once; a joiner's game sends it and the host checks that the player still leads that monster first. A joiner whose game does not run S.A.M never claims a use. */
+    | "player.on_use_entity"
     /** Fires a player gains XP from a kill. Multiplayer: Fires on the host, for every player. */
     | "player.on_xp_gained"
-    /** Fires the player clicks a button you placed with sam_ui_button, with the left or the right mouse button (a controller's alternate action button counts as right). Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts. */
+    /** Fires the player clicks a button you placed with sam_ui_button or sam_ui_item_button (unreleased). Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_click"
+    /** Fires the player right-clicks a button you placed with sam_ui_button or sam_ui_item_button, in a panel opened with modal = true (unreleased). A controller's alternate action button on the button it has focused counts too (read in the code, not tested). A right-click anywhere else is left to the game.. Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's right-click is sent to the host and does not fire in the client's own scripts. */
+    | "ui.on_right_click"
     /** Fires the player clicks a row in a list you built with sam_ui_list / sam_ui_list_add. Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked the row. A client's click is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_select"
     /** Fires the player commits the contents of a text box placed with sam_ui_input. Multiplayer: Fires on the host (in singleplayer, locally), with player = who typed. A client's submit is sent to the host and does not fire in the client's own scripts. */
