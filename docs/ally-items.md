@@ -142,18 +142,19 @@ Barony's ally AI picks up gear it rates higher than what it wears and throws the
 dressed an ally can stop that for one slot:
 
 ```lua
-sam_monster_lock_slot(uid, "helmet", true)    -- the ally keeps this helmet
+sam_monster_lock_slot(uid, "helmet", true)    -- the ally keeps what it wears there
 sam_monster_lock_slot(uid, "helmet", false)   -- back to Barony's own choices
 ```
 
-The lock is Barony's own rule for an item a player handed over (the same rule it applies to cursed gear), so it is on
-the item, not the slot: an item that leaves the slot through `sam_monster_equip_item`, `sam_monster_unequip_to_inventory`
-or `sam_take_item_from_ally` comes out unlocked, anything put on with `sam_monster_equip_item` starts unlocked, and an
-empty slot cannot be locked (`empty_slot`). Barony itself leaves the flag unset on items it makes, so gear an ally had
-before any mod touched it can read as locked at random (tested: most of a fresh monster's gear did); locking or
-unlocking it sets it for certain. A worn item's
-`locked` shows in `sam_monster_get_inventory`. The game does not save it: after a load every slot is unlocked, so a mod
-that wants a lock to last keeps its own record and locks again.
+A lock belongs to the slot, not the item. It stays when the ally follows its player to another floor and when the game
+is saved and loaded. An item equipped into a locked slot with `sam_monster_equip_item` is kept just the same, and an item
+that leaves the slot comes out unlocked. Emptying the slot (`sam_monster_unequip_to_inventory`, or the item going away)
+drops the lock, and an empty slot cannot be locked (`empty_slot`). A worn item's `locked` in `sam_monster_get_inventory`
+says whether its slot is locked.
+
+Underneath it is Barony's own rule for an item a player handed over (the same rule it applies to cursed gear): the
+framework sets that flag on the item in every locked slot each tick. The locks are kept in the ally's attribute `samlk`,
+which is reserved; a mod must not write it.
 
 ## Turning it off
 

@@ -29,6 +29,7 @@
 #include "player.hpp"
 
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <vector>
@@ -55,6 +56,40 @@ namespace
 		if ( slot == "ring" ) { return &s->ring; }
 		if ( slot == "mask" ) { return &s->mask; }
 		return nullptr;
+	}
+
+	// A slot's lock is a bit in the ally's attributes["samlk"] (lower-case hex), which Barony saves for
+	// followers and carries across floors. Bit order is SLOT_NAMES. No key: nothing locked.
+	int slotBit(const std::string& slot)
+	{
+		for ( int i = 0; i < 10; ++i ) { if ( slot == SLOT_NAMES[i] ) { return i; } }
+		return -1;
+	}
+
+	unsigned lockMask(const Stat* s)
+	{
+		auto it = s->attributes.find("samlk");
+		return it == s->attributes.end() ? 0u : (unsigned)strtoul(it->second.c_str(), nullptr, 16) & 0x3FFu;
+	}
+
+	void setLockMask(Stat* s, unsigned mask)
+	{
+		if ( mask == 0 ) { s->attributes.erase("samlk"); return; }
+		char hex[8];
+		snprintf(hex, sizeof(hex), "%x", mask);
+		s->attributes["samlk"] = hex;
+	}
+
+	bool slotLocked(const Stat* s, const std::string& slot)
+	{
+		const int bit = slotBit(slot);
+		return bit >= 0 && (lockMask(s) >> bit & 1u);
+	}
+
+	void setSlotLock(Stat* s, const std::string& slot, bool locked)
+	{
+		const unsigned bit = 1u << slotBit(slot);
+		setLockMask(s, locked ? (lockMask(s) | bit) : (lockMask(s) & ~bit));
 	}
 
 	// Whether a slot of this monster points at the item.
@@ -91,7 +126,8 @@ namespace
 		return e;
 	}
 
-	SamValue itemRow(const Item* it, bool worn)
+	// `lockedSlot`: for a worn item, whether its slot is locked.
+	SamValue itemRow(const Item* it, bool worn, bool lockedSlot = false)
 	{
 		SamValue row = SamValue::object();
 		row.set("uid", SamValue::integer((long long)it->uid));
@@ -103,7 +139,7 @@ namespace
 		row.set("identified", SamValue::boolean(it->identified));
 		row.set("equipped", SamValue::boolean(worn));
 		row.set("appearance", SamValue::integer((long long)it->appearance));
-		if ( worn ) { row.set("locked", SamValue::boolean(it->forcedPickupByPlayer)); }
+		if ( worn ) { row.set("locked", SamValue::boolean(lockedSlot)); }
 		return row;
 	}
 
@@ -466,7 +502,7 @@ namespace SAMAllyItems
 		for ( const char* name : SLOT_NAMES )
 		{
 			const Item* it = *slotPointer(s, name);
-			if ( it ) { worn.set(name, itemRow(it, true)); }
+			if ( it ) { worn.set(name, itemRow(it, true, slotLocked(s, name))); }
 		}
 		out.set("pockets", pockets);
 		out.set("worn", worn);
@@ -569,13 +605,11 @@ namespace SAMAllyItems
 		// what the slot points to; what was worn comes back to the list.
 		Item* occupant = *slotPtr;
 		removeFromPockets(item);
-		// Barony never sets this flag when it makes an item (newItem leaves it as it finds the
-		// memory), so whatever a mod puts on starts unlocked: the lock is sam_monster_lock_slot's alone.
-		item->forcedPickupByPlayer = false;
+		item->forcedPickupByPlayer = slotLocked(s, slot);   // a locked slot keeps what is put in it
 		*slotPtr = item;
 		if ( occupant && occupant != item )
 		{
-			occupant->forcedPickupByPlayer = false;   // a lock stays with the slot's wearer, not the item
+			occupant->forcedPickupByPlayer = false;   // the lock is the slot's, not the item's
 			if ( !occupant->node ) { addToPockets(s, occupant); }
 		}
 		return r;
@@ -594,6 +628,7 @@ namespace SAMAllyItems
 		if ( !item->node && pocketsFull(s) ) { return refuse("pockets_full", "Its pockets are full."); }
 		*slotPtr = nullptr;
 		item->forcedPickupByPlayer = false;
+		setSlotLock(s, slot, false);   // an emptied slot drops its lock
 		if ( !item->node ) { addToPockets(s, item); }
 		Result ok;
 		ok.ok = true;
@@ -601,7 +636,8 @@ namespace SAMAllyItems
 	}
 
 	// Barony's ally AI never swaps out a worn item marked as handed over by a player (the same rule
-	// it applies to cursed gear), so the lock is that flag. Not saved by the game: a load drops it.
+	// it applies to cursed gear). The lock is kept per slot in attributes["samlk"], which the game
+	// saves; the flag on the worn item follows it, and reapplyLocks sets it again every tick.
 	Result lockSlot(std::uint32_t uid, const std::string& slot, bool locked)
 	{
 		Stat* s = nullptr;
@@ -610,6 +646,7 @@ namespace SAMAllyItems
 		Item** slotPtr = slotPointer(s, slot);
 		if ( !slotPtr ) { return refuse("bad_slot", "There is no such slot."); }
 		if ( !*slotPtr ) { return refuse("empty_slot", "Nothing is worn there."); }
+		setSlotLock(s, slot, locked);
 		(*slotPtr)->forcedPickupByPlayer = locked;
 		Result ok;
 		ok.ok = true;
@@ -715,8 +752,34 @@ namespace SAMAllyItems
 		}
 	}
 
+	// The flag is not saved and a floor change remakes the items, but attributes travel: set the flag
+	// again on every locked slot's item, and drop the lock of a slot that has been emptied.
+	void reapplyLocks()
+	{
+		for ( int p = 0; p < MAXPLAYERS; ++p )
+		{
+			if ( !stats[p] ) { continue; }
+			for ( node_t* node = stats[p]->FOLLOWERS.first; node; node = node->next )
+			{
+				Stat* s = nullptr;
+				if ( !node->element || !monsterOf(*(Uint32*)node->element, &s) ) { continue; }
+				unsigned mask = lockMask(s);
+				if ( mask == 0 ) { continue; }
+				for ( int i = 0; i < 10; ++i )
+				{
+					if ( !(mask >> i & 1u) ) { continue; }
+					Item* it = *slotPointer(s, SLOT_NAMES[i]);
+					if ( it ) { it->forcedPickupByPlayer = true; }
+					else { mask &= ~(1u << i); }
+				}
+				setLockMask(s, mask);
+			}
+		}
+	}
+
 	void tick()
 	{
+		reapplyLocks();
 		if ( g_tickets.empty() ) { return; }
 		// Take the ready tickets out first: a handler may start new transfers while we fire. A give
 		// whose request is out stays until the reply comes, unless its player left.

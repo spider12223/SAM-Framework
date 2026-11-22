@@ -5,8 +5,11 @@
 --   1. B and C follow player 0 and each wear a leather helm (given, then equipped);
 --   2. the refusals; B's helmet slot is locked, C's is not; an iron helm lands next to each;
 --   3. ten seconds later C has swapped (the control) and B has not; unlock, and unequip, clear the lock;
---   4. a second helm equipped over a locked one: both come out unlocked;
---   5. none of six freshly spawned monsters' own gear reads as locked (the game once left the flag unset).
+--   4. a second helm equipped over a locked one keeps the slot locked, and so does the first one put back;
+--   5. down one floor: B's slot is still locked, C's still is not; emptying B's slot drops its lock;
+--   6. none of six freshly spawned monsters' own gear reads as locked.
+--
+-- The floor change needs a longer watchdog: tools/run_mod_test.sh GearLockTest --timeout 300
 
 local pass, fail = 0, 0
 local function check(name, ok, saw)
@@ -19,6 +22,7 @@ local helms = {}            -- three leather helm uids, from player 0's backpack
 local done = {}             -- by ticket
 local waiting = {}          -- tickets the current stage waits for
 local stage, ticksLeft = 0, nil
+local waitLevel = false     -- floorChange waits for player 0 to arrive
 local spawned = {}
 
 local function worn(uid) local inv = sam_monster_get_inventory(uid); return inv and inv.worn.helmet or {} end
@@ -84,10 +88,34 @@ end
 local function replaced()
 	check("B still has the first helm on, locked", worn(b).uid == helms[1] and worn(b).locked == true)
 	check("a new helm equipped over a locked one", (sam_monster_equip_item(b, "helmet", helms[2]) or {}).ok == true)
-	check("the new item starts unlocked", worn(b).uid == helms[2] and worn(b).locked == false)
+	check("equipping into a locked slot keeps the lock", worn(b).uid == helms[2] and worn(b).locked == true, tostring(worn(b).locked))
 	sam_monster_equip_item(b, "helmet", helms[1])
-	check("the displaced item came out unlocked", worn(b).uid == helms[1] and worn(b).locked == false, tostring(worn(b).locked))
-	lock(b, true)
+	check("re-equipping the first helm keeps the slot locked", worn(b).uid == helms[1] and worn(b).locked == true, tostring(worn(b).locked))
+end
+
+local function floorChange()
+	waitLevel = true
+	sam_travel_to_level(1)
+end
+
+local function newFloor()
+	-- uids change on a floor change: find player 0's followers again
+	local b2, c2
+	for _, uid in ipairs(sam_get_nearby_entities(0, 20) or {}) do
+		if sam_get_follower_leader(uid) == 0 then
+			if worn(uid).name == "leather_helm" then b2 = uid else c2 = uid end
+		end
+	end
+	check("B and C came along", b2 ~= nil and c2 ~= nil, tostring(b2) .. " " .. tostring(c2))
+	check("B's helmet slot is still locked on the new floor", worn(b2).locked == true, tostring(worn(b2).locked))
+	check("C's slot is still unlocked", worn(c2).locked == false, tostring(worn(c2).name) .. " " .. tostring(worn(c2).locked))
+	if b2 then
+		local helm = worn(b2).uid
+		sam_monster_unequip_to_inventory(b2, "helmet")
+		check("emptying the slot drops its lock", (sam_monster_lock_slot(b2, "helmet", false) or {}).reason == "empty_slot")
+		sam_monster_equip_item(b2, "helmet", helm)
+		check("an item worn in a slot that lost its lock is unlocked", worn(b2).uid == helm and worn(b2).locked == false, tostring(worn(b2).locked))
+	end
 	for _, name in ipairs({ "human", "goblin", "human", "goblin", "skeleton", "human" }) do
 		spawned[#spawned + 1] = spawnNear(name, true)
 	end
@@ -109,11 +137,13 @@ local function noRandomLocks()
 end
 
 -- { stage function, ticks to wait after it (nil: wait for the transfers it started) }
-local stages = { { setup }, { lockAndBait, 600 }, { verdict }, { replaced, 30 }, { noRandomLocks } }
+local stages = { { setup }, { lockAndBait, 600 }, { verdict }, { replaced, 30 }, { floorChange }, { newFloor, 30 }, { noRandomLocks } }
 
 function on_event(e)
 	if e.name == "game.on_game_start" and e.player == 0 and stage == 0 then
 		stage, ticksLeft = 1, 50
+	elseif e.name == "game.on_level_entered" and e.player == 0 and waitLevel then
+		waitLevel, ticksLeft = false, 50
 	elseif e.name == "item.on_ally_transfer_done" or e.name == "item.on_ally_transfer_failed" then
 		done[e.ticket] = e
 	end
@@ -122,8 +152,8 @@ end
 local ticksRun = 0
 function on_tick()
 	ticksRun = ticksRun + 1
-	if stage == 0 or not stages[stage] then return end
-	if ticksRun > 3000 then
+	if stage == 0 or not stages[stage] or waitLevel then return end
+	if ticksRun > 4000 then
 		check("the test finished in time", false, "stuck at stage " .. stage)
 		stages = {}
 		sam_log(string.format("GEAR LOCK RESULT: %d passed, %d FAILED", pass, fail))

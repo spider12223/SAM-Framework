@@ -68,8 +68,9 @@ namespace SAMAllyItems
 	// cursed (the engine's rule), pockets_full.
 	Result unequipToInventory(std::uint32_t uid, const std::string& slot);
 
-	// Locks or unlocks what is worn in `slot`: Barony's ally AI will not swap a locked item for a
-	// better one it finds. The lock is on the item and is not saved. Refused: empty_slot.
+	// Locks or unlocks `slot`: Barony's ally AI will not swap what is worn there for a better item it
+	// finds. The lock belongs to the slot (kept in the ally's attributes["samlk"], so it is saved and
+	// crosses floors); emptying the slot drops it. Refused: empty_slot.
 	Result lockSlot(std::uint32_t uid, const std::string& slot, bool locked);
 
 	// ---- moving between a player and an ally (a player who plays on this machine)
