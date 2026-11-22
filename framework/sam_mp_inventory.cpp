@@ -860,6 +860,7 @@ Seen inventoryRows(int player, const char* fn, std::vector<InventoryRow>* out)
 		row.status = (int)it->status;
 		row.identified = it->identified;
 		row.equipped = isEquipped(player, it);
+		row.appearance = it->appearance;
 		out->push_back(std::move(row));
 	}
 	return seen;

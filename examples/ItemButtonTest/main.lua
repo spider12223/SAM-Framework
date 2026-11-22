@@ -36,6 +36,9 @@ local function buttons()
 	check("a quiver of 3 granted", sam_grant_item(0, "QUIVER_SILVER", 0, 4, 3) == true)
 	local potion, arrowRow = rowOf("POTION_BOOZE"), rowOf("QUIVER_SILVER")
 	check("both in the backpack", potion ~= nil and arrowRow ~= nil)
+	-- the row carries what picks an icon variant, so a button made from it matches one made from the uid
+	check("a sam_get_inventory row carries appearance", potion ~= nil and type(potion.appearance) == "number"
+		and arrowRow ~= nil and type(arrowRow.appearance) == "number", potion and potion.appearance)
 	local potionUid = potion and potion.uid or 0
 	check("panel opens", sam_ui_open("p", 100, 100, 300, 120, "Items", true) == true)
 

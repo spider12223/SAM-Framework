@@ -3970,6 +3970,7 @@ namespace
 			JS_SetPropertyStr(ctx, o, "status", JS_NewInt32(ctx, (int32_t)row.status));
 			JS_SetPropertyStr(ctx, o, "identified", JS_NewBool(ctx, row.identified ? 1 : 0));
 			JS_SetPropertyStr(ctx, o, "equipped", JS_NewBool(ctx, row.equipped ? 1 : 0));
+			JS_SetPropertyStr(ctx, o, "appearance", JS_NewInt64(ctx, (int64_t)row.appearance));
 			JS_SetPropertyUint32(ctx, arr, idx++, o);
 		}
 		return arr;

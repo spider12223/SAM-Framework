@@ -7438,6 +7438,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			lua_pushinteger(Ls, (lua_Integer)row.status);     lua_setfield(Ls, -2, "status");
 			lua_pushboolean(Ls, row.identified ? 1 : 0);      lua_setfield(Ls, -2, "identified");
 			lua_pushboolean(Ls, row.equipped ? 1 : 0);        lua_setfield(Ls, -2, "equipped");
+			lua_pushinteger(Ls, (lua_Integer)row.appearance); lua_setfield(Ls, -2, "appearance");
 			lua_rawseti(Ls, -2, idx++);
 		}
 		return 1;

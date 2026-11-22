@@ -527,6 +527,8 @@ const tsType = t => {
   tsUnknown.add(s)
   return 'any'
 }
+// A parameter may state its TypeScript type outright with `ts:` too, for a shape the English
+// spelling cannot carry (a uid OR a row, an argument that takes null), and that always wins.
 // An entry may state its TypeScript return type outright with `ts:`, and that always
 // wins. Without it this guesses from the English prose, which is fine for a plain number
 // or boolean and wrong for anything shaped: five functions that return arrays or objects
@@ -601,7 +603,7 @@ for (const f of FUNCS.slice().sort((a, b) => a.name.localeCompare(b.name))) {
   // the .d.ts and a TypeScript mod written from the docs would not compile. sam_set_on_fire escaped
   // only because its type string happens to contain the word. The --check gate cannot see this: the
   // file it produces parses perfectly and is simply wrong about what you may leave out.
-  dts += `  function ${f.name}(${(f.params || []).map(p => `${safeParam(p.name)}${samOptional(p) ? '?' : ''}: ${tsType(p.type)}`).join(', ')}): ${tsRet(f.returns, f.ts, contract.get(f.name))};\n\n`
+  dts += `  function ${f.name}(${(f.params || []).map(p => `${safeParam(p.name)}${samOptional(p) ? '?' : ''}: ${p.ts || tsType(p.type)}`).join(', ')}): ${tsRet(f.returns, f.ts, contract.get(f.name))};\n\n`
 }
 dts += `  /** Every event name the engine fires. */\n  type SamEventName =\n`
 for (const e of [...EVENTS].sort((a, b) => a.name.localeCompare(b.name))) {
