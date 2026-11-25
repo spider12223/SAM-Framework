@@ -63,6 +63,9 @@ namespace
 	// (from 3.14.0) -samtestprobe=<name>: one engine-level check run once the game has begun.
 	std::string s_probe;
 	bool s_probed = false;
+	// -samtestescape: the game ticks on which Escape is pressed (see onGameTick).
+	std::vector<long long> s_escapeTicks;
+	long long s_gameTicks = 0;
 
 	// 0 every check passed, 1 something failed, 2 nothing ever finished, 3 the mods would
 	// not load. Starts at 2: a run that dies without reaching done() has not passed, and
@@ -356,6 +359,21 @@ bool parseArg(const char* arg)
 		s_probe = v;
 		return true;
 	}
+	if ( const char* v = valueOf(arg, "-samtestescape=") )
+	{
+		const std::string list = v;
+		std::size_t start = 0;
+		while ( start <= list.size() )
+		{
+			std::size_t end = list.find(',', start);
+			if ( end == std::string::npos ) { end = list.size(); }
+			const long long n = std::atoll(list.substr(start, end - start).c_str());
+			if ( n > 0 ) { s_escapeTicks.push_back(n); }
+			else { SAM_WARN(MOD, "-samtestescape: '" + list.substr(start, end - start) + "' is not a tick number; ignored."); }
+			start = end + 1;
+		}
+		return true;
+	}
 	if ( const char* v = valueOf(arg, "-samtestmodifiers=") )
 	{
 		s_modifiersGiven = true;
@@ -545,6 +563,15 @@ int overrideExitCode(int engineCode)
 	// and that is a worse answer than anything the test found: report it instead.
 	if ( engineCode != 0 ) { return engineCode; }
 	return s_exitCode;
+}
+
+void onGameTick()
+{
+	if ( !s_active || s_escapeTicks.empty() ) { return; }
+	++s_gameTicks;
+	if ( std::find(s_escapeTicks.begin(), s_escapeTicks.end(), s_gameTicks) == s_escapeTicks.end() ) { return; }
+	SAM_INFO(MOD, "Test run: Escape pressed on tick " + std::to_string(s_gameTicks) + ".");
+	keystatus[SDLK_ESCAPE] = true;   // read, and cleared, by the engine's own Escape check
 }
 
 unsigned heldModifiers()

@@ -52,6 +52,8 @@ namespace SAMTest
 	//                               (default 0, stay where the game starts)
 	//   -samtestmodifiers=<list>    stand-in for held modifier keys (unreleased): shift, ctrl, alt or
 	//                               none per entry, e.g. shift,none,shift; see heldModifiers
+	//   -samtestescape=<list>       the game ticks on which Escape is pressed (unreleased), e.g.
+	//                               300,400,500,600; see onGameTick
 	bool parseArg(const char* arg);
 
 	// Hand the test's class to the engine's own quickstart, which is the path that starts a
@@ -92,6 +94,12 @@ namespace SAMTest
 	// Wraps the value main() was going to return. Outside test mode it hands `engineCode`
 	// straight back, so a normal run still reports whatever the engine reported.
 	int overrideExitCode(int engineCode);
+
+	// Called once per game tick from the Lua on_tick dispatch, so the count matches a mod's own
+	// on_tick calls from game start. On a tick listed by -samtestescape it holds Escape down, and
+	// the engine's own Escape check takes it from there (the real path, no shortcut). No-op
+	// outside test mode and with no -samtestescape.
+	void onGameTick();
 
 	// ---- held modifier keys (unreleased) ----------------------------------------------
 	//

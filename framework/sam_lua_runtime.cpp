@@ -12518,6 +12518,7 @@ namespace SAMLua
 	void dispatchTick(long long tickCount)
 	{
 		if ( !L ) { return; }
+		SAMTest::onGameTick();   // -samtestescape counts game ticks here, as a mod's on_tick does
 		if ( !luaHasHeadroom("on_tick handlers") ) { return; }
 		const std::string savedNs = g_currentNs;
 		for ( auto& s : g_scripts )

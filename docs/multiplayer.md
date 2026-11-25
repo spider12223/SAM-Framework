@@ -394,6 +394,8 @@ fires once, on the host, when the spell is actually learned.
 - `ui.on_click`, `ui.on_select` and `ui.on_submit` now carry `player` (who clicked). In
   multiplayer they fire **on the host** for every player's click, and a client's own scripts no
   longer see its clicks.
+- `ui.on_cancel` (Escape over a modal panel, unreleased) fires on the host with `player` = whoever pressed
+  it, like a click; a client's press is sent to the host. Only the seat with the keyboard can press it.
 - **In splitscreen there is one shared set of panels**, and only the seat holding the keyboard can
   interact with them: `ui.on_click`, `ui.on_select` and `ui.on_submit` report *that* seat as
   `player`, never the seat the panel was opened "for". A shop panel opened for seat 2 charges

@@ -327,6 +327,7 @@ namespace
 	SAMNet::AllowEvent s_allowRightClick("ui.on_right_click");
 	SAMNet::AllowEvent s_allowSelect("ui.on_select");
 	SAMNet::AllowEvent s_allowSubmit("ui.on_submit");
+	SAMNet::AllowEvent s_allowCancel("ui.on_cancel");
 
 	// The player on THIS machine who has the mouse and keyboard. In multiplayer each machine has
 	// exactly one local player, clientnum -- but the engine's getPlayerIDAllowedKeyboard() answers 0
@@ -1427,6 +1428,32 @@ bool SAMUi::modalActive()
 	for ( const auto& kv : s_panels ) { if ( kv.second.modal ) { return true; } }
 #endif
 	return false;
+}
+
+bool SAMUi::takeEscape(int player)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)player;
+	return false;
+#else
+	if ( s_panels.empty() ) { return false; }   // the vanilla path: one test
+	if ( intro || player != keyboardPlayer() ) { return false; }
+	// A handler may close panels (its own, or others), so walk the keys of a copy and look each
+	// panel up again before it hears about the press.
+	std::vector<std::pair<std::string, std::string>> modal;
+	for ( const auto& kv : s_panels )
+	{
+		if ( kv.second.modal ) { modal.emplace_back(kv.second.ns, kv.second.id); }
+	}
+	bool fired = false;
+	for ( const auto& nsId : modal )
+	{
+		if ( !s_panels.count(keyOf(nsId.first, nsId.second)) ) { continue; }
+		fireUi("ui.on_cancel", nsId.first, nsId.second, "", "");
+		fired = true;
+	}
+	return fired;
+#endif
 }
 
 int SAMUi::count() { return (int)s_panels.size(); }
