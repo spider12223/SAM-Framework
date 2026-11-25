@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 369 functions, 99 events. Each function's "Multiplayer:" line starts with
+// 369 functions, 100 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -2739,6 +2739,8 @@ declare global {
     | "player.on_use_entity"
     /** Fires a player gains XP from a kill. Multiplayer: Fires on the host, for every player. */
     | "player.on_xp_gained"
+    /** Fires the player presses Escape while a panel you opened with modal = true is on their screen (unreleased). It fires once for each modal panel open there, to that panel's owner. With no modal panel open, or while the inventory, a chest or a shop is open, Escape is left to the game. Multiplayer: Fires on the host (in singleplayer, locally), with player = who pressed. A client's press is sent to the host and does not fire in the client's own scripts. */
+    | "ui.on_cancel"
     /** Fires the player clicks a button you placed with sam_ui_button or sam_ui_item_button (unreleased). Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_click"
     /** Fires the player right-clicks a button you placed with sam_ui_button or sam_ui_item_button, in a panel opened with modal = true (unreleased). A controller's alternate action button on the button it has focused counts too (read in the code, not tested). A right-click anywhere else is left to the game.. Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's right-click is sent to the host and does not fire in the client's own scripts. */

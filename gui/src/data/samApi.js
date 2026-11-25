@@ -2349,7 +2349,7 @@ export const SAM_EVENTS = [
     gotcha: "its own event, so a mod that only handles ui.on_click is unaffected by right-clicks. Only the player with the keyboard and mouse can right-click.",
     fires: "on the host (in singleplayer, locally), with player = who clicked. A client's right-click is sent to the host and does not fire in the client's own scripts." },
   { name: "ui.on_cancel", category: "Panels", cancellable: false,
-    whenFired: "the player presses Escape while a panel you opened with modal = true is on their screen (unreleased). It fires once for each modal panel open there, to that panel's owner. With no modal panel open, or while a vanilla window such as the inventory is open, Escape is left to the game.",
+    whenFired: "the player presses Escape while a panel you opened with modal = true is on their screen (unreleased). It fires once for each modal panel open there, to that panel's owner. With no modal panel open, or while the inventory, a chest or a shop is open, Escape is left to the game",
     payload: [{ field: "player", type: "int (who pressed Escape)" }, { field: "mod", type: "string (owning namespace)" }, { field: "panel", type: "string" }, { field: "widget", type: "string (always empty)" }, { field: "value", type: "string (always empty)" }],
     gotcha: "S.A.M does not close the panel: call sam_ui_close from your handler, or the press does nothing at all (the pause menu does not open either). Only the player with the keyboard can press it. A controller's back button does not fire it yet.",
     fires: "on the host (in singleplayer, locally), with player = who pressed. A client's press is sent to the host and does not fire in the client's own scripts." },

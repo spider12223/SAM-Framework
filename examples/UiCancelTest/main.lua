@@ -68,7 +68,7 @@ local script = {
 		check("modal panel a opens again", openModal("a") == true)
 	end,
 	[650] = function()
-		check("Escape after a vanilla press fires one event", #events == 1 and events[1].panel == "a" and events[1].player == 0, seen())
+		check("a later press over a modal panel fires one event", #events == 1 and events[1].panel == "a" and events[1].player == 0, seen())
 		finish()
 	end,
 }

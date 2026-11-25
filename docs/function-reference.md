@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **369 functions** and **99 events**.
+Every script function the framework exposes: **369 functions** and **100 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -67,7 +67,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Truth](#truth) (17)
 - [World](#world) (23)
 - [Your own logic](#your-own-logic) (7)
-- [Events](#events) (99)
+- [Events](#events) (100)
 
 
 ## Camera
@@ -6172,6 +6172,22 @@ Fires a player gains XP from a kill.
 The engine's one value-rewrite hook: set event.amount (or use sam_modify_value) and the engine adopts it. Set it to 0 to detach levelling from kills entirely.
 
 **Multiplayer:** Fires on the host, for every player.
+
+### `ui.on_cancel`
+
+Fires the player presses Escape while a panel you opened with modal = true is on their screen (unreleased). It fires once for each modal panel open there, to that panel's owner. With no modal panel open, or while the inventory, a chest or a shop is open, Escape is left to the game.
+
+| field | type |
+|---|---|
+| `player` | int (who pressed Escape) |
+| `mod` | string (owning namespace) |
+| `panel` | string |
+| `widget` | string (always empty) |
+| `value` | string (always empty) |
+
+S.A.M does not close the panel: call sam_ui_close from your handler, or the press does nothing at all (the pause menu does not open either). Only the player with the keyboard can press it. A controller's back button does not fire it yet.
+
+**Multiplayer:** Fires on the host (in singleplayer, locally), with player = who pressed. A client's press is sent to the host and does not fire in the client's own scripts.
 
 ### `ui.on_click`
 
