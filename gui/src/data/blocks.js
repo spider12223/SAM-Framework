@@ -917,6 +917,13 @@ export const ACTIONS = [
     note: 'Casts free and ignores the blocking guard, so it works while your shield is up.',
   },
   {
+    // KBorg: basic mode could cast a spell but not teach one. Text, not the vanilla list, so a mod's own spell fits.
+    id: 'grant_spell', label: 'teach a spell', category: 'Magic',
+    params: [{ name: 'spell', type: 'text', default: 'SPELL_FORCEBOLT', label: 'spell (SPELL_ name, or yourmod:spell)' }],
+    lua: (p) => `sam_grant_spell(player, ${q(p.spell)})`,
+    note: 'The player learns it for good. A spell they already know is not taught twice (the game tells them they know it), so use a trigger that fires once, such as game.on_game_start.',
+  },
+  {
     id: 'move_speed', label: 'set move speed', category: 'Player',
     params: [
       { name: 'mult', type: 'number', default: 1.5, min: 0.1, max: 3, label: 'multiplier (0.1-3)' },
