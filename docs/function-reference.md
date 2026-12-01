@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **369 functions** and **100 events**.
+Every script function the framework exposes: **369 functions** and **101 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -67,7 +67,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Truth](#truth) (17)
 - [World](#world) (23)
 - [Your own logic](#your-own-logic) (7)
-- [Events](#events) (100)
+- [Events](#events) (101)
 
 
 ## Camera
@@ -6543,6 +6543,22 @@ Fires a monster is summoned at runtime.
 | `floor` | int |
 
 **Multiplayer:** Fires on the host.
+
+### `world.on_monster_spell_cast`
+
+Fires a monster casts a spell (unreleased).
+
+| field | type |
+|---|---|
+| `uid` | uid (the caster) |
+| `spell_id` | int |
+| `spell_name` | string |
+| `target_uid` | uid (0 when none) |
+| `leader` | int (the player it follows, -1 when none) |
+
+spell_name is in the same form as player.on_spell_cast. A zap from a magic staff the monster holds is not a cast and does not fire it. A player's cast fires player.on_spell_cast, not this. It fires once per projectile (some bosses fire volleys). Do not make the caster cast from inside the handler: that fires it again. target_uid is the monster's current target, not necessarily what the spell hits.
+
+**Multiplayer:** Fires on the host, for every monster's cast, allies and enemies alike: check e.uid.
 
 ### `world.on_orb_placed`
 

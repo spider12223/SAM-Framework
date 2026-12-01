@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 369 functions, 100 events. Each function's "Multiplayer:" line starts with
+// 369 functions, 101 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -2779,6 +2779,8 @@ declare global {
     | "world.on_monster_inventory"
     /** Fires a monster is summoned at runtime. Multiplayer: Fires on the host. */
     | "world.on_monster_spawned"
+    /** Fires a monster casts a spell (unreleased). Multiplayer: Fires on the host, for every monster's cast, allies and enemies alike: check e.uid. */
+    | "world.on_monster_spell_cast"
     /** Fires a player places an orb on a pedestal. Multiplayer: Fires on the host, for every player. */
     | "world.on_orb_placed"
     /** Fires a fired projectile strikes an entity. Multiplayer: Fires on the host. */
