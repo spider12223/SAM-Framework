@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 369 functions, 102 events. Each function's "Multiplayer:" line starts with
+// 371 functions, 102 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -175,6 +175,13 @@ declare global {
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Reaches every S.A.M player in order, so the entity goes back to its original look on their screens too.
    */
   function sam_clear_model(uid: number): boolean;
+
+  /**
+   * Put Barony's own nametag back on a creature styled with sam_set_monster_nametag: its leader sees it in the player colour again, and a creature that had no tag before has none. True for a monster that was not styled. (unreleased)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers.
+   */
+  function sam_clear_monster_nametag(uid: number): boolean;
 
   /**
    * Make a monster forget its current target.
@@ -2135,6 +2142,13 @@ declare global {
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A follower's new name reaches its owner's ally panel and nametag, if the owner's game runs S.A.M.
    */
   function sam_set_monster_name(uid: number, name: string): boolean;
+
+  /**
+   * Give one creature a styled nametag: its own colour, font, glow and range, shown to every player. The tag shows the creature's current name, so a rename (sam_set_monster_name) shows at once. It replaces Barony's own tag for that creature (one is made when it has none), so there is never a second name over it, and it keeps that tag's hide rules: a wall between hides it, and so does each player's "show player nametags" setting. Calling it again restyles the same tag. (unreleased)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers.
+   */
+  function sam_set_monster_nametag(uid: number, opts?: any): boolean;
 
   /**
    * Set a monster's stat by UID (bounded). MAXHP is capped at 32767, the enemy HP bar's wire size.

@@ -96,6 +96,7 @@ extern "C" {
 #	include "sam_net.hpp"     // multiplayer contracts + the channel that carries a call to its player
 #	include "sam_value.hpp"   // P_PARTY: a table argument read once, in C++, for both runtimes
 #	include "sam_party.hpp"   // party members: sam_party_*
+#	include "sam_nametags.hpp"   // sam_set_monster_nametag
 #	include "sam_ally_items.hpp"   // gear on allies: sam_monster_*, sam_give_item_to_ally
 #	include "sam_lobby.hpp"   // lobby cards: sam_lobby_*
 #	include "sam_mp_inventory.hpp" // remote players' backpacks and spells, as the host mirrors them
@@ -6846,6 +6847,40 @@ namespace
 #endif
 	}
 
+	// sam_set_monster_nametag(uid [, opts]) -> boolean. See the Lua twin.
+	JSValue js_sam_set_monster_nametag(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_monster_nametag") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( samHasArg(argc, argv, 1) && !samJsToValue(ctx, argv[1], opts, why) ) { SAM_WARN("JS", "sam_set_monster_nametag: the options hold " + why + "."); return JS_FALSE; }
+		const bool ok = SAMNametags::set((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, opts, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_set_monster_nametag refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
+	// sam_clear_monster_nametag(uid) -> boolean. See the Lua twin.
+	JSValue js_sam_clear_monster_nametag(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_clear_monster_nametag") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMNametags::clear((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_clear_monster_nametag refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
 	// sam_party_is_member(uid) -> bool.
 	JSValue js_sam_party_is_member(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -9515,6 +9550,8 @@ namespace
 		samJsRegister(ctx, g, "sam_list_settings", js_sam_list_settings, 0);
 		// P_PARTY: party members and lobby cards (sam_party.cpp, sam_lobby.cpp).
 		samJsRegister(ctx, g, "sam_party_spawn", js_sam_party_spawn, 2);
+		samJsRegister(ctx, g, "sam_set_monster_nametag", js_sam_set_monster_nametag, 2);
+		samJsRegister(ctx, g, "sam_clear_monster_nametag", js_sam_clear_monster_nametag, 1);
 		samJsRegister(ctx, g, "sam_party_is_member", js_sam_party_is_member, 1);
 		samJsRegister(ctx, g, "sam_get_follower_leader", js_sam_get_follower_leader, 1);
 		samJsRegister(ctx, g, "sam_monster_get_inventory", js_sam_monster_get_inventory, 1);

@@ -1,0 +1,365 @@
+/*-------------------------------------------------------------------------------
+
+	S.A.M Framework (Support All Mods)
+	File: sam_nametags.cpp
+	Desc: a styled nametag over a creature. See sam_nametags.hpp.
+
+-------------------------------------------------------------------------------*/
+
+// Must precede every include.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include "sam_nametags.hpp"
+#include "sam_net.hpp"
+
+#include "main.hpp"
+#include "game.hpp"
+#include "stat.hpp"
+#include "entity.hpp"
+#include "monster.hpp"
+#include "player.hpp"
+#include "net.hpp"
+#include "ui/Font.hpp"
+
+#include <cctype>
+#include <cmath>
+#include <map>
+
+// colors.hpp's, word for word (see sam_monsters.cpp for why it is declared, not included).
+const Uint32 playerColor(int index, bool colorblind, bool ally);
+
+namespace
+{
+	constexpr std::uint8_t OP_NAMETAG = SAMNet::Op::EntityFirst + 4;
+	constexpr std::uint8_t F_SET = 1u << 0, F_GLOW = 1u << 1, F_EVERYONE = 1u << 2;
+
+	// Which of a creature's tag sprites is the styled one is written on the sprite itself
+	// (actSpriteNametag never reads skill[4]), not kept as a pointer: a floor change frees the
+	// sprites without running their behaviour, and a kept pointer would then dangle.
+	constexpr int TAG_MARK_SKILL = 4;
+	constexpr Sint32 MARK_RESTYLED = 0x53414D31;   // the engine's own tag, restyled
+	constexpr Sint32 MARK_MADE = 0x53414D32;       // a tag S.A.M made (the creature had none)
+
+	struct Entry
+	{
+		SAMNametags::Style style;
+		bool attached = false;   // the sprite is marked (a client may get the op before the creature)
+	};
+	std::map<std::uint32_t, Entry> s_styles;
+
+	Entity* livingMonster(std::uint32_t uid)
+	{
+		if ( uid == 0 || uid > 0x7FFFFFFFu ) { return nullptr; }
+		Entity* e = uidToEntity((Sint32)uid);
+		if ( !e || e->behavior != &actMonster ) { return nullptr; }
+		Stat* s = e->getStats();
+		return (s && s->HP > 0) ? e : nullptr;
+	}
+
+	int leaderOf(Entity* monster)
+	{
+		Stat* s = monster ? monster->getStats() : nullptr;
+		return (s && s->leader_uid) ? playerEntityMatchesUid(s->leader_uid) : -1;
+	}
+
+	// "path", "path#size" or "path#size#outline", as sam_ui_font takes it. Checked before
+	// Font::get, whose std::stoi throws on anything else after a '#'.
+	bool fontNameValid(const std::string& f)
+	{
+		const std::size_t h = f.find('#');
+		if ( f.empty() || h == 0 ) { return false; }
+		if ( h == std::string::npos ) { return true; }
+		int parts = 0;
+		std::size_t i = h;
+		while ( i < f.size() )
+		{
+			if ( f[i] != '#' || ++parts > 2 ) { return false; }
+			std::size_t j = i + 1;
+			while ( j < f.size() && std::isdigit((unsigned char)f[j]) ) { ++j; }
+			if ( j == i + 1 || j - i > 4 ) { return false; }
+			i = j;
+		}
+		return true;
+	}
+
+	bool fontLoads(const std::string& f)
+	{
+		if ( !fontNameValid(f) ) { return false; }
+		Font* font = Font::get(f.c_str());
+		int w = 0, h = 0;
+		return font && font->sizeText("A", &w, &h) == 0;
+	}
+
+	Uint32 engineColor(std::uint32_t rgba)
+	{
+		return makeColor((Uint8)(rgba >> 24), (Uint8)(rgba >> 16), (Uint8)(rgba >> 8), (Uint8)rgba);
+	}
+
+	Entity* findTag(std::uint32_t uid, bool markedOnly)
+	{
+		if ( !map.entities ) { return nullptr; }
+		Entity* first = nullptr;
+		for ( node_t* node = map.entities->first; node != nullptr; node = node->next )
+		{
+			Entity* tag = (Entity*)node->element;
+			if ( !tag || tag->behavior != &actSpriteNametag || (std::uint32_t)tag->parent != uid ) { continue; }
+			const Sint32 m = tag->skill[TAG_MARK_SKILL];
+			if ( m == MARK_RESTYLED || m == MARK_MADE ) { return tag; }
+			if ( !first ) { first = tag; }
+		}
+		return markedOnly ? nullptr : first;
+	}
+
+	// The same sprite the engine makes for a follower (actmonster.cpp, forceFollower).
+	Entity* makeTag(Entity* monster, int leader)
+	{
+		Entity* tag = newEntity(-1, 1, map.entities, nullptr);
+		tag->x = monster->x;
+		tag->y = monster->y;
+		tag->z = monster->z - 6;
+		tag->sizex = 1;
+		tag->sizey = 1;
+		tag->flags[NOUPDATE] = true;
+		tag->flags[PASSABLE] = true;
+		tag->flags[SPRITE] = true;
+		tag->flags[UNCLICKABLE] = true;
+		tag->flags[BRIGHT] = true;
+		tag->behavior = &actSpriteNametag;
+		tag->parent = monster->getUID();
+		tag->scalex = 0.2;
+		tag->scaley = 0.2;
+		tag->scalez = 0.2;
+		tag->skill[0] = leader;
+		return tag;
+	}
+
+	// Mark and colour the creature's one tag on this machine, making one if it has none.
+	// False while the creature is not here yet (a client).
+	bool attach(std::uint32_t uid, Entry& en)
+	{
+		Entity* monster = uidToEntity((Sint32)uid);
+		if ( !monster ) { return false; }
+		Entity* tag = findTag(uid, false);
+		if ( !tag )
+		{
+			const int leader = leaderOf(monster);
+			tag = makeTag(monster, leader);
+			tag->skill[TAG_MARK_SKILL] = MARK_MADE;
+			tag->skill[1] = leader >= 0 ? playerColor(leader, colorblind_lobby, true) : makeColor(255, 255, 255, 255);
+		}
+		if ( tag->skill[TAG_MARK_SKILL] == 0 ) { tag->skill[TAG_MARK_SKILL] = MARK_RESTYLED; }
+		if ( !en.attached ) { en.style.vanillaColor = (std::uint32_t)tag->skill[1]; }
+		tag->skill[1] = en.style.color ? engineColor(en.style.color) : en.style.vanillaColor;
+		en.attached = true;
+		return true;
+	}
+
+	void detach(std::uint32_t uid, const Entry& en)
+	{
+		if ( Entity* tag = findTag(uid, true) )
+		{
+			if ( tag->skill[TAG_MARK_SKILL] == MARK_MADE )
+			{
+				// actSpriteNametag removes a tag whose creature is gone; uid 0 names none. Not
+				// removed here: a script call can run inside the entity loop.
+				tag->parent = 0;
+			}
+			else
+			{
+				tag->skill[TAG_MARK_SKILL] = 0;
+				tag->skill[1] = en.style.vanillaColor;
+			}
+		}
+	}
+
+	void applyLocal(std::uint32_t uid, const SAMNametags::Style& st)
+	{
+		Entry& en = s_styles[uid];
+		const std::uint32_t vanilla = en.style.vanillaColor;
+		en.style = st;
+		en.style.vanillaColor = vanilla;
+		attach(uid, en);
+	}
+
+	void clearLocal(std::uint32_t uid)
+	{
+		auto it = s_styles.find(uid);
+		if ( it == s_styles.end() ) { return; }
+		detach(uid, it->second);
+		s_styles.erase(it);
+	}
+
+	std::string body(std::uint32_t uid, const SAMNametags::Style* st, const std::string& name)
+	{
+		SAMNet::Writer w;
+		w.u32(uid);
+		w.u8(st ? (std::uint8_t)(F_SET | (st->glow ? F_GLOW : 0) | (st->everyone ? F_EVERYONE : 0)) : 0);
+		w.u32(st ? st->color : 0);
+		w.u16(st ? (std::uint16_t)std::lround(st->range * 100.0) : 0);
+		w.str8(st ? st->font : "");
+		w.str8(st ? name : "");
+		return w.buf;
+	}
+
+	// Host: a style to the clients that draw it (everyone, or only its leader's machine).
+	void sendSet(std::uint32_t uid, const Entry& en)
+	{
+		if ( multiplayer != SERVER ) { return; }
+		Entity* monster = uidToEntity((Sint32)uid);
+		Stat* s = monster ? monster->getStats() : nullptr;
+		if ( !s ) { return; }
+		const std::string b = body(uid, &en.style, s->name);
+		const int leader = leaderOf(monster);
+		for ( int c = 1; c < MAXPLAYERS; ++c )
+		{
+			if ( client_disconnected[c] || !players[c] || players[c]->isLocalPlayer() || !SAMNet::peerHasSam(c) ) { continue; }
+			if ( !en.style.everyone && c != leader ) { continue; }
+			SAMNet::sendToClient(c, OP_NAMETAG, b);
+		}
+	}
+
+	void sendClear(std::uint32_t uid)
+	{
+		if ( multiplayer != SERVER ) { return; }
+		const std::string b = body(uid, nullptr, "");
+		for ( int c = 1; c < MAXPLAYERS; ++c )
+		{
+			if ( client_disconnected[c] || !players[c] || players[c]->isLocalPlayer() || !SAMNet::peerHasSam(c) ) { continue; }
+			SAMNet::sendToClient(c, OP_NAMETAG, b);
+		}
+	}
+
+	void onNametagOp(const std::string& b)
+	{
+		SAMNet::Reader r(b);
+		const std::uint32_t uid = r.u32();
+		const std::uint8_t flags = r.u8();
+		SAMNametags::Style st;
+		st.color = r.u32();
+		st.range = r.u16() / 100.0;
+		st.font = r.str8();
+		st.name = r.str8();
+		if ( !r.ok || multiplayer != CLIENT || uid == 0 || uid > 0x7FFFFFFFu ) { return; }
+		if ( !(flags & F_SET) ) { clearLocal(uid); return; }
+		st.glow = (flags & F_GLOW) != 0;
+		st.everyone = (flags & F_EVERYONE) != 0;
+		if ( st.range < 1.0 || st.range > 64.0 ) { st.range = 8.0; }
+		// A machine without the mod's font draws Barony's own, with no message.
+		if ( !st.font.empty() && !fontLoads(st.font) ) { st.font.clear(); }
+		applyLocal(uid, st);
+	}
+
+	void tick()
+	{
+		if ( multiplayer == SERVER )
+		{
+			// A creature that died or was removed: its clients drop the style too.
+			for ( auto it = s_styles.begin(); it != s_styles.end(); )
+			{
+				if ( livingMonster(it->first) ) { ++it; continue; }
+				sendClear(it->first);
+				detach(it->first, it->second);
+				it = s_styles.erase(it);
+			}
+		}
+		else if ( multiplayer == CLIENT )
+		{
+			for ( auto& kv : s_styles ) { if ( !kv.second.attached ) { attach(kv.first, kv.second); } }
+		}
+	}
+
+	void hello(int player)
+	{
+		for ( auto& kv : s_styles )
+		{
+			Entity* monster = uidToEntity((Sint32)kv.first);
+			if ( !kv.second.style.everyone && leaderOf(monster) != player ) { continue; }
+			Stat* s = monster ? monster->getStats() : nullptr;
+			if ( s ) { SAMNet::sendToClient(player, OP_NAMETAG, body(kv.first, &kv.second.style, s->name)); }
+		}
+	}
+
+	void clearAll() { s_styles.clear(); }   // a game ended: its sprites went with it
+
+	struct Hooks
+	{
+		Hooks() { SAMNet::onClientOp(OP_NAMETAG, &onNametagOp); }
+	};
+	Hooks s_hooks;
+	SAMNet::TickHook s_tickHook(&tick);
+	SAMNet::ClearHook s_clearHook(&clearAll);
+	SAMNet::HelloHook s_helloHook(&hello);
+}
+
+const SAMNametags::Style* SAMNametags::styleFor(std::uint32_t uid)
+{
+	if ( s_styles.empty() ) { return nullptr; }
+	auto it = s_styles.find(uid);
+	return it == s_styles.end() ? nullptr : &it->second.style;
+}
+
+const SAMNametags::Style* SAMNametags::styleForTag(const Entity* tag)
+{
+	if ( s_styles.empty() || !tag ) { return nullptr; }
+	const Sint32 m = tag->skill[TAG_MARK_SKILL];
+	return (m == MARK_RESTYLED || m == MARK_MADE) ? styleFor((std::uint32_t)tag->parent) : nullptr;
+}
+
+bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
+{
+	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
+	Entity* monster = livingMonster(uid);
+	if ( !monster ) { why = "uid " + std::to_string(uid) + " is not a living monster."; return false; }
+	if ( !opts.isNil() && !opts.isMap() ) { why = "the options must be a table { color, font, glow, range, everyone }."; return false; }
+	if ( opts.wrongType("color", SamValue::Type::Int) && opts.wrongType("color", SamValue::Type::Num) ) { why = "color must be a number (0xRRGGBBAA)."; return false; }
+	if ( opts.wrongType("font", SamValue::Type::Str) ) { why = "font must be a string."; return false; }
+	if ( opts.wrongType("glow", SamValue::Type::Bool) ) { why = "glow must be true or false."; return false; }
+	if ( opts.wrongType("everyone", SamValue::Type::Bool) ) { why = "everyone must be true or false."; return false; }
+	if ( opts.wrongType("range", SamValue::Type::Int) && opts.wrongType("range", SamValue::Type::Num) ) { why = "range must be a number of tiles."; return false; }
+	Style st;
+	st.color = (std::uint32_t)(opts.whole("color", 0) & 0xFFFFFFFFLL);
+	st.font = opts.str("font", "");
+	st.glow = opts.flag("glow", false);
+	st.everyone = opts.flag("everyone", true);
+	st.range = opts.real("range", 8.0);
+	if ( !std::isfinite(st.range) || st.range < 1.0 || st.range > 64.0 ) { why = "range must be 1 to 64 tiles."; return false; }
+	if ( !st.font.empty() && !fontLoads(st.font) ) { why = "the font '" + st.font + "' does not load (a path inside your mod, e.g. \"fonts/myfont.ttf#32#2\")."; return false; }
+	applyLocal(uid, st);
+	sendSet(uid, s_styles[uid]);
+	return true;
+}
+
+bool SAMNametags::clear(std::uint32_t uid, std::string& why)
+{
+	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
+	Entity* e = (uid && uid <= 0x7FFFFFFFu) ? uidToEntity((Sint32)uid) : nullptr;
+	if ( !e || e->behavior != &actMonster ) { why = "uid " + std::to_string(uid) + " is not a monster."; return false; }
+	if ( s_styles.count(uid) )
+	{
+		clearLocal(uid);
+		sendClear(uid);
+	}
+	return true;
+}
+
+void SAMNametags::tagRemoved(std::uint32_t parentUid)
+{
+	// The host's tick sweep would miss it once it is gone from the table, so tell the clients here.
+	if ( !s_styles.empty() && s_styles.erase(parentUid) ) { sendClear(parentUid); }
+}
+
+void SAMNametags::nameChanged(Entity* monster)
+{
+	if ( multiplayer != SERVER || !monster || s_styles.empty() ) { return; }
+	auto it = s_styles.find((std::uint32_t)monster->getUID());
+	if ( it != s_styles.end() ) { sendSet(it->first, it->second); }
+}
+
+void SAMNametags::onFloorChange()
+{
+	// uids are not kept across floors; a client still holding one must not style whatever takes it.
+	for ( auto& kv : s_styles ) { sendClear(kv.first); }
+	s_styles.clear();
+}

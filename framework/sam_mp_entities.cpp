@@ -23,7 +23,8 @@
 	                        model id a script set (or a spawner announced), 0 = a JSON body name;
 	                        an empty name drops the script layer. Ordered, so a model set and then
 	                        cleared a moment later can never arrive cleared-then-set.
-	  EntityFirst+4..15     free.
+	  EntityFirst+4  NAMETAG  a styled nametag; registered, sent and documented by sam_nametags.
+	  EntityFirst+5..15     free.
 
 	THE ENTU TAIL. net.cpp already appends one byte to ENTU at ENTITY_PACKET_LENGTH (the
 	race-head marker). A S.A.M-owned entity gets two more after it: [kind][param]. A stock
@@ -39,6 +40,7 @@
 #include "sam_world.hpp"      // applyRemoteTile: a client writes terrain through the same checks as the host
 #include "sam_bodies.hpp"     // setBodyById: a spawned mod model crosses by NAME; resetSession
 #include "sam_models.hpp"     // idForModelIndex
+#include "sam_nametags.hpp"   // a styled nametag's uid is stale on the next floor
 
 #include <algorithm>
 #include <cmath>
@@ -1392,6 +1394,7 @@ void SAMMpEntities::onFloorChange()
 {
 	// Every entity is freed with the old map, and every edit belonged to it.
 	clearHost();
+	SAMNametags::onFloorChange();
 }
 
 void SAMMpEntities::tileChanged(int x, int y, int layer, int tileId)

@@ -101,6 +101,7 @@ extern "C" {
 #	include "sam_net.hpp"     // multiplayer contracts + the channel that carries a call to its player
 #	include "sam_value.hpp"   // P_PARTY: a table argument read once, in C++, for both runtimes
 #	include "sam_party.hpp"   // party members: sam_party_*
+#	include "sam_nametags.hpp"   // sam_set_monster_nametag
 #	include "sam_ally_items.hpp"   // gear on allies: sam_monster_*, sam_give_item_to_ally
 #	include "sam_lobby.hpp"   // lobby cards: sam_lobby_*
 #	include "sam_mp_inventory.hpp" // remote players' backpacks and spells, as the host mirrors them
@@ -2702,6 +2703,43 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		(void)leader;
 		lua_pushnil(Ls); return 1;
 #endif
+	}
+
+	// sam_set_monster_nametag(uid [, opts]) -> boolean. opts: { color, font, glow, range, everyone }.
+	// The real work, refusals included, is SAMNametags::set, which the JS twin calls too.
+	int lua_sam_set_monster_nametag(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( !lua_isnoneornil(Ls, 2) && !samLuaToValue(Ls, 2, opts, why) ) { SAM_WARN("LUA", "sam_set_monster_nametag: the options hold " + why + "."); lua_pushboolean(Ls, 0); return 1; }
+		const bool ok = SAMNametags::set((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, opts, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_set_monster_nametag refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
+	// sam_clear_monster_nametag(uid) -> boolean. The vanilla tag comes back.
+	int lua_sam_clear_monster_nametag(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMNametags::clear((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_clear_monster_nametag refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
 	}
 
 	// sam_party_is_member(uid) -> bool.
@@ -11420,6 +11458,8 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_list_settings", lua_sam_list_settings);
 		// P_PARTY: party members and lobby cards (sam_party.cpp, sam_lobby.cpp).
 		samLuaRegister(L, "sam_party_spawn", lua_sam_party_spawn);
+		samLuaRegister(L, "sam_set_monster_nametag", lua_sam_set_monster_nametag);
+		samLuaRegister(L, "sam_clear_monster_nametag", lua_sam_clear_monster_nametag);
 		samLuaRegister(L, "sam_party_is_member", lua_sam_party_is_member);
 		samLuaRegister(L, "sam_get_follower_leader", lua_sam_get_follower_leader);
 		samLuaRegister(L, "sam_monster_get_inventory", lua_sam_monster_get_inventory);

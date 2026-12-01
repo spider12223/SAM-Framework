@@ -47,6 +47,7 @@
 #include "entity.hpp"         // Entity, monsterNameIsGeneric (the follower helpers)
 #include "sam_net.hpp"        // the channel a follower's new name reaches its owner on
 #include "sam_rules.hpp"      // SAMRules::NetOp, this package's op table
+#include "sam_nametags.hpp"   // a renamed creature's styled tag
 
 #include <cstdint>
 
@@ -1142,6 +1143,7 @@ void SAMMonsters::syncFollowerSheet(Entity* monster)
 
 void SAMMonsters::syncFollowerName(Entity* monster)
 {
+	SAMNametags::nameChanged(monster);   // every machine drawing its styled tag
 	if ( multiplayer != SERVER ) { return; }
 	const int owner = samFollowerOwner(monster);
 	if ( owner <= 0 || !SAMNet::peerHasSam(owner) ) { return; }

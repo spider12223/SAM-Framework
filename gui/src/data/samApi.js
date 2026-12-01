@@ -1461,6 +1461,17 @@ export const SAM_FUNCTIONS = [
     returns: "true on success (boolean)",
     desc: "Rename a living monster. The name is what the player sees when targeting it and what appears in the obituary, so this is how a scripted boss or a named rare gets its title.",
     mpNote: "A follower's new name reaches its owner's ally panel and nametag, if the owner's game runs S.A.M." },
+  { name: "sam_set_monster_nametag", category: "Monsters", mp: "host", hostOnly: true,
+    params: [{ name: "uid", type: "uid" }, { name: "opts", type: "table", optional: true, values: ["color: int (0xRRGGBBAA; default the vanilla colour)", "font: string (a font path inside your mod, the form sam_ui_font takes, e.g. \"fonts/myfont.ttf#32#2\"; default Barony's own)", "glow: boolean (a soft pulse and a few sparkle motes; default false)", "range: number (tiles from the viewing player; 1 to 64, default 8)", "everyone: boolean (every player sees it; false: only its leader's machine; default true)"] }],
+    returns: "true when the style is set (boolean); false, with the reason in the log, for a uid that is not a living monster, a range outside 1..64, a value of the wrong kind, or a font that does not load on the host",
+    desc: "Give one creature a styled nametag: its own colour, font, glow and range, shown to every player. The tag shows the creature's current name, so a rename (sam_set_monster_name) shows at once. It replaces Barony's own tag for that creature (one is made when it has none), so there is never a second name over it, and it keeps that tag's hide rules: a wall between hides it, and so does each player's \"show player nametags\" setting. Calling it again restyles the same tag. (unreleased)",
+    gotcha: "A style is not saved and does not cross a floor: a creature has a new uid on every floor, so set it again from game.on_level_entered (and after a load). It is dropped when the creature dies or is removed. The font is the size it says: \"#32\" matches Barony's own tag; a bigger number draws a bigger tag.",
+    mpNote: "Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers." },
+  { name: "sam_clear_monster_nametag", category: "Monsters", mp: "host", hostOnly: true,
+    params: [{ name: "uid", type: "uid" }],
+    returns: "true (boolean); false, with the reason in the log, for a uid that is not a monster",
+    desc: "Put Barony's own nametag back on a creature styled with sam_set_monster_nametag: its leader sees it in the player colour again, and a creature that had no tag before has none. True for a monster that was not styled. (unreleased)",
+    mpNote: "Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers." },
 
   // ---- Persistence ------------------------------------------------------------
   { name: "sam_list_data_keys", category: "Persistence", mp: "local", hostOnly: false,

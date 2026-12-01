@@ -514,6 +514,17 @@ gives a slightly different answer on each machine; decide it on the host and sen
 - `sam_get_entity_facing` always returns a value in [0, 2*pi), and now returns one for entities
   whose raw yaw was negative (it used to return nil for them).
 
+**Styled nametags (unreleased).** `sam_set_monster_nametag` runs on the host, which sends the style
+to every player whose game runs S.A.M (with `everyone = false`, only to the machine of the player
+the creature follows). Each machine restyles its own tag sprite, or makes one for a creature it
+has no tag for, and draws the creature's name with its own "show player nametags" setting and its
+own line of sight. A client gets the name with the style, because it has no copy of a creature it
+does not lead, and the host sends it again when `sam_set_monster_name` renames the creature. A
+machine without the mod's font draws Barony's own. A player who joins later gets every style when
+its game says HELLO. A stock game keeps Barony's own tag, on its own followers only. Styles are not
+saved and are dropped on a floor change and when the creature dies: set them again from
+`game.on_level_entered`.
+
 ## Stats, effects, classes and stored data
 
 **Reading players on a client.** `sam_get_stat`, `sam_get_effect_strength`, `sam_has_effect`,
