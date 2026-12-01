@@ -650,6 +650,7 @@ end
 
 `on_monster_damaged` `on_monster_died` `on_before_monster_damage`
 `world.on_monster_spawned` `world.on_monster_spell_cast` (unreleased)
+`world.on_monster_healed` (unreleased)
 
 ### World
 

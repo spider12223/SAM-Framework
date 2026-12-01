@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **369 functions** and **101 events**.
+Every script function the framework exposes: **369 functions** and **102 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -67,7 +67,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Truth](#truth) (17)
 - [World](#world) (23)
 - [Your own logic](#your-own-logic) (7)
-- [Events](#events) (101)
+- [Events](#events) (102)
 
 
 ## Camera
@@ -6508,6 +6508,21 @@ Rewrite any of the six writable fields and the item takes them (a floor entity's
 For the floor items placed while a level is generated this event does not fire (loader thread); read them from game.on_level_entered with sam_find_entities(x, y, r, "item") instead. At a monster's worn slots and pockets was_spellbook_rerolled is always 0, because vanilla never re-draws those.
 
 **Multiplayer:** Fires on the host, on the main thread only, for every rolled item during play.
+
+### `world.on_monster_healed`
+
+Fires a creature that is not a player gets HP back from a healing spell or a thrown healing potion (unreleased).
+
+| field | type |
+|---|---|
+| `uid` | uid (the creature healed) |
+| `amount` | int (the HP actually restored) |
+| `healer_uid` | uid (0 when unknown) |
+| `source` | string ("spell" or "potion") |
+
+amount is what landed, after the clamp to maximum health, so it is never 0: a heal on a creature already at full HP fires nothing. An area heal fires once per creature it healed, so check e.uid. Players are not reported (a player's own heal is not a creature here). Only a healing spell's effect and a thrown potion's hit fire it: a potion a creature drinks, regeneration, food and sam_heal do not. healer_uid is 0 when the engine has no healer to name. Before this, player.on_spell_cast reported target_uid 0 for a healing spell and no event named a potion's thrower.
+
+**Multiplayer:** Fires on the host.
 
 ### `world.on_monster_inventory`
 

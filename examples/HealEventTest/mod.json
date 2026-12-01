@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "healeventtest",
+  "name": "Heal Event Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.1.0",
+  "description": "Checks world.on_monster_healed: a healing spell on a party member fires it with the creature, the HP restored and the healer; a heal at full HP fires nothing. Run it with tools/run_mod_test.sh HealEventTest --class healer."
+}

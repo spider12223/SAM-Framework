@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 369 functions, 101 events. Each function's "Multiplayer:" line starts with
+// 369 functions, 102 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -2775,6 +2775,8 @@ declare global {
     | "world.on_item_deployed"
     /** Fires after a rolled item's final type is known (after the spellbook re-draw and the thrown-weapon status rule) and the item exists: every roll world.on_before_loot_roll covers, plus a monster's rolled worn slots and pockets and a troll's or ghoul's rolled loot, which run no post-processing in vanilla and get this event directly. Multiplayer: Fires on the host, on the main thread only, for every rolled item during play. */
     | "world.on_loot_rolled"
+    /** Fires a creature that is not a player gets HP back from a healing spell or a thrown healing potion (unreleased). Multiplayer: Fires on the host. */
+    | "world.on_monster_healed"
     /** Fires a creature's species init has finished making its starting gear (worn slots and pockets alike), on its first tick. Multiplayer: Fires on the host, for every creature on its first tick. */
     | "world.on_monster_inventory"
     /** Fires a monster is summoned at runtime. Multiplayer: Fires on the host. */
