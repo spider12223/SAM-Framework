@@ -6520,7 +6520,7 @@ Fires a creature that is not a player gets HP back from a healing spell or a thr
 | `healer_uid` | uid (0 when unknown) |
 | `source` | string ("spell" or "potion") |
 
-amount is what landed, after the clamp to maximum health, so it is never 0: a heal on a creature already at full HP fires nothing. An area heal fires once per creature it healed, so check e.uid. Players are not reported (a player's own heal is not a creature here). Only a healing spell's effect and a thrown potion's hit fire it: a potion a creature drinks, regeneration, food and sam_heal do not. healer_uid is 0 when the engine has no healer to name. Before this, player.on_spell_cast reported target_uid 0 for a healing spell and no event named a potion's thrower.
+amount is what landed, after the clamp to maximum health, so it is never 0: a heal on a creature already at full HP fires nothing. An area heal fires once per creature it healed, so check e.uid. Players are not reported (a player's own heal is not a creature here). It covers healing spells (an area heal, a single-target heal, a heal pulse, the holy beam and a creature casting a heal on itself) and a thrown healing potion's hit. A potion a creature drinks, regeneration, food and sam_heal do not fire it. healer_uid is 0 when the engine has no healer to name. Before this, player.on_spell_cast reported target_uid 0 for a healing spell and no event named a potion's thrower.
 
 **Multiplayer:** Fires on the host.
 
