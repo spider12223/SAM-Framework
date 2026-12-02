@@ -11,8 +11,10 @@
 	creature, and it keeps the engine's hide rules: line of sight and "show player nametags".
 
 	The host keeps the styles by uid and sends each to the clients that should draw it. A style
-	is not saved and does not cross a floor: uids change with the floor, so the mod sets it
-	again (game.on_level_entered). It is dropped when its creature dies or is removed.
+	is not saved in the save file. A follower that changes floor with its leader keeps it: the
+	engine summons it again with a new uid, and the host moves the style there and sends it
+	again. Any other creature's style is dropped at a floor change, and every style is dropped
+	when its creature dies or is removed.
 
 	OP -- EntityFirst+4, host -> client (sam_mp_entities.cpp lists the block):
 	  [u32 uid][u8 flags: bit0 set (0 = clear), bit1 glow, bit2 everyone][u32 color 0xRRGGBBAA,
@@ -32,6 +34,7 @@
 #include "sam_value.hpp"
 
 class Entity;
+class Stat;
 
 namespace SAMNametags
 {
@@ -65,4 +68,9 @@ namespace SAMNametags
 	void nameChanged(Entity* monster);
 	// Host, before a floor loads: every uid on it is about to be stale.
 	void onFloorChange();
+	// Host, game.cpp's floor change: a follower is copied out of the old floor (before
+	// onFloorChange) and summoned again on the new one from that copy, with a new uid. Its
+	// style goes with it, and is sent again.
+	void followerLeaving(Entity* follower, const Stat* copy);
+	void followerArrived(const Stat* copy, Entity* monster);
 }

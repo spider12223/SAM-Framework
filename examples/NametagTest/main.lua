@@ -3,7 +3,8 @@
 --   tools/run_mod_test.sh NametagTest        ->  PASS, exit code 0
 --
 -- Ash and Birch are party members of player 0, so each starts with Barony's own nametag. A goblin
--- has none. No call reads a tag's text or style, so the checks count the tag sprites riding on a
+-- has none, and neither does Pip, a goblin made a follower (a nameless follower gets no tag), so
+-- a tag over Pip on the next floor can only be the style the host carried there. No call reads a tag's text or style, so the checks count the tag sprites riding on a
 -- creature (an "other" entity at its x, y, 6 above it, drawn as a sprite). What the tag LOOKS
 -- like (colour, font, glow, range, walls, the setting, a second machine) is checked by hand.
 
@@ -14,8 +15,8 @@ local function check(name, ok, saw)
 end
 
 local FONT = "fonts/IBMPlexSerif-Regular.ttf#32#2"
-local ash, birch, goblin, player
-local birchTags = {}
+local ash, birch, goblin, pip, player
+local birchTags, goblinTags = {}, {}
 local phase, ticksLeft = nil, nil
 
 -- The nametag sprites over a creature: their uids.
@@ -52,7 +53,9 @@ local steps = {
 		ash = sam_party_spawn(0, { name = "Ash" })
 		birch = sam_party_spawn(0, { name = "Birch", respawn = false })
 		goblin = spawnNear("goblin")
+		pip = spawnNear("goblin")
 		check("Ash, Birch and a goblin spawn", ash ~= nil and birch ~= nil and goblin ~= nil, tostring(ash) .. " " .. tostring(birch) .. " " .. tostring(goblin))
+		check("Pip follows player 0", pip ~= nil and sam_make_follower(0, pip) == true, pip)
 		sam_set_monster_stat(goblin, "MAXHP", 9999)   -- it must outlive the test beside two allies
 		sam_set_monster_stat(goblin, "HP", 9999)
 		return 25
@@ -60,6 +63,7 @@ local steps = {
 	function()
 		check("Ash starts with Barony's own tag", #tagsOver(ash) == 1, #tagsOver(ash))
 		check("the goblin starts with none", #tagsOver(goblin) == 0, #tagsOver(goblin))
+		check("Pip starts with none", #tagsOver(pip) == 0, #tagsOver(pip))
 		check("a styled tag is set", sam_set_monster_nametag(ash, { color = 0xE8B84AFF, glow = true, range = 8, font = FONT }) == true)
 		check("a goblin gets one too", sam_set_monster_nametag(goblin, { color = 0x80C0FFFF }) == true)
 		return 10
@@ -86,35 +90,54 @@ local steps = {
 		check("refused: range 0", sam_set_monster_nametag(ash, { range = 0 }) == false)
 		check("refused: range 65", sam_set_monster_nametag(ash, { range = 65 }) == false)
 		check("refused: a font that does not resolve", sam_set_monster_nametag(ash, { font = "fonts/nope.ttf" }) == false)
+		check("refused: a font size over 128", sam_set_monster_nametag(ash, { font = "fonts/IBMPlexSerif-Regular.ttf#500#2" }) == false)
+		check("refused: a font size under 8", sam_set_monster_nametag(ash, { font = "fonts/IBMPlexSerif-Regular.ttf#4" }) == false)
 		check("a refusal leaves no style and no extra tag", #tagsOver(ash) == 1, #tagsOver(ash))
 		check("Birch is styled", sam_set_monster_nametag(birch, { glow = true }) == true)
 		birchTags = tagsOver(birch)
 		check("Birch has one tag", #birchTags == 1, #birchTags)
 		check("Birch dies", sam_kill_monster(birch) == true)
+		-- The goblin's tag is one S.A.M made, so this one is S.A.M's own clean-up, not Barony's.
+		check("the goblin is styled again", sam_set_monster_nametag(goblin, { glow = true }) == true)
+		goblinTags = tagsOver(goblin)
+		check("the goblin has one tag", #goblinTags == 1, #goblinTags)
+		check("the goblin dies", sam_kill_monster(goblin) == true)
 		return 50   -- 1 s
 	end,
 	function()
 		local left = 0
 		for _, t in ipairs(birchTags) do if sam_get_position_precise(t) then left = left + 1 end end
 		check("clear on death: Birch's tag is gone", #birchTags == 1 and left == 0, left)
+		left = 0
+		for _, t in ipairs(goblinTags) do if sam_get_position_precise(t) then left = left + 1 end end
+		check("clear on death: the tag S.A.M made over the goblin is gone", #goblinTags == 1 and left == 0, left)
 		check("a dead creature is refused", sam_set_monster_nametag(birch, {}) == false)
 		check("Ash is styled before the stairs", sam_set_monster_nametag(ash, { color = 0xE8B84AFF, glow = true, font = FONT }) == true)
+		check("Pip is styled before the stairs", sam_set_monster_nametag(pip, { color = 0xE8B84AFF }) == true and #tagsOver(pip) == 1, #tagsOver(pip))
 		phase = "travel"
 		sam_travel_to_level(1)
 		return nil
 	end,
 	function()
-		-- Styles are not carried across floors: the mod sets them again for the creature's new uid.
+		-- The mod sets nothing here: a follower's style crosses the floor on its own.
 		local here
 		for _, m in ipairs(sam_party_list()) do if m.mod == "nametagtest" then here = m end end
 		check("Ash crossed the floor", here ~= nil and here.name == "Ash the Kind", here and here.name)
-		local newAsh = here and here.uid
-		check("survives a floor: set again on the new floor", newAsh ~= nil and sam_set_monster_nametag(newAsh, { color = 0xE8B84AFF, glow = true, font = FONT }) == true)
-		ash = newAsh
+		ash = here and here.uid
+		player = sam_get_player_uid(0)   -- a new body on a new floor
+		local px, py = sam_get_position(player)
+		pip = nil
+		for _, m in ipairs(sam_find_entities(px, py, 8, "monster")) do
+			if sam_get_follower_leader(m) == 0 and not sam_party_is_member(m) then pip = m end
+		end
+		check("Pip crossed the floor", pip ~= nil, pip)
+		check("survives a floor: one tag over Ash", ash ~= nil and #tagsOver(ash) == 1, ash and #tagsOver(ash))
+		check("survives a floor: Pip still has the tag only its style gives it", pip ~= nil and #tagsOver(pip) == 1, pip and #tagsOver(pip))
+		check("and it is still styled (clearing it removes that tag)", pip ~= nil and sam_clear_monster_nametag(pip) == true)
 		return 10
 	end,
 	function()
-		check("survives a floor: one styled tag over Ash", ash ~= nil and #tagsOver(ash) == 1, ash and #tagsOver(ash))
+		check("cleared on the new floor, Pip has no tag again", pip ~= nil and #tagsOver(pip) == 0, pip and #tagsOver(pip))
 		finish()
 		return nil
 	end,

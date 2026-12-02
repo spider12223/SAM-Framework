@@ -522,8 +522,9 @@ own line of sight. A client gets the name with the style, because it has no copy
 does not lead, and the host sends it again when `sam_set_monster_name` renames the creature. A
 machine without the mod's font draws Barony's own. A player who joins later gets every style when
 its game says HELLO. A stock game keeps Barony's own tag, on its own followers only. Styles are not
-saved and are dropped on a floor change and when the creature dies: set them again from
-`game.on_level_entered`.
+kept in the save file. A follower that changes floor with its leader keeps its style: the host
+moves it to the follower's new uid and sends it again. Any other creature's style is dropped at a
+floor change, and a style is dropped when its creature dies.
 
 ## Stats, effects, classes and stored data
 

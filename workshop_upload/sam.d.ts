@@ -179,7 +179,7 @@ declare global {
   /**
    * Put Barony's own nametag back on a creature styled with sam_set_monster_nametag: its leader sees it in the player colour again, and a creature that had no tag before has none. True for a monster that was not styled. (unreleased)
    *
-   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers.
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The vanilla tag comes back on every player's machine that runs S.A.M; a stock game never saw the style.
    */
   function sam_clear_monster_nametag(uid: number): boolean;
 

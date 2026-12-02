@@ -2042,7 +2042,7 @@ Put Barony's own nametag back on a creature styled with sam_set_monster_nametag:
 
 **Returns:** true (boolean); false, with the reason in the log, for a uid that is not a monster
 
-**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers.
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The vanilla tag comes back on every player's machine that runs S.A.M; a stock game never saw the style.
 
 ### `sam_clear_monster_target(uid, [force])`
 
@@ -2333,14 +2333,14 @@ Rename a living monster. The name is what the player sees when targeting it and 
 
 Give one creature a styled nametag: its own colour, font, glow and range, shown to every player. The tag shows the creature's current name, so a rename (sam_set_monster_name) shows at once. It replaces Barony's own tag for that creature (one is made when it has none), so there is never a second name over it, and it keeps that tag's hide rules: a wall between hides it, and so does each player's "show player nametags" setting. Calling it again restyles the same tag. (unreleased)
 
-A style is not saved and does not cross a floor: a creature has a new uid on every floor, so set it again from game.on_level_entered (and after a load). It is dropped when the creature dies or is removed. The font is the size it says: "#32" matches Barony's own tag; a bigger number draws a bigger tag.
+A style is not kept in the save file: set it again after a load. A follower that changes floor with its leader keeps its style on its own (it has a new uid there; sam_party_list gives it); any other creature's style is dropped at a floor change. A style is dropped when its creature dies or is removed. The font is the size it says, 8 to 128: "#32" matches Barony's own tag; a bigger number draws a bigger tag.
 
 | argument | type |
 |---|---|
 | `uid` | uid |
 | `opts` *(optional)* | table — one of: `color: int (0xRRGGBBAA; default the vanilla colour)`, `font: string (a font path inside your mod, the form sam_ui_font takes, e.g. "fonts/myfont.ttf#32#2"; default Barony's own)`, `glow: boolean (a soft pulse and a few sparkle motes; default false)`, `range: number (tiles from the viewing player; 1 to 64, default 8)`, `everyone: boolean (every player sees it; false: only its leader's machine; default true)` |
 
-**Returns:** true when the style is set (boolean); false, with the reason in the log, for a uid that is not a living monster, a range outside 1..64, a value of the wrong kind, or a font that does not load on the host
+**Returns:** true when the style is set (boolean); false, with the reason in the log, for a uid that is not a living monster, a range outside 1..64, a value of the wrong kind, or a font that does not load on the host or whose size is outside 8..128
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers.
 

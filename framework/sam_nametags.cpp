@@ -25,6 +25,7 @@
 
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 
 // colors.hpp's, word for word (see sam_monsters.cpp for why it is declared, not included).
@@ -46,8 +47,25 @@ namespace
 	{
 		SAMNametags::Style style;
 		bool attached = false;   // the sprite is marked (a client may get the op before the creature)
+		std::uint64_t floor = 0; // the floor it was attached on (a client's own floor change)
 	};
 	std::map<std::uint32_t, Entry> s_styles;
+
+	// A follower's style on its way to the next floor, keyed by the Stat copy the engine carries
+	// it in (game.cpp, tempFollowers). Those copies are freed after the floor loads, so a key is
+	// good only for the floor change it was made in: `gen` says which one.
+	struct Carried
+	{
+		SAMNametags::Style style;
+		unsigned gen = 0;
+	};
+	std::map<const Stat*, Carried> s_carried;
+	unsigned s_floorGen = 0;
+
+	std::uint64_t floorKey()
+	{
+		return ((std::uint64_t)(std::uint32_t)mapseed << 32) | ((std::uint64_t)(currentlevel & 0xFFFF) << 1) | (secretlevel ? 1u : 0u);
+	}
 
 	Entity* livingMonster(std::uint32_t uid)
 	{
@@ -65,7 +83,9 @@ namespace
 	}
 
 	// "path", "path#size" or "path#size#outline", as sam_ui_font takes it. Checked before
-	// Font::get, whose std::stoi throws on anything else after a '#'.
+	// Font::get, whose std::stoi throws on anything else after a '#'. The size is kept to what
+	// fits over a creature (Barony's own tag is 32), the outline to a few pixels.
+	constexpr int FONT_SIZE_MIN = 8, FONT_SIZE_MAX = 128, FONT_OUTLINE_MAX = 16;
 	bool fontNameValid(const std::string& f)
 	{
 		const std::size_t h = f.find('#');
@@ -79,6 +99,8 @@ namespace
 			std::size_t j = i + 1;
 			while ( j < f.size() && std::isdigit((unsigned char)f[j]) ) { ++j; }
 			if ( j == i + 1 || j - i > 4 ) { return false; }
+			const int v = std::atoi(f.c_str() + i + 1);
+			if ( parts == 1 ? (v < FONT_SIZE_MIN || v > FONT_SIZE_MAX) : v > FONT_OUTLINE_MAX ) { return false; }
 			i = j;
 		}
 		return true;
@@ -140,7 +162,7 @@ namespace
 	bool attach(std::uint32_t uid, Entry& en)
 	{
 		Entity* monster = uidToEntity((Sint32)uid);
-		if ( !monster ) { return false; }
+		if ( !monster || monster->behavior != &actMonster ) { return false; }
 		Entity* tag = findTag(uid, false);
 		if ( !tag )
 		{
@@ -153,6 +175,7 @@ namespace
 		if ( !en.attached ) { en.style.vanillaColor = (std::uint32_t)tag->skill[1]; }
 		tag->skill[1] = en.style.color ? engineColor(en.style.color) : en.style.vanillaColor;
 		en.attached = true;
+		en.floor = floorKey();
 		return true;
 	}
 
@@ -266,7 +289,15 @@ namespace
 		}
 		else if ( multiplayer == CLIENT )
 		{
-			for ( auto& kv : s_styles ) { if ( !kv.second.attached ) { attach(kv.first, kv.second); } }
+			// This machine changed floor: a style attached on the last one names a uid that may
+			// now be another creature. One that never attached may be for the floor being loaded.
+			const std::uint64_t here = floorKey();
+			for ( auto it = s_styles.begin(); it != s_styles.end(); )
+			{
+				if ( it->second.attached && it->second.floor != here ) { it = s_styles.erase(it); continue; }
+				if ( !it->second.attached ) { attach(it->first, it->second); }
+				++it;
+			}
 		}
 	}
 
@@ -281,7 +312,7 @@ namespace
 		}
 	}
 
-	void clearAll() { s_styles.clear(); }   // a game ended: its sprites went with it
+	void clearAll() { s_styles.clear(); s_carried.clear(); }   // a game ended: its sprites went with it
 
 	struct Hooks
 	{
@@ -325,6 +356,7 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	st.everyone = opts.flag("everyone", true);
 	st.range = opts.real("range", 8.0);
 	if ( !std::isfinite(st.range) || st.range < 1.0 || st.range > 64.0 ) { why = "range must be 1 to 64 tiles."; return false; }
+	if ( !st.font.empty() && !fontNameValid(st.font) ) { why = "the font '" + st.font + "' is not \"path\", \"path#size\" or \"path#size#outline\" with a size of 8 to 128 and an outline of 0 to 16."; return false; }
 	if ( !st.font.empty() && !fontLoads(st.font) ) { why = "the font '" + st.font + "' does not load (a path inside your mod, e.g. \"fonts/myfont.ttf#32#2\")."; return false; }
 	applyLocal(uid, st);
 	sendSet(uid, s_styles[uid]);
@@ -359,7 +391,37 @@ void SAMNametags::nameChanged(Entity* monster)
 
 void SAMNametags::onFloorChange()
 {
+	// Followers' styles were taken out (followerLeaving) just before this; anything older is stale.
+	++s_floorGen;
+	for ( auto it = s_carried.begin(); it != s_carried.end(); )
+	{
+		if ( it->second.gen != s_floorGen ) { it = s_carried.erase(it); } else { ++it; }
+	}
 	// uids are not kept across floors; a client still holding one must not style whatever takes it.
 	for ( auto& kv : s_styles ) { sendClear(kv.first); }
 	s_styles.clear();
+}
+
+void SAMNametags::followerLeaving(Entity* follower, const Stat* copy)
+{
+	if ( s_styles.empty() || !follower || !copy || multiplayer == CLIENT ) { return; }
+	auto it = s_styles.find((std::uint32_t)follower->getUID());
+	if ( it == s_styles.end() ) { return; }
+	Carried& c = s_carried[copy];
+	c.style = it->second.style;
+	c.gen = s_floorGen + 1;   // the floor change onFloorChange is about to count
+}
+
+void SAMNametags::followerArrived(const Stat* copy, Entity* monster)
+{
+	if ( s_carried.empty() || !monster || multiplayer == CLIENT ) { return; }
+	auto it = s_carried.find(copy);
+	if ( it == s_carried.end() ) { return; }
+	const bool current = it->second.gen == s_floorGen;
+	const SAMNametags::Style st = it->second.style;
+	s_carried.erase(it);
+	if ( !current ) { return; }
+	const std::uint32_t uid = (std::uint32_t)monster->getUID();
+	applyLocal(uid, st);
+	sendSet(uid, s_styles[uid]);
 }
