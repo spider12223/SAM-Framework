@@ -1,0 +1,179 @@
+-- Party Carry Test: party members carrying the run on, unattended.
+--
+--   tools/run_mod_test.sh PartyCarryTest   ->  PASS, exit code 0
+--
+-- Every player is brought down while carry_on members stand, so the run must go on. If it ends
+-- instead (game.on_game_end), that is a defect in carrying the run, and the test fails.
+--
+-- Part 1, breaking off a fight:
+--   Ash fights a monster it cannot hurt (sam_set_damage_immune). After 10 s without landing a hit
+--   it must break off and head for the exit.
+--   Birch, far away, fights a normal 400 HP monster. Its hits land, so it must stay in the fight.
+-- Both members are made immune themselves, only so that nothing kills them during the test.
+
+local pass, fail = 0, 0
+local function check(name, ok, saw)
+	if ok then pass = pass + 1 else fail = fail + 1 end
+	sam_log((ok and "PASS  " or "FAIL  ") .. name .. "   (" .. tostring(saw) .. ")")
+end
+
+local TPS = 50
+local phase, tick = nil, 0
+local gameEnded = false
+local ash, birch, ashFoe, birchFoe, birchFoeHp
+local ash11
+local birchLetGo   -- the first second Birch was seen without its foe as its target
+
+local function tilePos(uid)
+	local x, y = sam_get_position_precise(uid)
+	if not x then return nil end
+	return x / 16, y / 16
+end
+local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+local function apart(a, b)
+	local ax, ay = tilePos(a)
+	local bx, by = tilePos(b)
+	if not ax or not bx then return 999 end
+	return dist(ax, ay, bx, by)
+end
+
+-- A monster on a free tile beside the member, on the side away from the exit, so that it does
+-- not stand in the member's way out.
+local function foeBeside(member, name)
+	local mx, my = sam_get_position(member)
+	if not mx then return nil end
+	local ex, ey = sam_get_exit_position()
+	local around = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } }
+	if ex then
+		table.sort(around, function(p, q) return dist(mx + p[1], my + p[2], ex, ey) > dist(mx + q[1], my + q[2], ex, ey) end)
+	end
+	for _, d in ipairs(around) do
+		local uid = sam_spawn_monster(mx + d[1], my + d[2], name)
+		if uid then return uid end
+	end
+	return nil
+end
+
+-- A tile in the open: it and all eight around it are floor.
+local function isOpen(x, y)
+	local t = sam_get_tile(x, y)
+	return t and t.walkable and not t.solid
+end
+local function inTheOpen(x, y)
+	for dx = -1, 1 do for dy = -1, 1 do if not isOpen(x + dx, y + dy) then return false end end end
+	return true
+end
+-- The open tile nearest (fx, fy) at least `min` tiles from each { x, y, min } in `away`, where
+-- `uid` can stand.
+local function openTile(uid, fx, fy, away)
+	local best, bx, by = nil, nil, nil
+	for dx = -30, 30 do
+		for dy = -30, 30 do
+			local x, y = fx + dx, fy + dy
+			local ok = inTheOpen(x, y)
+			for _, a in ipairs(away) do ok = ok and dist(x, y, a[1], a[2]) >= a[3] end
+			if ok and sam_can_stand(uid, x, y) then
+				local d = dist(x, y, fx, fy)
+				if not best or d < best then best, bx, by = d, x, y end
+			end
+		end
+	end
+	return bx, by
+end
+
+local function setup()
+	ash = sam_party_spawn(0, { name = "Ash", class = "warrior", carry_on = true })
+	birch = sam_party_spawn(0, { name = "Birch", class = "warrior", carry_on = true })
+	check("two carry_on members spawn", ash ~= nil and birch ~= nil, tostring(ash) .. " " .. tostring(birch))
+	if not (ash and birch) then return false end
+	sam_set_damage_immune(ash, true)
+	sam_set_damage_immune(birch, true)
+
+	local ex, ey = sam_get_exit_position()
+	check("the floor has an exit", ex ~= nil, tostring(ex) .. "," .. tostring(ey))
+	if not ex then return false end
+	-- Each in the open, 6 tiles or more from the exit but as near it as that allows (a member only
+	-- plans a path so long); the two 8 or more apart, so neither walks into the other's fight
+	local ax, ay = openTile(ash, ex, ey, { { ex, ey, 6 } })
+	check("an open tile for Ash", ax ~= nil and sam_set_position(ash, ax, ay) == true, tostring(ax) .. "," .. tostring(ay))
+	local bx, by
+	if ax then bx, by = openTile(birch, ex, ey, { { ex, ey, 6 }, { ax, ay, 8 } }) end
+	check("and one for Birch", bx ~= nil and sam_set_position(birch, bx, by) == true, tostring(bx) .. "," .. tostring(by))
+	if not (ax and bx) then return false end
+
+	ashFoe = foeBeside(ash, "skeleton")
+	birchFoe = foeBeside(birch, "skeleton")
+	check("a monster beside each", ashFoe ~= nil and birchFoe ~= nil, tostring(ashFoe) .. " " .. tostring(birchFoe))
+	if not (ashFoe and birchFoe) then return false end
+	sam_set_damage_immune(ashFoe, true)   -- Ash cannot win this one
+	sam_set_monster_stat(birchFoe, "MAXHP", 400)
+	sam_set_monster_stat(birchFoe, "HP", 400)
+	birchFoeHp = sam_get_monster_stat(birchFoe, "HP")
+	-- each pair is told to fight: being beside each other alone did not always start one
+	for _, pair in ipairs({ { ash, ashFoe }, { birch, birchFoe } }) do
+		sam_set_monster_target_uid(pair[1], pair[2], true)
+		sam_set_monster_target_uid(pair[2], pair[1], true)
+	end
+
+	sam_set_stat(0, "HP", 0)   -- every player down: the members carry the run on
+	return true
+end
+
+local function finish()
+	sam_log(string.format("PARTY CARRY RESULT: %d passed, %d FAILED", pass, fail))
+	sam_test_done(pass, fail)
+	phase = "done"
+end
+
+function on_event(e)
+	if e.name == "game.on_game_start" and e.player == 0 and phase == nil then
+		phase, tick = "start", 0
+	elseif e.name == "game.on_game_end" then
+		gameEnded = true
+	end
+end
+
+function on_tick()
+	if phase == nil or phase == "done" then return end
+	tick = tick + 1
+	if phase == "start" then
+		if tick < TPS then return end
+		if setup() then phase, tick = "fight", 0 else finish() end
+		return
+	end
+
+	-- phase "fight": t counts from the moment every player went down
+	if gameEnded then
+		sam_log("carry did not start: the run ended with carry_on members standing")
+		check("the run is carried on", false, "game.on_game_end fired")
+		finish()
+		return
+	end
+	-- the clock is checked once a second; a member that broke off lets go of its target then,
+	-- if only until the foe's next blow, so Birch is watched on every tick
+	if tick >= 2 * TPS and tick <= 12 * TPS and not birchLetGo and sam_get_monster_target_uid(birch) ~= birchFoe then
+		birchLetGo = tick / TPS
+	end
+	if tick == 2 * TPS then
+		check("the run is carried on", sam_get_stat(0, "HP") <= 0 and sam_party_is_member(ash) and sam_party_is_member(birch),
+			"player hp " .. tostring(sam_get_stat(0, "HP")))
+	elseif tick == 5 * TPS then
+		check("Ash is in its fight", sam_get_monster_target_uid(ash) == ashFoe and apart(ash, ashFoe) <= 1.6,
+			string.format("target %s, %.2f tiles away", tostring(sam_get_monster_target_uid(ash)), apart(ash, ashFoe)))
+	elseif tick == 11 * TPS then
+		ash11 = { tilePos(ash) }
+	elseif tick == 12 * TPS then
+		local hp = sam_get_monster_stat(birchFoe, "HP")
+		local target = sam_get_monster_target_uid(birch)
+		check("a landed hit resets the clock", not birchLetGo and target == birchFoe and apart(birch, birchFoe) <= 1.6 and hp < birchFoeHp,
+			string.format("let go at %s s, target %s, %.2f tiles from its foe, foe hp %s of %s", tostring(birchLetGo), tostring(target),
+				apart(birch, birchFoe), tostring(hp), tostring(birchFoeHp)))
+	elseif tick == 16 * TPS then
+		local ex, ey = sam_get_exit_position()
+		local x, y = tilePos(ash)
+		local gained = (ex and x and ash11[1]) and (dist(ash11[1], ash11[2], ex, ey) - dist(x, y, ex, ey)) or -999
+		check("it breaks off after 10 s without a hit", gained >= 2,
+			string.format("%.2f tiles nearer the exit between 11 s and 16 s", gained))
+		finish()
+	end
+end

@@ -154,6 +154,9 @@ namespace SAMParty
 	// actMonster, once a second per monster: a member heads for the nearest exit while
 	// partyCarriesOn(); when the last one falls with every player down, the run ends.
 	void think(Entity* monster, Stat* myStats);
+	// SAMCombat's damage-multiplier hook, on a hit that can hurt: restarts the break-off clock
+	// of a member fighting while the run is carried (see think).
+	void landedHit(std::uint32_t attacker);
 	// The follower menu: true for a party member (no leadership gate on its orders). Works on
 	// a client too: the host sends the floor's party-member uids (SAMNet::Op::PartyFirst + 1).
 	bool takesOrdersFreely(Entity* follower);

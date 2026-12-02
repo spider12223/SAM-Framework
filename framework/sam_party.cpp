@@ -466,6 +466,8 @@ namespace
 	// A carry_on member stands and every machine can follow a run that goes on.
 	bool canCarry() { return membersStanding(nullptr) > 0 && !stockPeerHere(); }
 	std::map<std::uint32_t, std::uint32_t> g_heading;   // host: member uid -> the exit it is walking to
+	std::map<std::uint32_t, Uint32> g_lastHit;   // host: fighting member uid -> tick of its last landed hit, or the fight's start
+	constexpr Uint32 BREAK_OFF_TICKS = TICKS_PER_SECOND * 10;   // that long without landing a hit: it cannot win this fight
 	std::map<Uint32, Uint32> g_carryWait;   // host: exit uid -> tick a carrying member first waited there
 	constexpr Uint32 CARRY_WAIT_TICKS = TICKS_PER_SECOND * 20;   // then it goes without the stragglers
 	std::vector<std::uint32_t> g_netMembers;   // client: the party members on this floor, by uid (sorted)
@@ -588,6 +590,7 @@ namespace
 	void carryClear()
 	{
 		g_heading.clear();
+		g_lastHit.clear();
 		g_netCarry = CARRY_NONE;
 		g_sentCarry = CARRY_NONE;
 		g_wiped = false;
@@ -1086,6 +1089,7 @@ namespace SAMParty
 		g_exitTries.clear();
 		g_exitSince.clear();
 		g_heading.clear();
+		g_lastHit.clear();
 		g_carryWait.clear();
 		if ( multiplayer == CLIENT ) { return; }
 		std::vector<Fallen> waiting;
@@ -1260,8 +1264,16 @@ namespace SAMParty
 	{
 		if ( multiplayer == CLIENT || !memberStanding(monster) ) { return; }
 		const std::uint32_t me = monster->getUID();
-		if ( !partyCarriesOn() ) { g_heading.erase(me); return; }
-		if ( monster->monsterState == MONSTER_STATE_ATTACK ) { return; }   // finish the fight first
+		if ( !partyCarriesOn() ) { g_heading.erase(me); g_lastHit.erase(me); return; }
+		if ( monster->monsterState == MONSTER_STATE_ATTACK )
+		{
+			// Finish the fight first, unless it has gone BREAK_OFF_TICKS without landing a hit
+			// (landedHit restarts the clock): a foe it cannot reach or hurt would hold it forever.
+			const Uint32 since = g_lastHit.emplace(me, ticks).first->second;
+			if ( ticks - since < BREAK_OFF_TICKS ) { return; }
+			monster->monsterReleaseAttackTarget();
+		}
+		else { g_lastHit.erase(me); }
 
 		// The exit it is already walking to, while it still is and it is not time to re-plan.
 		auto it = g_heading.find(me);
@@ -1316,6 +1328,12 @@ namespace SAMParty
 			}
 		}
 		g_heading.erase(me);   // no exit it can reach from here: try again next second
+	}
+
+	void landedHit(std::uint32_t attacker)
+	{
+		auto it = g_lastHit.find(attacker);   // only members fighting while the run is carried are in it
+		if ( it != g_lastHit.end() ) { it->second = ticks; }
 	}
 
 	bool levelUpLikePlayer(Entity* monster, Stat* s, int increasestat[3])

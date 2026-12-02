@@ -134,7 +134,8 @@ does for a creature it cannot take. (Read in the code, not run.)
 
 - The fallen get the "your party carries on" game-over window. Dismiss makes them a ghost (in
   solo too, as in co-op); the host tells every S.A.M client, so a friend's window says the same.
-- Each standing member finishes the fight it is in, then walks to an exit it can reach: the
+- Each standing member finishes the fight it is in (unreleased: unless it goes 10 seconds without
+  landing a hit, as against a foe it cannot reach or hurt; then it breaks off), then walks to an exit it can reach: the
   one another member is already making for if there is one, otherwise the nearest it has a
   path to, never a secret ladder or portal (a member does not take the party to a secret level
   on its own).
