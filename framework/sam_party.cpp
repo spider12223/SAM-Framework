@@ -1134,6 +1134,19 @@ namespace SAMParty
 		g_fallen.swap(waiting);   // the rest are owned by their new monsters now
 	}
 
+	std::vector<Stat*> waitingFor(int p)
+	{
+		std::vector<Stat*> out;
+		if ( multiplayer == CLIENT ) { return out; }
+		for ( const Fallen& fl : g_fallen )
+		{
+			// the save's own test for which players it keeps (SaveGameInfo::populate)
+			const bool saved = !client_disconnected[fl.leader] || players[fl.leader]->was_connected_to_game;
+			if ( (saved ? fl.leader : 0) == p ) { out.push_back(fl.stats); }
+		}
+		return out;
+	}
+
 	bool exitsMayClose(Entity* exitEntity, int player)
 	{
 		if ( multiplayer == CLIENT || !exitEntity || !map.creatures ) { return true; }

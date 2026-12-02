@@ -1940,7 +1940,7 @@ export const SAM_FUNCTIONS = [
     params: [],
     returns: "array of { name, class, race, tag, mod, leader } tables, one per party member waiting to come back on the next floor (array)",
     desc: "The party members who died with respawn on and will rejoin beside their leaders when the party reaches the next floor. One that has nowhere to stand there waits another floor.",
-    gotcha: "Not kept in a save: a member who died and has not come back yet when the game is saved is gone after a reload. Living members are saved as followers, as usual." },
+    gotcha: "(unreleased) Kept in a save: the game saves at the start of a floor, after the waiting members have rejoined, and one that had nowhere to stand is saved with its leader's followers, so a reload brings it back beside them. Living members are saved as followers, as usual." },
   { name: "sam_party_set_difficulty_count", category: "Party", mp: "host", hostOnly: true,
     params: [{ name: "count", type: "int (0-3)" }],
     returns: "true when the count is set (boolean); false outside 0 to 3, or on a client (the host decides)",

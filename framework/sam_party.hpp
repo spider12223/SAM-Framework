@@ -65,6 +65,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "sam_value.hpp"
 
@@ -139,6 +140,9 @@ namespace SAMParty
 	void onDeath(Entity* monster, Stat* myStats);
 	// gameLogic's level change, right after the followers are placed.
 	void respawnFallen();
+	// saveGame (host): the members still waiting to come back that player p's followers carry in
+	// the save, so a load brings them back beside p. A leader the save leaves out hands them to 0.
+	std::vector<Stat*> waitingFor(int p);
 	// Each exit, after vanilla's "assemble your party" check passes. False: not yet.
 	bool exitsMayClose(Entity* exitEntity, int player);
 	// Every player is down but a party member with carry_on still stands (on a client, what the host

@@ -269,8 +269,9 @@ from; over Steam or EOS a client's slot is its own word, as it is in every vanil
 
 ## Known limits
 
-- A party member that died and has not come back yet when the game is **saved** is not in the
-  save; living members are saved as followers, as usual.
+- (unreleased) A party member that died and has not come back yet is kept when the game is
+  **saved**: the save at the start of a floor is made after the waiting members rejoin, and one that
+  had nowhere to stand is saved with its leader's followers, so a reload brings it back beside them.
 - A saved member keeps its class and race by number, and a mod's numbers follow the order the
   mods load in. Add or remove a mod with classes or races between saving and loading, and a
   member of a mod's class or race can come back as another one (a player's race is put right on

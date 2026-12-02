@@ -15,6 +15,14 @@
 --   Elm and Cedar are each walled into a one-tile cell. With the player standing, Elm must stay
 --   put for 25 s. Once the run is carried, Elm (move_to_exit by default) must be moved to the exit
 --   after 20 s with no exit in reach; Cedar (move_to_exit = false) must still be in its cell at 25 s.
+--
+-- Part 3, a member waiting to come back and the floor's save (after part 1):
+--   Ash is killed (respawn on) and the party is sent down. The player stands up there, so Ash must
+--   already be back when game.on_level_entered fires, which is before the floor's save. Then the
+--   player and Ash are brought down again and the player's revive is refused: the player's body is
+--   only taken down after the floor is set up, so Ash must be back then too. A member that still
+--   cannot be placed is written into the save with its leader's followers; no script can make that
+--   happen or load a save, so that part is checked by hand.
 
 local pass, fail = 0, 0
 local function check(name, ok, saw)
@@ -30,6 +38,8 @@ local ash11
 local birchLetGo   -- the first second Birch was seen without its living foe as its target
 local ashHeld, ashLongestHold = 0, 0   -- from 11 s: ticks in a row Ash has had its foe as target, and the most
 local elm, cedar, elmCell, cedarCell   -- part 2: the walled-in members and their cells { x, y }
+local refuseRevive = false   -- part 3: the player is kept dead on the next floor load
+local entered = nil          -- part 3: { fallen, ash } seen when game.on_level_entered fired
 
 local function tilePos(uid)
 	local x, y = sam_get_position_precise(uid)
@@ -196,7 +206,29 @@ function on_event(e)
 		phase, tick = "start", 0
 	elseif e.name == "game.on_game_end" then
 		gameEnded = true
+	elseif e.name == "player.on_before_revive" and refuseRevive then
+		return false
+	elseif e.name == "game.on_level_entered" and e.player == 0 and (phase == "down1" or phase == "down2") then
+		local ash = nil
+		for _, m in ipairs(sam_party_list() or {}) do if m.name == "Ash" then ash = m.uid end end
+		entered = { fallen = #(sam_party_fallen() or {}), ash = ash }
 	end
+end
+
+-- Part 3: Ash dies (respawn on); its death is handled on its next think, so the trip down waits for it.
+local nextDown
+local function killAsh(next)
+	sam_set_damage_immune(ash, false)
+	sam_kill_monster(ash)
+	nextDown, phase, tick = next, "dying", 0
+end
+local function sendDown()
+	local waiting = sam_party_fallen() or {}
+	check(nextDown == "down1" and "Ash waits to come back" or "and waits again", #waiting == 1 and waiting[1].name == "Ash",
+		#waiting .. " waiting")
+	entered = nil
+	if #waiting ~= 1 or not sam_travel_to_level(sam_get_floor() + 1) then finish() return end
+	phase, tick = nextDown, 0
 end
 
 function on_tick()
@@ -205,6 +237,32 @@ function on_tick()
 	if phase == "start" then
 		if tick < TPS then return end
 		if setupWalled() and spawnPart1() then phase, tick = "stand", 0 else finish() end
+		return
+	end
+	if phase == "dying" then
+		if tick >= TPS then sendDown() end
+		return
+	end
+	if phase == "down1" or phase == "down2" then
+		if not entered then
+			if tick > 15 * TPS then check("the party reaches the next floor", false, "no game.on_level_entered in 15 s") finish() end
+			return
+		end
+		if phase == "down1" then
+			check("no member is left waiting after the floor's save", entered.fallen == 0 and entered.ash ~= nil,
+				entered.fallen .. " waiting, Ash " .. tostring(entered.ash))
+			if not entered.ash then finish() return end
+			-- again with the player kept dead: Ash has nobody to stand beside on the next floor
+			ash = entered.ash
+			sam_set_damage_immune(sam_get_player_uid(0), false)
+			sam_set_stat(0, "HP", 0)
+			refuseRevive = true
+			killAsh("down2")
+		else
+			check("and none with the player kept dead", entered.fallen == 0 and entered.ash ~= nil,
+				entered.fallen .. " waiting, Ash " .. tostring(entered.ash))
+			finish()
+		end
 		return
 	end
 	if phase == "stand" then   -- part 2: the player stands; Elm must not be moved
@@ -274,6 +332,6 @@ function on_tick()
 	elseif tick == 30 * TPS then
 		check("and does not go back to that fight", ashLongestHold < 3 * TPS,
 			string.format("held its foe at most %.2f s in a row between 11 s and 30 s", ashLongestHold / TPS))
-		finish()
+		killAsh("down1")
 	end
 end
