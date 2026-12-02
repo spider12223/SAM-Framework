@@ -52,6 +52,7 @@ the world for her to stand beside.
 | `respawn` | true | after it dies, it comes back beside its leader on the next floor |
 | `grow_like_class` | true | level-ups raise stats the way its class does for a player |
 | `carry_on` | false | when every player is down and it still stands, the run goes on (see below) |
+| `move_to_exit` | true | (unreleased) while it carries the run, 20 seconds with no exit it can reach places it at the nearest one (see below) |
 | `pickup` | `"unowned"` | what it picks up off the floor: `"unowned"`, `"all"` or `"none"` |
 
 A custom class works the way it does for a player: its stats, passives and overrides come
@@ -64,7 +65,8 @@ and take the race-specific extras some vanilla kits add for one race.
 ```lua
 local info = sam_party_get_info(uid)
 -- { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod,
---   level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on }
+--   level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on,
+--   move_to_exit (unreleased) }
 
 sam_party_set_options(uid, { respawn = false })   -- its next death is final
 sam_party_list()                                  -- every living member on this floor
@@ -160,8 +162,14 @@ does for a creature it cannot take. (Read in the code, not run.)
   own player the final game over and could not follow the run, the run ends with the last player,
   as in vanilla, and the host's log says why.
 
-Turning `carry_on` off on the last member that carries ends the run after the same two seconds. A floor whose every exit is out
-of reach (locked, or past a boss) leaves the members waiting; the pause menu can still end the run.
+Turning `carry_on` off on the last member that carries ends the run after the same two seconds.
+
+(unreleased) A member carrying the run that has no exit it can reach (a locked door, a sealed
+room) for 20 seconds is placed on the nearest exit by straight distance, or a free tile beside
+it, and every player reads "`<name>` finds another way to the exit." The 20 seconds start again
+whenever it can reach an exit. Give it `move_to_exit = false` (in `sam_party_spawn` or
+`sam_party_set_options`) to leave it waiting instead; the pause menu can still end the run. It
+never moves a member while a player stands.
 
 ---
 

@@ -10,6 +10,11 @@
 --   it must break off and head for the exit.
 --   Birch, far away, fights a normal 400 HP monster. Its hits land, so it must stay in the fight.
 -- Both members are made immune themselves, only so that nothing kills them during the test.
+--
+-- Part 2, no exit in reach (runs first, while the player still stands, then alongside part 1):
+--   Elm and Cedar are each walled into a one-tile cell. With the player standing, Elm must stay
+--   put for 25 s. Once the run is carried, Elm (move_to_exit by default) must be moved to the exit
+--   after 20 s with no exit in reach; Cedar (move_to_exit = false) must still be in its cell at 25 s.
 
 local pass, fail = 0, 0
 local function check(name, ok, saw)
@@ -24,6 +29,7 @@ local ash, birch, ashFoe, birchFoe, birchFoeHp
 local ash11
 local birchLetGo   -- the first second Birch was seen without its living foe as its target
 local ashHeld, ashLongestHold = 0, 0   -- from 11 s: ticks in a row Ash has had its foe as target, and the most
+local elm, cedar, elmCell, cedarCell   -- part 2: the walled-in members and their cells { x, y }
 
 local function tilePos(uid)
 	local x, y = sam_get_position_precise(uid)
@@ -86,14 +92,63 @@ local function openTile(uid, fx, fy, away)
 	return bx, by
 end
 
-local function setup()
+-- Part 2: Elm and Cedar, each walled into a one-tile cell near the player, far from the exit.
+local function wallIn(uid, x, y, wall)
+	for dx = -1, 1 do for dy = -1, 1 do
+		if dx ~= 0 or dy ~= 0 then sam_set_tile(x + dx, y + dy, 1, wall) end
+	end end
+	for dx = -1, 1 do for dy = -1, 1 do
+		local t = sam_get_tile(x + dx, y + dy)
+		if (dx ~= 0 or dy ~= 0) and not (t and t.solid) then return false end
+	end end
+	return sam_set_position(uid, x, y) == true
+end
+
+local function setupWalled()
+	elm = sam_party_spawn(0, { name = "Elm", class = "warrior", carry_on = true })
+	cedar = sam_party_spawn(0, { name = "Cedar", class = "warrior", carry_on = true, move_to_exit = false })
+	check("two walled-in members spawn", elm ~= nil and cedar ~= nil, tostring(elm) .. " " .. tostring(cedar))
+	if not (elm and cedar) then return false end
+	sam_set_damage_immune(elm, true)
+	sam_set_damage_immune(cedar, true)
+	sam_set_damage_immune(sam_get_player_uid(0), true)   -- nothing may end the player's 25 s early
+	local px, py = sam_get_position(sam_get_player_uid(0))
+	local ex, ey = sam_get_exit_position()
+	local wall
+	for dx = -15, 15 do for dy = -15, 15 do
+		local t = sam_get_tile(px + dx, py + dy)
+		if not wall and t and t.wall and t.wall ~= 0 then wall = t.wall end
+	end end
+	local ax, ay = openTile(elm, px, py, { { px, py, 3 }, { ex or px, ey or py, 10 } })
+	local bx, by
+	if ax then bx, by = openTile(cedar, px, py, { { px, py, 3 }, { ex or px, ey or py, 10 }, { ax, ay, 3 } }) end
+	local ok = ex and wall and ax and bx and wallIn(elm, ax, ay, wall) and wallIn(cedar, bx, by, wall)
+	check("each walled into a cell", ok, string.format("exit %s,%s wall %s Elm %s,%s Cedar %s,%s",
+		tostring(ex), tostring(ey), tostring(wall), tostring(ax), tostring(ay), tostring(bx), tostring(by)))
+	if not ok then return false end
+	elmCell, cedarCell = { ax, ay }, { bx, by }
+	local ei, ci = sam_party_get_info(elm), sam_party_get_info(cedar)
+	check("get_info reports it", ei and ei.move_to_exit == true and ci and ci.move_to_exit == false,
+		tostring(ei and ei.move_to_exit) .. " " .. tostring(ci and ci.move_to_exit))
+	return true
+end
+local function inCell(uid, cell)
+	local x, y = sam_get_position(uid)
+	return x == cell[1] and y == cell[2], tostring(x) .. "," .. tostring(y)
+end
+
+-- Part 1's members come first, so part 2's do not change their uids (see the report on why that matters).
+local function spawnPart1()
 	ash = sam_party_spawn(0, { name = "Ash", class = "warrior", carry_on = true })
 	birch = sam_party_spawn(0, { name = "Birch", class = "warrior", carry_on = true })
 	check("two carry_on members spawn", ash ~= nil and birch ~= nil, tostring(ash) .. " " .. tostring(birch))
 	if not (ash and birch) then return false end
 	sam_set_damage_immune(ash, true)
 	sam_set_damage_immune(birch, true)
+	return true
+end
 
+local function setup()
 	local ex, ey = sam_get_exit_position()
 	check("the floor has an exit", ex ~= nil, tostring(ex) .. "," .. tostring(ey))
 	if not ex then return false end
@@ -120,6 +175,7 @@ local function setup()
 		sam_set_monster_target_uid(pair[2], pair[1], true)
 	end
 
+	sam_set_damage_immune(sam_get_player_uid(0), false)
 	sam_set_stat(0, "HP", 0)   -- every player down: the members carry the run on
 	return true
 end
@@ -143,6 +199,13 @@ function on_tick()
 	tick = tick + 1
 	if phase == "start" then
 		if tick < TPS then return end
+		if spawnPart1() and setupWalled() then phase, tick = "stand", 0 else finish() end
+		return
+	end
+	if phase == "stand" then   -- part 2: the player stands; Elm must not be moved
+		if tick < 25 * TPS then return end
+		local stayed, at = inCell(elm, elmCell)
+		check("no move while a player stands", stayed and sam_get_stat(0, "HP") > 0, at .. ", player hp " .. tostring(sam_get_stat(0, "HP")))
 		if setup() then phase, tick = "fight", 0 else finish() end
 		return
 	end
@@ -190,6 +253,14 @@ function on_tick()
 		-- Ash gets clear of its foe for a while (the foe held still), then the foe catches up
 		sam_clear_monster_target(ashFoe, true)
 		sam_apply_monster_effect(ashFoe, "PARALYZED", 5 * TPS)
+	elseif tick == 22 * TPS then
+		local ex, ey = sam_get_exit_position()
+		local x, y = sam_get_position(elm)
+		check("no exit in reach: moved after 20 s", ex and x and math.abs(x - ex) <= 1 and math.abs(y - ey) <= 1,
+			string.format("Elm at %s,%s, exit at %s,%s", tostring(x), tostring(y), tostring(ex), tostring(ey)))
+	elseif tick == 25 * TPS then
+		local stayed, at = inCell(cedar, cedarCell)
+		check("the option can turn it off", stayed, at)
 	elseif tick == 21 * TPS then
 		local caught = foeBeside(ash, ashFoe) == ashFoe
 		sam_set_monster_target_uid(ashFoe, ash, true)

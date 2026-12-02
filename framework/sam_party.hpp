@@ -83,6 +83,7 @@ namespace SAMParty
 	constexpr std::uint32_t FLAG_RESPAWN = 1u << 2;
 	constexpr std::uint32_t FLAG_GROW_LIKE_CLASS = 1u << 3;
 	constexpr std::uint32_t FLAG_CARRY_ON = 1u << 4;   // off unless the mod asks: this member can take the party on after the players fall
+	constexpr std::uint32_t FLAG_NO_MOVE_TO_EXIT = 1u << 5;   // move_to_exit turned off (stored inverted, so a member saved before it has it on)
 
 	constexpr int MAX_NAME = 31;     // Stat::name is 32 bytes with its terminator
 	constexpr int MAX_TAG = 31;      // a follower save keeps 31 characters of an attribute
@@ -92,7 +93,7 @@ namespace SAMParty
 	// ---- the script side (host; each refusal returns 0 / false with the reason in *why)
 
 	// spec: { name, race, class, sex, appearance, tag, wait_at_exit, respawn, grow_like_class,
-	//         carry_on, pickup }. race and class are an id string ("human", "warrior", "mymod:knight")
+	//         carry_on, move_to_exit, pickup }. race and class are an id string ("human", "warrior", "mymod:knight")
 	// or a number. Returns the new member's uid, or 0.
 	std::uint32_t spawn(int leader, const SamValue& spec, std::string* why, const std::string& ns = std::string());
 
@@ -101,9 +102,9 @@ namespace SAMParty
 	// creature that follows nobody, a player, or null.
 	int followerLeader(Entity* monster);
 	// { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level,
-	//   hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on }, or nil for a non-member.
+	//   hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit }, or nil for a non-member.
 	SamValue info(std::uint32_t uid);
-	// options: any of { wait_at_exit, respawn, grow_like_class, carry_on, tag }.
+	// options: any of { wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, tag }.
 	bool setOptions(std::uint32_t uid, const SamValue& options, std::string* why);
 	SamValue list();      // info() for every living member on this floor
 	SamValue fallen();    // { name, class, race, tag, mod, leader } for each waiting to come back

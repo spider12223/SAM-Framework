@@ -2888,7 +2888,7 @@ Everything about one party member: class and race as the ids sam_party_spawn tak
 |---|---|
 | `uid` | uid |
 
-**Returns:** a table { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on }, or nil/undefined for a creature that is not a party member
+**Returns:** a table { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit (unreleased) }, or nil/undefined for a creature that is not a party member
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript).
 
@@ -2945,7 +2945,7 @@ Change a party member's options after it exists. Only the keys you give change. 
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `options` | table — one of: `wait_at_exit: boolean`, `respawn: boolean`, `grow_like_class: boolean`, `carry_on: boolean`, `tag: string (up to 31 characters)` |
+| `options` | table — one of: `wait_at_exit: boolean`, `respawn: boolean`, `grow_like_class: boolean`, `carry_on: boolean`, `move_to_exit: boolean (unreleased)`, `tag: string (up to 31 characters)` |
 
 **Returns:** true when the options are set (boolean); false, with the reason in the log, for a creature that is not a party member, a value of the wrong kind, a tag over 31 characters, carry_on turned on once every player is down, or a call that does not run on the host (nothing changes then)
 
@@ -2960,7 +2960,7 @@ Spawn from game.on_game_start or later (a timer of a tick is safest): before the
 | argument | type |
 |---|---|
 | `leader` | int (the player it follows, 0-3) |
-| `spec` | table — one of: `name: string (up to 31 characters; a random player name when left out)`, `race: string | int (an id from sam_party_choices, e.g. "human", "goblin", "mymod:lizardfolk"; default "human")`, `class: string | int (an id from sam_party_choices, e.g. "warrior", "mymod:knight"; default "warrior")`, `sex: "male" | "female" (random when left out)`, `appearance: int (0-17, humans only; default 0)`, `tag: string (up to 31 characters; yours to read back, e.g. "mymod:2"; default your namespace)`, `wait_at_exit: boolean (default true)`, `respawn: boolean (default true)`, `grow_like_class: boolean (default true)`, `carry_on: boolean (default false: when every player is down and a member with this on still stands, the run goes on instead of ending)`, `pickup: "unowned" | "all" | "none" (what it picks up off the floor; default "unowned")` |
+| `spec` | table — one of: `name: string (up to 31 characters; a random player name when left out)`, `race: string | int (an id from sam_party_choices, e.g. "human", "goblin", "mymod:lizardfolk"; default "human")`, `class: string | int (an id from sam_party_choices, e.g. "warrior", "mymod:knight"; default "warrior")`, `sex: "male" | "female" (random when left out)`, `appearance: int (0-17, humans only; default 0)`, `tag: string (up to 31 characters; yours to read back, e.g. "mymod:2"; default your namespace)`, `wait_at_exit: boolean (default true)`, `respawn: boolean (default true)`, `grow_like_class: boolean (default true)`, `carry_on: boolean (default false: when every player is down and a member with this on still stands, the run goes on instead of ending)`, `move_to_exit: boolean ((unreleased) default true: while it carries the run, 20 s with no exit it can reach places it at the nearest exit)`, `pickup: "unowned" | "all" | "none" (what it picks up off the floor; default "unowned")` |
 
 **Returns:** the new party member's uid (int), or nil/undefined when refused (the reason is in the log)
 

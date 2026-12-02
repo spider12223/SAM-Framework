@@ -468,6 +468,8 @@ namespace
 	std::map<std::uint32_t, std::uint32_t> g_heading;   // host: member uid -> the exit it is walking to
 	std::map<std::uint32_t, std::pair<Uint32, Uint32>> g_lastHit;   // host: member uid -> { its foe, tick of its last landed hit or of the fight's start }
 	constexpr Uint32 BREAK_OFF_TICKS = TICKS_PER_SECOND * 10;   // that long without landing a hit: it cannot win this fight
+	std::map<std::uint32_t, Uint32> g_noExitSince;   // host: member uid -> first tick it had no exit it could reach
+	constexpr Uint32 NO_EXIT_TICKS = TICKS_PER_SECOND * 20;   // then it is moved to the nearest exit (move_to_exit)
 	std::map<Uint32, Uint32> g_carryWait;   // host: exit uid -> tick a carrying member first waited there
 	constexpr Uint32 CARRY_WAIT_TICKS = TICKS_PER_SECOND * 20;   // then it goes without the stragglers
 	std::vector<std::uint32_t> g_netMembers;   // client: the party members on this floor, by uid (sorted)
@@ -591,6 +593,7 @@ namespace
 	{
 		g_heading.clear();
 		g_lastHit.clear();
+		g_noExitSince.clear();
 		g_netCarry = CARRY_NONE;
 		g_sentCarry = CARRY_NONE;
 		g_wiped = false;
@@ -669,6 +672,7 @@ namespace
 		v.set("respawn", SamValue::boolean((f & SAMParty::FLAG_RESPAWN) != 0));
 		v.set("grow_like_class", SamValue::boolean((f & SAMParty::FLAG_GROW_LIKE_CLASS) != 0));
 		v.set("carry_on", SamValue::boolean((f & SAMParty::FLAG_CARRY_ON) != 0));
+		v.set("move_to_exit", SamValue::boolean((f & SAMParty::FLAG_NO_MOVE_TO_EXIT) == 0));
 		return v;
 	}
 
@@ -678,11 +682,11 @@ namespace
 		return (e && SAMParty::isMember(e)) ? e : nullptr;
 	}
 
-	bool readFlagOption(const SamValue& spec, const char* key, std::uint32_t bit, std::uint32_t& f, std::string* why)
+	bool readFlagOption(const SamValue& spec, const char* key, std::uint32_t bit, std::uint32_t& f, std::string* why, bool inverted = false)
 	{
 		if ( spec.wrongType(key, SamValue::Type::Bool) ) { say(why, std::string(key) + " must be true or false"); return false; }
 		const SamValue* v = spec.get(key);
-		if ( v && !v->isNil() ) { f = spec.flag(key, false) ? (f | bit) : (f & ~bit); }
+		if ( v && !v->isNil() ) { f = spec.flag(key, false) != inverted ? (f | bit) : (f & ~bit); }
 		return true;
 	}
 
@@ -771,7 +775,8 @@ namespace SAMParty
 		if ( !readFlagOption(spec, "wait_at_exit", FLAG_WAIT_AT_EXIT, f, why)
 			|| !readFlagOption(spec, "respawn", FLAG_RESPAWN, f, why)
 			|| !readFlagOption(spec, "grow_like_class", FLAG_GROW_LIKE_CLASS, f, why)
-			|| !readFlagOption(spec, "carry_on", FLAG_CARRY_ON, f, why) )
+			|| !readFlagOption(spec, "carry_on", FLAG_CARRY_ON, f, why)
+			|| !readFlagOption(spec, "move_to_exit", FLAG_NO_MOVE_TO_EXIT, f, why, true) )
 		{
 			return 0;
 		}
@@ -864,7 +869,7 @@ namespace SAMParty
 		if ( multiplayer == CLIENT ) { say(why, "party members are the host's"); return false; }
 		Entity* e = memberEntity(uid);
 		if ( !e ) { say(why, "uid " + std::to_string(uid) + " is not a party member on this floor"); return false; }
-		if ( !options.isMap() ) { say(why, "the second argument must be a table { wait_at_exit, respawn, grow_like_class, carry_on, tag }"); return false; }
+		if ( !options.isMap() ) { say(why, "the second argument must be a table { wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, tag }"); return false; }
 		Stat* s = e->getStats();
 		std::uint32_t f = flags(s);
 		std::string tag = attr(s, ATTR_TAG);
@@ -872,6 +877,7 @@ namespace SAMParty
 			|| !readFlagOption(options, "respawn", FLAG_RESPAWN, f, why)
 			|| !readFlagOption(options, "grow_like_class", FLAG_GROW_LIKE_CLASS, f, why)
 			|| !readFlagOption(options, "carry_on", FLAG_CARRY_ON, f, why)
+			|| !readFlagOption(options, "move_to_exit", FLAG_NO_MOVE_TO_EXIT, f, why, true)
 			|| !readTag(options, tag, why) )
 		{
 			return false;
@@ -1090,6 +1096,7 @@ namespace SAMParty
 		g_exitSince.clear();
 		g_heading.clear();
 		g_lastHit.clear();
+		g_noExitSince.clear();
 		g_carryWait.clear();
 		if ( multiplayer == CLIENT ) { return; }
 		std::vector<Fallen> waiting;
@@ -1264,7 +1271,7 @@ namespace SAMParty
 	{
 		if ( multiplayer == CLIENT || !memberStanding(monster) ) { return; }
 		const std::uint32_t me = monster->getUID();
-		if ( !partyCarriesOn() ) { g_heading.erase(me); g_lastHit.erase(me); return; }
+		if ( !partyCarriesOn() ) { g_heading.erase(me); g_lastHit.erase(me); g_noExitSince.erase(me); return; }
 		if ( monster->monsterState == MONSTER_STATE_ATTACK )
 		{
 			// Finish the fight first, unless it has gone BREAK_OFF_TICKS without landing a hit
@@ -1316,6 +1323,7 @@ namespace SAMParty
 			if ( std::sqrt(std::pow(e->x - monster->x, 2) + std::pow(e->y - monster->y, 2)) <= TOUCHRANGE / 2 )
 			{
 				g_heading[me] = e->getUID();
+				g_noExitSince.erase(me);
 				return;
 			}
 			if ( monster->monsterSetPathToLocation((int)(e->x / 16), (int)(e->y / 16), 1,
@@ -1325,10 +1333,27 @@ namespace SAMParty
 				monster->monsterAllyState = ALLY_STATE_MOVETO;
 				serverUpdateEntitySkill(monster, 0);
 				g_heading[me] = e->getUID();
+				g_noExitSince.erase(me);
 				return;
 			}
 		}
 		g_heading.erase(me);   // no exit it can reach from here: try again next second
+		// After NO_EXIT_TICKS of that (a locked door, a sealed room), rather than stall the run for
+		// good, it is placed at the nearest exit by straight distance, unless its mod said no.
+		const Uint32 since = g_noExitSince.emplace(me, ticks).first->second;
+		if ( ticks - since < NO_EXIT_TICKS || (flags(s) & FLAG_NO_MOVE_TO_EXIT) ) { return; }
+		Entity* nearest = nullptr;
+		for ( const auto& ex : exits )
+		{
+			if ( !nearest || std::pow(ex.second->x - monster->x, 2) + std::pow(ex.second->y - monster->y, 2)
+				< std::pow(nearest->x - monster->x, 2) + std::pow(nearest->y - monster->y, 2) ) { nearest = ex.second; }
+		}
+		if ( !nearest ) { return; }
+		// On the exit's tile, else a free one beside it (the engine's teleport, which refuses a blocked tile).
+		if ( !monster->teleport((int)(nearest->x / 16), (int)(nearest->y / 16)) && !monster->teleportAroundEntity(nearest, 1) ) { return; }
+		g_noExitSince.erase(me);
+		g_heading[me] = nearest->getUID();
+		tell(std::string(s->name) + " finds another way to the exit.");
 	}
 
 	void landedHit(std::uint32_t attacker)
