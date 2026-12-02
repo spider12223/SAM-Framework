@@ -137,7 +137,9 @@ local function inCell(uid, cell)
 	return x == cell[1] and y == cell[2], tostring(x) .. "," .. tostring(y)
 end
 
--- Part 1's members come first, so part 2's do not change their uids (see the report on why that matters).
+-- Part 1's members are spawned after part 2's. The order matters: a member thinks once a second
+-- on a beat set by its uid, and with Ash spawned after Elm and Cedar its beat used to let the
+-- foe pull it back into the fight it had broken off (the case this order keeps tested).
 local function spawnPart1()
 	ash = sam_party_spawn(0, { name = "Ash", class = "warrior", carry_on = true })
 	birch = sam_party_spawn(0, { name = "Birch", class = "warrior", carry_on = true })
@@ -175,6 +177,9 @@ local function setup()
 		sam_set_monster_target_uid(pair[2], pair[1], true)
 	end
 
+	-- A warrior's INT (-2) is too low for a monster to open a door, so a member could not get
+	-- through one on its own way out: the doors are opened, as that is not what part 1 tests.
+	for _, d in ipairs(sam_find_entities(ex, ey, 40, "door") or {}) do sam_set_door(d, true) end
 	sam_set_damage_immune(sam_get_player_uid(0), false)
 	sam_set_stat(0, "HP", 0)   -- every player down: the members carry the run on
 	return true
@@ -199,7 +204,7 @@ function on_tick()
 	tick = tick + 1
 	if phase == "start" then
 		if tick < TPS then return end
-		if spawnPart1() and setupWalled() then phase, tick = "stand", 0 else finish() end
+		if setupWalled() and spawnPart1() then phase, tick = "stand", 0 else finish() end
 		return
 	end
 	if phase == "stand" then   -- part 2: the player stands; Elm must not be moved

@@ -1236,7 +1236,22 @@ namespace SAMParty
 		rehomeOrphans();
 		if ( anyPlayerStanding() ) { g_carried = false; g_wiped = false; g_goneTicks = 0; return; }   // a floor later, or a restart
 		if ( g_wiped ) { return; }
-		if ( canCarry() ) { g_carried = true; g_goneTicks = 0; return; }
+		if ( canCarry() )
+		{
+			g_carried = true;
+			g_goneTicks = 0;
+			// A member that broke off a fight is kept out of it on every tick, not only when it thinks
+			// once a second: the foe's next blow would otherwise pull it straight back in.
+			for ( const auto& f : g_lastHit )
+			{
+				Entity* m = uidToEntity(f.first);
+				if ( !m || !f.second.first || m->monsterTarget != f.second.first || ticks - f.second.second < BREAK_OFF_TICKS ) { continue; }
+				m->monsterReleaseAttackTarget();
+				m->monsterState = MONSTER_STATE_WAIT;   // not "on its way", so think plans the walk to the exit again now
+				think(m, m->getStats());
+			}
+			return;
+		}
 		if ( !g_carried ) { return; }
 		// The members that carried the run are gone and none of them died on the way (a mod
 		// removed them, or they were swept off the floor). Wait a moment in case a floor change is
