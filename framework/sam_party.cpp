@@ -466,7 +466,7 @@ namespace
 	// A carry_on member stands and every machine can follow a run that goes on.
 	bool canCarry() { return membersStanding(nullptr) > 0 && !stockPeerHere(); }
 	std::map<std::uint32_t, std::uint32_t> g_heading;   // host: member uid -> the exit it is walking to
-	std::map<std::uint32_t, Uint32> g_lastHit;   // host: fighting member uid -> tick of its last landed hit, or the fight's start
+	std::map<std::uint32_t, std::pair<Uint32, Uint32>> g_lastHit;   // host: member uid -> { its foe, tick of its last landed hit or of the fight's start }
 	constexpr Uint32 BREAK_OFF_TICKS = TICKS_PER_SECOND * 10;   // that long without landing a hit: it cannot win this fight
 	std::map<Uint32, Uint32> g_carryWait;   // host: exit uid -> tick a carrying member first waited there
 	constexpr Uint32 CARRY_WAIT_TICKS = TICKS_PER_SECOND * 20;   // then it goes without the stragglers
@@ -1269,11 +1269,12 @@ namespace SAMParty
 		{
 			// Finish the fight first, unless it has gone BREAK_OFF_TICKS without landing a hit
 			// (landedHit restarts the clock): a foe it cannot reach or hurt would hold it forever.
-			const Uint32 since = g_lastHit.emplace(me, ticks).first->second;
-			if ( ticks - since < BREAK_OFF_TICKS ) { return; }
+			// Only a new foe starts a new clock: the old one catching up again does not.
+			auto& fight = g_lastHit[me];
+			if ( monster->monsterTarget && monster->monsterTarget != fight.first ) { fight = { monster->monsterTarget, ticks }; }
+			if ( ticks - fight.second < BREAK_OFF_TICKS ) { return; }
 			monster->monsterReleaseAttackTarget();
 		}
-		else { g_lastHit.erase(me); }
 
 		// The exit it is already walking to, while it still is and it is not time to re-plan.
 		auto it = g_heading.find(me);
@@ -1333,7 +1334,7 @@ namespace SAMParty
 	void landedHit(std::uint32_t attacker)
 	{
 		auto it = g_lastHit.find(attacker);   // only members fighting while the run is carried are in it
-		if ( it != g_lastHit.end() ) { it->second = ticks; }
+		if ( it != g_lastHit.end() ) { it->second.second = ticks; }
 	}
 
 	bool levelUpLikePlayer(Entity* monster, Stat* s, int increasestat[3])

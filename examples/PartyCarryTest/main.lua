@@ -22,7 +22,8 @@ local phase, tick = nil, 0
 local gameEnded = false
 local ash, birch, ashFoe, birchFoe, birchFoeHp
 local ash11
-local birchLetGo   -- the first second Birch was seen without its foe as its target
+local birchLetGo   -- the first second Birch was seen without its living foe as its target
+local ashHeld, ashLongestHold = 0, 0   -- from 11 s: ticks in a row Ash has had its foe as target, and the most
 
 local function tilePos(uid)
 	local x, y = sam_get_position_precise(uid)
@@ -37,7 +38,7 @@ local function apart(a, b)
 	return dist(ax, ay, bx, by)
 end
 
--- A monster on a free tile beside the member, on the side away from the exit, so that it does
+-- A monster (a new one by name, or an existing one by uid) on a free tile beside the member, on the side away from the exit, so that it does
 -- not stand in the member's way out.
 local function foeBeside(member, name)
 	local mx, my = sam_get_position(member)
@@ -48,8 +49,12 @@ local function foeBeside(member, name)
 		table.sort(around, function(p, q) return dist(mx + p[1], my + p[2], ex, ey) > dist(mx + q[1], my + q[2], ex, ey) end)
 	end
 	for _, d in ipairs(around) do
-		local uid = sam_spawn_monster(mx + d[1], my + d[2], name)
-		if uid then return uid end
+		if type(name) == "number" then   -- an existing monster: move it there
+			if sam_can_stand(name, mx + d[1], my + d[2]) and sam_set_position(name, mx + d[1], my + d[2]) then return name end
+		else
+			local uid = sam_spawn_monster(mx + d[1], my + d[2], name)
+			if uid then return uid end
+		end
 	end
 	return nil
 end
@@ -151,8 +156,15 @@ function on_tick()
 	end
 	-- the clock is checked once a second; a member that broke off lets go of its target then,
 	-- if only until the foe's next blow, so Birch is watched on every tick
-	if tick >= 2 * TPS and tick <= 12 * TPS and not birchLetGo and sam_get_monster_target_uid(birch) ~= birchFoe then
+	local birchFoeAlive = sam_get_monster_stat(birchFoe, "HP") > 0
+	if tick >= 2 * TPS and tick <= 12 * TPS and not birchLetGo and birchFoeAlive and sam_get_monster_target_uid(birch) ~= birchFoe then
 		birchLetGo = tick / TPS
+	end
+	-- once broken off, Ash must stay broken off: its foe may grab it again between checks, but
+	-- not hold it for a fresh 10 s
+	if tick >= 11 * TPS and tick <= 30 * TPS then
+		ashHeld = sam_get_monster_target_uid(ash) == ashFoe and ashHeld + 1 or 0
+		if ashHeld > ashLongestHold then ashLongestHold = ashHeld end
 	end
 	if tick == 2 * TPS then
 		check("the run is carried on", sam_get_stat(0, "HP") <= 0 and sam_party_is_member(ash) and sam_party_is_member(birch),
@@ -165,7 +177,8 @@ function on_tick()
 	elseif tick == 12 * TPS then
 		local hp = sam_get_monster_stat(birchFoe, "HP")
 		local target = sam_get_monster_target_uid(birch)
-		check("a landed hit resets the clock", not birchLetGo and target == birchFoe and apart(birch, birchFoe) <= 1.6 and hp < birchFoeHp,
+		local stayed = birchFoeAlive and target == birchFoe and apart(birch, birchFoe) <= 1.6
+		check("a landed hit resets the clock", not birchLetGo and (stayed or not birchFoeAlive) and hp < birchFoeHp,
 			string.format("let go at %s s, target %s, %.2f tiles from its foe, foe hp %s of %s", tostring(birchLetGo), tostring(target),
 				apart(birch, birchFoe), tostring(hp), tostring(birchFoeHp)))
 	elseif tick == 16 * TPS then
@@ -174,6 +187,17 @@ function on_tick()
 		local gained = (ex and x and ash11[1]) and (dist(ash11[1], ash11[2], ex, ey) - dist(x, y, ex, ey)) or -999
 		check("it breaks off after 10 s without a hit", gained >= 2,
 			string.format("%.2f tiles nearer the exit between 11 s and 16 s", gained))
+		-- Ash gets clear of its foe for a while (the foe held still), then the foe catches up
+		sam_clear_monster_target(ashFoe, true)
+		sam_apply_monster_effect(ashFoe, "PARALYZED", 5 * TPS)
+	elseif tick == 21 * TPS then
+		local caught = foeBeside(ash, ashFoe) == ashFoe
+		sam_set_monster_target_uid(ashFoe, ash, true)
+		sam_set_monster_target_uid(ash, ashFoe, true)
+		check("its foe catches up with it", caught, apart(ash, ashFoe))
+	elseif tick == 30 * TPS then
+		check("and does not go back to that fight", ashLongestHold < 3 * TPS,
+			string.format("held its foe at most %.2f s in a row between 11 s and 30 s", ashLongestHold / TPS))
 		finish()
 	end
 end

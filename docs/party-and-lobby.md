@@ -134,11 +134,13 @@ does for a creature it cannot take. (Read in the code, not run.)
 
 - The fallen get the "your party carries on" game-over window. Dismiss makes them a ghost (in
   solo too, as in co-op); the host tells every S.A.M client, so a friend's window says the same.
-- Each standing member finishes the fight it is in (unreleased: unless it goes 10 seconds without
-  landing a hit, as against a foe it cannot reach or hurt; then it breaks off), then walks to an exit it can reach: the
+- Each standing member finishes the fight it is in, then walks to an exit it can reach: the
   one another member is already making for if there is one, otherwise the nearest it has a
   path to, never a secret ladder or portal (a member does not take the party to a secret level
   on its own).
+- (unreleased) A member that goes 10 seconds without landing a hit on its foe, as against one
+  it cannot reach or hurt, breaks off that fight and makes for the exit. The same foe catching
+  up with it again does not restart the 10 seconds; a new foe does.
 - A member at an exit takes the party through, as a player would. The exit waits up to 20
   seconds for members still on their way; it says nothing and fires no
   `party.on_waiting_at_exit` meanwhile (nobody clicked).
