@@ -20,9 +20,10 @@
 --   Ash is killed (respawn on) and the party is sent down. The player stands up there, so Ash must
 --   already be back when game.on_level_entered fires, which is before the floor's save. Then the
 --   player and Ash are brought down again and the player's revive is refused: the player's body is
---   only taken down after the floor is set up, so Ash must be back then too. A member that still
---   cannot be placed is written into the save with its leader's followers; no script can make that
---   happen or load a save, so that part is checked by hand.
+--   only taken down after the floor is set up, so Ash must be back on that floor too while the
+--   player stays down. A member that still cannot be placed is written into the save with its
+--   leader's followers; no script can make that happen (a crowd does not: creatures placed while a
+--   floor is set up do not block each other yet) or load a save, so that part is checked by hand.
 
 local pass, fail = 0, 0
 local function check(name, ok, saw)
@@ -39,7 +40,7 @@ local birchLetGo   -- the first second Birch was seen without its living foe as 
 local ashHeld, ashLongestHold = 0, 0   -- from 11 s: ticks in a row Ash has had its foe as target, and the most
 local elm, cedar, elmCell, cedarCell   -- part 2: the walled-in members and their cells { x, y }
 local refuseRevive = false   -- part 3: the player is kept dead on the next floor load
-local entered = nil          -- part 3: { fallen, ash } seen when game.on_level_entered fired
+local entered = nil          -- part 3: { fallen, ash, hp } seen when game.on_level_entered fired
 
 local function tilePos(uid)
 	local x, y = sam_get_position_precise(uid)
@@ -208,10 +209,10 @@ function on_event(e)
 		gameEnded = true
 	elseif e.name == "player.on_before_revive" and refuseRevive then
 		return false
-	elseif e.name == "game.on_level_entered" and e.player == 0 and (phase == "down1" or phase == "down2") then
+	elseif e.name == "game.on_level_entered" and e.player == 0 and phase and phase:sub(1, 4) == "down" then
 		local ash = nil
 		for _, m in ipairs(sam_party_list() or {}) do if m.name == "Ash" then ash = m.uid end end
-		entered = { fallen = #(sam_party_fallen() or {}), ash = ash }
+		entered = { fallen = #(sam_party_fallen() or {}), ash = ash, hp = sam_get_stat(0, "HP"), at = tick }
 	end
 end
 
@@ -249,18 +250,21 @@ function on_tick()
 			return
 		end
 		if phase == "down1" then
-			check("no member is left waiting after the floor's save", entered.fallen == 0 and entered.ash ~= nil,
+			check("no member is left waiting before the floor's save", entered.fallen == 0 and entered.ash ~= nil,
 				entered.fallen .. " waiting, Ash " .. tostring(entered.ash))
 			if not entered.ash then finish() return end
-			-- again with the player kept dead: Ash has nobody to stand beside on the next floor
+			-- again with the player kept dead
 			ash = entered.ash
 			sam_set_damage_immune(sam_get_player_uid(0), false)
 			sam_set_stat(0, "HP", 0)
 			refuseRevive = true
 			killAsh("down2")
 		else
-			check("and none with the player kept dead", entered.fallen == 0 and entered.ash ~= nil,
-				entered.fallen .. " waiting, Ash " .. tostring(entered.ash))
+			if tick < entered.at + TPS then return end   -- the body is taken down after the floor is set up
+			local hp, ghost = sam_get_stat(0, "HP"), sam_is_ghost(0)
+			check("and none with the player kept dead", entered.fallen == 0 and entered.ash ~= nil and entered.hp <= 0 and hp <= 0,
+				string.format("%d waiting, Ash %s, player hp %s on arrival and %s a second later, ghost %s",
+					entered.fallen, tostring(entered.ash), tostring(entered.hp), tostring(hp), tostring(ghost)))
 			finish()
 		end
 		return

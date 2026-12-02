@@ -2874,7 +2874,7 @@ The classes and races this game can give a party member, vanilla first and then 
 
 The party members who died with respawn on and will rejoin beside their leaders when the party reaches the next floor. One that has nowhere to stand there waits another floor.
 
-(unreleased) Kept in a save: the game saves at the start of a floor, after the waiting members have rejoined, and one that had nowhere to stand is saved with its leader's followers, so a reload brings it back beside them. Living members are saved as followers, as usual.
+(unreleased) Kept in a save: the game saves at the start of a floor, after the waiting members have rejoined, and one that had nowhere to stand is saved with its leader's followers. A reload brings it back beside its leader, or, if there is no room there or its leader is not in the loaded game, it waits for the next floor. Living members are saved as followers, as usual.
 
 **Returns:** array of { name, class, race, tag, mod, leader } tables, one per party member waiting to come back on the next floor (array)
 

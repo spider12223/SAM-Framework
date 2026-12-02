@@ -1134,6 +1134,14 @@ namespace SAMParty
 		g_fallen.swap(waiting);   // the rest are owned by their new monsters now
 	}
 
+	void keepWaiting(Stat* s, int leader)
+	{
+		if ( !s ) { return; }
+		if ( multiplayer == CLIENT ) { delete s; return; }
+		s->leader_uid = 0;
+		g_fallen.push_back(Fallen{ s, leader < 0 ? 0 : leader });
+	}
+
 	std::vector<Stat*> waitingFor(int p)
 	{
 		std::vector<Stat*> out;

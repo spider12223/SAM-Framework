@@ -143,6 +143,9 @@ namespace SAMParty
 	// saveGame (host): the members still waiting to come back that player p's followers carry in
 	// the save, so a load brings them back beside p. A leader the save leaves out hands them to 0.
 	std::vector<Stat*> waitingFor(int p);
+	// doNewGame, loading a save (host): a saved member that has no room beside its leader, or whose
+	// leader is not in the game, waits for the next floor. Takes ownership of s.
+	void keepWaiting(Stat* s, int leader);
 	// Each exit, after vanilla's "assemble your party" check passes. False: not yet.
 	bool exitsMayClose(Entity* exitEntity, int player);
 	// Every player is down but a party member with carry_on still stands (on a client, what the host
