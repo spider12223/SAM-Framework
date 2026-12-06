@@ -64,14 +64,14 @@ local steps = {
 		check("Ash starts with Barony's own tag", #tagsOver(ash) == 1, #tagsOver(ash))
 		check("the goblin starts with none", #tagsOver(goblin) == 0, #tagsOver(goblin))
 		check("Pip starts with none", #tagsOver(pip) == 0, #tagsOver(pip))
-		check("a styled tag is set", sam_set_monster_nametag(ash, { color = 0xE8B84AFF, glow = true, range = 8, font = FONT }) == true)
+		check("a styled tag is set", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true, range = 8, font = FONT }) == true)
 		check("a goblin gets one too", sam_set_monster_nametag(goblin, { color = 0x80C0FFFF }) == true)
 		return 10
 	end,
 	function()
 		check("one tag only (Ash's own tag is restyled, not doubled)", #tagsOver(ash) == 1, #tagsOver(ash))
 		check("a creature with no tag gets exactly one", #tagsOver(goblin) == 1, #tagsOver(goblin))
-		check("setting it again keeps one tag", sam_set_monster_nametag(ash, { color = 0xE8B84AFF, glow = true }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
+		check("setting it again keeps one tag", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
 		check("the rename goes through", sam_set_monster_name(ash, "Ash the Kind") == true)
 		return 10
 	end,
@@ -112,8 +112,8 @@ local steps = {
 		for _, t in ipairs(goblinTags) do if sam_get_position_precise(t) then left = left + 1 end end
 		check("clear on death: the tag S.A.M made over the goblin is gone", #goblinTags == 1 and left == 0, left)
 		check("a dead creature is refused", sam_set_monster_nametag(birch, {}) == false)
-		check("Ash is styled before the stairs", sam_set_monster_nametag(ash, { color = 0xE8B84AFF, glow = true, font = FONT }) == true)
-		check("Pip is styled before the stairs", sam_set_monster_nametag(pip, { color = 0xE8B84AFF }) == true and #tagsOver(pip) == 1, #tagsOver(pip))
+		check("Ash is styled before the stairs", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true, font = FONT }) == true)
+		check("Pip is styled before the stairs", sam_set_monster_nametag(pip, { color = 0x66CCFFFF }) == true and #tagsOver(pip) == 1, #tagsOver(pip))
 		phase = "travel"
 		sam_travel_to_level(1)
 		return nil
