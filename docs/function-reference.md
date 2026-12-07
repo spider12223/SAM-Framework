@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **371 functions** and **102 events**.
+Every script function the framework exposes: **375 functions** and **102 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,9 +15,9 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (170) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (173) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
-| `screen` (31) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
+| `screen` (32) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (50) | Reads a player. The host can read everyone; a client can read only its own player. |
 | `all` (16) | Changes a table every machine keeps (class and item patches, species resists). A host call runs everywhere and reaches players who join later. |
 | `local` (32) | Answers for the machine running it: its clock, its files, its music. |
@@ -53,7 +53,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Panels](#panels) (18)
 - [Party](#party) (18)
 - [Persistence](#persistence) (13)
-- [Pictures](#pictures) (16)
+- [Pictures](#pictures) (20)
 - [Player state](#player-state) (13)
 - [Presentation](#presentation) (9)
 - [Rewards](#rewards) (5)
@@ -3134,6 +3134,18 @@ Save a value inside the CURRENT character's savegame. A brand new character star
 
 ## Pictures
 
+### `sam_clear_entity_color(uid)`
+
+Put an entity's own look back after sam_set_entity_color: its model and its flames. (unreleased)
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+
+**Returns:** true (boolean), also for an entity that had no colour; false, with the reason in the log, for a uid that names nothing
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every S.A.M player sees the old look again.
+
 ### `sam_clear_model(uid)`
 
 Drop a script-set model and go back to whatever the entity would otherwise draw. Clients are told too, so a transformation can end cleanly.
@@ -3145,6 +3157,18 @@ Drop a script-set model and go back to whatever the entity would otherwise draw.
 **Returns:** true on success (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Reaches every S.A.M player in order, so the entity goes back to its original look on their screens too.
+
+### `sam_get_entity_color(uid)`
+
+Read back the colour a mod set on an entity with sam_set_entity_color. (unreleased)
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+
+**Returns:** the colour set with sam_set_entity_color (0xRRGGBBAA), or nil/null when it has none or the uid names nothing
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nothing at all -- no value in Lua, `undefined` in JavaScript.
 
 ### `sam_get_entity_flag(uid, flag)`
 
@@ -3207,9 +3231,29 @@ Take the overlay away early. With no player it hides the overlay of the player t
 
 **Multiplayer:** `screen`. Shows on the screen of the player `player` names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
 
+### `sam_hud_follower_image(id, uid, dx, dy, w, h, image, [color], [player])`
+
+A PERSISTENT picture that rides on one follower's bar in Barony's own ally list (top right of the screen): dx and dy are from that bar's top-left corner, in virtual screen pixels, so a negative dx puts it just left of the bar. It moves with the list as it scrolls and animates, fades with it, and is hidden while that follower's bar is not shown (scrolled away, the list closed, the follower gone), then comes back on its own. The image takes the same names as sam_hud_image, "game:" paths included. Cleared with sam_hud_clear(id), like any HUD element. Use it for anything about one follower that belongs beside its health bar: a rank, a mood, a marker. (unreleased)
+
+| argument | type |
+|---|---|
+| `id` | string |
+| `uid` | uid |
+| `dx` | int |
+| `dy` | int |
+| `w` | int |
+| `h` | int |
+| `image` | string |
+| `color` *(optional)* | int (0xRRGGBBAA) |
+| `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
+
+**Returns:** true when the picture is set (boolean); false for a uid that is not a creature's, or a picture that does not resolve
+
+**Multiplayer:** `screen`. Shows on one player's own screen, picked by the optional last argument `player`: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. The bar is looked for in the lists of the players on the machine it is shown on, so show it on the screen of the follower's leader.
+
 ### `sam_hud_image(id, x, y, w, h, image, [color], [player])`
 
-A PERSISTENT picture in the script HUD — a portrait, a custom gauge, a marker. Stays until sam_hud_clear(id) or the mod unloads, unlike the overlay. w/h of 0 means the picture's own pixel size. The colour is MIXED into the art, so white (the default) leaves it untouched and the alpha byte fades it.
+The image is a name from your mod.json "images" list, a path inside your mod folder, or "game:" and a path to one of Barony's own pictures ("game:images/ui/HUD/..."), which is read where it is so your mod never ships a copy ("game:" is unreleased). A PERSISTENT picture in the script HUD — a portrait, a custom gauge, a marker. Stays until sam_hud_clear(id) or the mod unloads, unlike the overlay. w/h of 0 means the picture's own pixel size. The colour is MIXED into the art, so white (the default) leaves it untouched and the alpha byte fades it.
 
 | argument | type |
 |---|---|
@@ -3250,6 +3294,22 @@ Set how high an entity floats. This is the engine's raw z, the third value sam_g
 **Returns:** true on success (boolean); false for a player, a monster or a companion
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A ground item's height reaches S.A.M players. On a ground item this sets the height WITHOUT waking it, so an item you have already placed stays at the height you give it and it no longer matters whether you call this before or after sam_set_position. An item that is still falling or sliding is under the engine's physics and pulls itself back down, so lift items that are at rest.
+
+### `sam_set_entity_color(uid, color, [opts])`
+
+Colour one entity (0xRRGGBBAA; the last byte, AA, is the strength: FF the full colour, 80 half-way): its model (and a creature's limbs and gear) and the flames it gives off while it burns. "tint" keeps the model's shading, so a light model takes the colour best; "fill" repaints it, so a brown model becomes a clean blue one. Flames are washed toward the colour, so a prop set BURNABLE and lit with sam_set_on_fire burns in your colour; a dark colour gives a dark, smoky flame rather than true black. The entity itself does not change: sam_clear_entity_color puts its own look back exactly. Calling it again replaces the colour, so a script can pulse or fade one. (unreleased)
+
+Not kept in the save file and dropped at a floor change (uids are not kept across floors): set it again after a load or on the new floor. Dropped when the entity is removed.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `color` | int (0xRRGGBBAA) |
+| `opts` *(optional)* | table — one of: `model: boolean (the entity's model, and for a creature its limbs and gear; default true)`, `fire: boolean (the sprites it gives off, its flames while it burns; default true)`, `mode: string ("tint" multiplies and keeps the model's own shading; "fill" repaints every voxel in the colour, keeping only its brightness; default "tint")` |
+
+**Returns:** true when the colour is set (boolean); false, with the reason in the log, for a uid that names nothing, an unknown mode, or model and fire both false
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the colour, including one who joins later; a stock game sees the entity's own look.
 
 ### `sam_set_entity_flag(uid, flag, on)`
 

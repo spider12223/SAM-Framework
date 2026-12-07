@@ -24,7 +24,8 @@
 	                        an empty name drops the script layer. Ordered, so a model set and then
 	                        cleared a moment later can never arrive cleared-then-set.
 	  EntityFirst+4  NAMETAG  a styled nametag; registered, sent and documented by sam_nametags.
-	  EntityFirst+5..15     free.
+	  EntityFirst+5  COLOR  an entity's colour; registered, sent and documented by sam_colors.
+	  EntityFirst+6..15     free.
 
 	THE ENTU TAIL. net.cpp already appends one byte to ENTU at ENTITY_PACKET_LENGTH (the
 	race-head marker). A S.A.M-owned entity gets two more after it: [kind][param]. A stock

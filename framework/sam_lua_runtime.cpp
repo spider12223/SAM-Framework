@@ -107,6 +107,7 @@ extern "C" {
 #	include "sam_mp_inventory.hpp" // remote players' backpacks and spells, as the host mirrors them
 #	include "sam_mp_entities.hpp" // multiplayer: script-made entities, pinned props, terrain, gibs
 #	include "sam_mp_input.hpp" // keys, bound actions and client-raised events in multiplayer
+#	include "sam_colors.hpp"  // sam_set_entity_color
 #	include "magic/magic.hpp" // addSpell (grant a spell to a player)
 #	include "ui/MainMenu.hpp" // MainMenu::emptyBinding / hiddenBinding: the engine's "nothing here" binding texts
 #	include <cctype>
@@ -3675,6 +3676,26 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 	// A persistent picture in the script HUD. w/h of 0 means the picture's own size.
 	// The colour is MIXED with the art, so white (the default) leaves it untouched and the
 	// alpha byte fades it. Cleared by sam_hud_clear(id) like any other HUD element.
+	// sam_hud_follower_image(id, uid, dx, dy, w, h, image [, 0xRRGGBBAA]) -> boolean. A picture on
+	// a follower's bar in Barony's ally list; dx, dy from the bar's top-left corner.
+	int lua_sam_hud_follower_image(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const char* id = luaL_checkstring(Ls, 1);
+		const lua_Integer uid = luaL_checkinteger(Ls, 2);
+		const int dx = (int)luaL_checkinteger(Ls, 3);
+		const int dy = (int)luaL_checkinteger(Ls, 4);
+		const int w = (int)luaL_checkinteger(Ls, 5);
+		const int h = (int)luaL_checkinteger(Ls, 6);
+		const char* img = luaL_checkstring(Ls, 7);
+		const Uint32 col = samHudColor(Ls, 8, makeColor(255, 255, 255, 255));
+		if ( uid <= 0 || uid > 0x7FFFFFFFLL ) { SAM_WARN("LUA", "sam_hud_follower_image: uid " + std::to_string((long long)uid) + " is not a creature's uid."); lua_pushboolean(Ls, 0); return 1; }
+		const std::string path = SAMImages::resolve(g_currentNs, img ? img : "");
+		if ( path.empty() ) { lua_pushboolean(Ls, 0); return 1; }
+		lua_pushboolean(Ls, SAMHud::followerImage(g_currentNs, id ? id : "", (unsigned int)uid, dx, dy, w, h, path, col) ? 1 : 0);
+		return 1;
+	}
+
 	int lua_sam_hud_image(lua_State* Ls)
 	{
 		SAMLogger::noteApiCall();
@@ -7240,6 +7261,60 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 	// because the draw pass keeps those visible on purpose, and sam_set_on_fire has to start the
 	// burn timer the flag is only the shadow of. NOUPDATE and UPDATENEEDED are the network sweep's
 	// own state.
+	// sam_set_entity_color(uid, 0xRRGGBBAA [, opts]) -> boolean. opts: { model, fire, mode }.
+	// The real work, refusals included, is SAMColors::set, which the JS twin calls too.
+	int lua_sam_set_entity_color(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+		const lua_Integer rgba = luaL_checkinteger(Ls, 2);
+#ifdef SAM_LUA_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( !lua_isnoneornil(Ls, 3) && !samLuaToValue(Ls, 3, opts, why) ) { SAM_WARN("LUA", "sam_set_entity_color: the options hold " + why + "."); lua_pushboolean(Ls, 0); return 1; }
+		const bool ok = SAMColors::set((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, (std::uint32_t)(rgba & 0xFFFFFFFFLL), opts, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_set_entity_color refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid; (void)rgba;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
+	// sam_clear_entity_color(uid) -> boolean. The entity's own look comes back.
+	int lua_sam_clear_entity_color(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMColors::clear((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_clear_entity_color refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
+	// sam_get_entity_color(uid) -> 0xRRGGBBAA, or nil when it has none.
+	int lua_sam_get_entity_color(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		std::uint32_t rgba = 0;
+		if ( SAMColors::get((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, rgba) ) { lua_pushinteger(Ls, (lua_Integer)rgba); }
+		else { lua_pushnil(Ls); }
+#else
+		(void)uid;
+		lua_pushnil(Ls);
+#endif
+		return 1;
+	}
+
 	int lua_sam_set_entity_flag(lua_State* Ls)
 	{
 		SAMLogger::noteApiCall();
@@ -11369,6 +11444,9 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_set_on_fire", lua_sam_set_on_fire);
 		samLuaRegister(L, "sam_get_entity_flag", lua_sam_get_entity_flag);
 		samLuaRegister(L, "sam_set_entity_flag", lua_sam_set_entity_flag);
+		samLuaRegister(L, "sam_set_entity_color", lua_sam_set_entity_color);
+		samLuaRegister(L, "sam_clear_entity_color", lua_sam_clear_entity_color);
+		samLuaRegister(L, "sam_get_entity_color", lua_sam_get_entity_color);
 		samLuaRegister(L, "sam_set_elevation", lua_sam_set_elevation);
 		samLuaRegister(L, "sam_set_visible", lua_sam_set_visible);
 		samLuaRegister(L, "sam_monster_equip", lua_sam_monster_equip);
@@ -11526,6 +11604,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_show_image_at", lua_sam_show_image_at);
 		samLuaRegister(L, "sam_hide_image", lua_sam_hide_image);
 		samLuaRegister(L, "sam_hud_image", lua_sam_hud_image);
+		samLuaRegister(L, "sam_hud_follower_image", lua_sam_hud_follower_image);
 		samLuaRegister(L, "sam_get_image_size", lua_sam_get_image_size);
 		// v1.11.0 -- interactive panels.
 		samLuaRegister(L, "sam_ui_open", lua_sam_ui_open);

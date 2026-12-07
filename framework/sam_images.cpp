@@ -179,6 +179,24 @@ std::string SAMImages::resolve(const std::string& ns, const std::string& nameOrP
 {
 	if ( nameOrPath.empty() ) { return ""; }
 
+	// 0) "game:path", one of Barony's own pictures, read where it is (nothing is copied).
+	if ( nameOrPath.compare(0, 5, "game:") == 0 )
+	{
+		const std::string rel = normalizeSlashes(nameOrPath.substr(5));
+		if ( rel.empty() || SAMErrors::relPathEscapes(rel) )
+		{
+			SAM_WARN(MOD, "Image '" + nameOrPath + "' is not a path inside the game folder -- refused.");
+			return "";
+		}
+#ifdef SAM_IMAGES_HAVE_BARONY
+		if ( PHYSFS_getRealDir(rel.c_str()) ) { return rel; }
+#else
+		if ( fileExists(rel) ) { return rel; }
+#endif
+		SAM_WARN(MOD, "Barony has no picture at '" + rel + "' (from '" + nameOrPath + "').");
+		return "";
+	}
+
 	// 1) an explicit "ns:name" id.
 	if ( nameOrPath.find(':') != std::string::npos )
 	{

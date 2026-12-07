@@ -102,6 +102,7 @@ extern "C" {
 #	include "sam_mp_inventory.hpp" // remote players' backpacks and spells, as the host mirrors them
 #	include "sam_mp_entities.hpp" // multiplayer: script-made entities, pinned props, terrain, gibs
 #	include "sam_mp_input.hpp" // keys, bound actions and client-raised events in multiplayer
+#	include "sam_colors.hpp"  // sam_set_entity_color
 #	include "magic/magic.hpp" // addSpell (grant a spell to a player)
 #	include <cctype>
 #endif
@@ -4386,6 +4387,27 @@ namespace
 		return SAMImages::hide(player) ? JS_TRUE : JS_FALSE;
 	}
 
+	// sam_hud_follower_image(id, uid, dx, dy, w, h, image [, 0xRRGGBBAA]) -> boolean. See the Lua twin.
+	JSValue js_sam_hud_follower_image(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		if ( argc < 7 ) { return JS_FALSE; }
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &uid, "sam_hud_follower_image") ) { return JS_FALSE; }
+		if ( uid <= 0 || uid > 0x7FFFFFFFLL ) { SAM_WARN("JS", "sam_hud_follower_image: uid " + std::to_string((long long)uid) + " is not a creature's uid."); return JS_FALSE; }
+		const char* id = JS_ToCString(ctx, argv[0]);
+		int32_t dx = 0, dy = 0, w = 0, h = 0;
+		JS_ToInt32(ctx, &dx, argv[2]); JS_ToInt32(ctx, &dy, argv[3]);
+		JS_ToInt32(ctx, &w, argv[4]); JS_ToInt32(ctx, &h, argv[5]);
+		const char* img = JS_ToCString(ctx, argv[6]);
+		const Uint32 col = samHudColorJS(ctx, argc, argv, 7, makeColor(255, 255, 255, 255));
+		const std::string path = SAMImages::resolve(g_currentNs, img ? img : "");
+		const bool ok = !path.empty() && SAMHud::followerImage(g_currentNs, id ? id : "", (unsigned int)uid, dx, dy, w, h, path, col);
+		if ( id ) { JS_FreeCString(ctx, id); }
+		if ( img ) { JS_FreeCString(ctx, img); }
+		return ok ? JS_TRUE : JS_FALSE;
+	}
+
 	// sam_hud_image(id, x, y, w, h, image [, 0xRRGGBBAA]) -> boolean
 	JSValue js_sam_hud_image(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -6827,6 +6849,57 @@ namespace
 		return out;
 	}
 #endif
+
+	// sam_set_entity_color(uid, 0xRRGGBBAA [, opts]) -> boolean. See the Lua twin.
+	JSValue js_sam_set_entity_color(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		double rgba = 0.0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_entity_color") ) { return JS_FALSE; }
+		if ( !samJsReqF64(ctx, argc, argv, 1, &rgba, "sam_set_entity_color") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( samHasArg(argc, argv, 2) && !samJsToValue(ctx, argv[2], opts, why) ) { SAM_WARN("JS", "sam_set_entity_color: the options hold " + why + "."); return JS_FALSE; }
+		const bool ok = SAMColors::set((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, (std::uint32_t)((int64_t)rgba & 0xFFFFFFFFLL), opts, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_set_entity_color refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
+	// sam_clear_entity_color(uid) -> boolean. See the Lua twin.
+	JSValue js_sam_clear_entity_color(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_clear_entity_color") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMColors::clear((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_clear_entity_color refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
+	// sam_get_entity_color(uid) -> 0xRRGGBBAA, or null when it has none. See the Lua twin.
+	JSValue js_sam_get_entity_color(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_get_entity_color") ) { return JS_NULL; }
+#ifdef SAM_JS_HAVE_BARONY
+		std::uint32_t rgba = 0;
+		if ( SAMColors::get((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, rgba) ) { return JS_NewInt64(ctx, (int64_t)rgba); }
+		return JS_NULL;
+#else
+		return JS_NULL;
+#endif
+	}
 
 	// sam_party_spawn(leader, spec) -> uid | undefined.
 	JSValue js_sam_party_spawn(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
@@ -9421,6 +9494,7 @@ namespace
 		samJsRegister(ctx, g, "sam_show_image_at", js_sam_show_image_at, 8);
 		samJsRegister(ctx, g, "sam_hide_image", js_sam_hide_image, 1);
 		samJsRegister(ctx, g, "sam_hud_image", js_sam_hud_image, 7);
+		samJsRegister(ctx, g, "sam_hud_follower_image", js_sam_hud_follower_image, 8);
 		samJsRegister(ctx, g, "sam_get_image_size", js_sam_get_image_size, 1);
 		// v1.11.0 -- interactive panels.
 		samJsRegister(ctx, g, "sam_ui_open", js_sam_ui_open, 7);
@@ -9472,6 +9546,9 @@ namespace
 		samJsRegister(ctx, g, "sam_set_on_fire", js_sam_set_on_fire, 2);
 		samJsRegister(ctx, g, "sam_get_entity_flag", js_sam_get_entity_flag, 2);
 		samJsRegister(ctx, g, "sam_set_entity_flag", js_sam_set_entity_flag, 3);
+		samJsRegister(ctx, g, "sam_set_entity_color", js_sam_set_entity_color, 3);
+		samJsRegister(ctx, g, "sam_clear_entity_color", js_sam_clear_entity_color, 1);
+		samJsRegister(ctx, g, "sam_get_entity_color", js_sam_get_entity_color, 1);
 		samJsRegister(ctx, g, "sam_set_elevation", js_sam_set_elevation, 2);
 		samJsRegister(ctx, g, "sam_set_visible", js_sam_set_visible, 2);
 		samJsRegister(ctx, g, "sam_monster_equip", js_sam_monster_equip, 6);
