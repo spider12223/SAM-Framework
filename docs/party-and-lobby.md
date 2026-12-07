@@ -230,6 +230,14 @@ Lua and JavaScript.
 
 **Every mod receives every lobby event.** Check `e.mod` against your namespace first.
 
+**A character above the card (unreleased).** Add `preview = { race = "human", class = "warrior",
+sex = "female", appearance = 3 }` to the card and the slot shows that character above it, the way a
+player's slot shows theirs: the race, sex and look, in the class's starting gear. The ids are the ones
+`sam_party_choices` hands out, and the pair must be one the character screen allows. Send the card
+again with a new preview and the figure changes; leave `preview` out, or clear the card, and it goes
+(the slot's own character is put back). A S.A.M machine without that race or class shows the card
+with no character.
+
 **Who sees what.** The host sees the card with its controls. A player whose game runs S.A.M sees
 the same card read-only and follows every change. A player on a stock game sees a locked slot.
 While you hold a slot it is locked, so nobody can join into it, and the player-count setting

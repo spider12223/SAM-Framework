@@ -99,12 +99,24 @@ namespace SAMLobby
 		std::vector<std::string> labels;     // Buttons: what each says (defaults to the id)
 	};
 
+	// (unreleased) The character drawn above the card: the slot's lobby figure, dressed as this.
+	constexpr int MAX_PREVIEW_ID = 63;   // a race or class id
+	struct Preview
+	{
+		bool on = false;
+		std::string race, cls;               // ids, as sam_party_choices gives them
+		bool female = false;
+		int appearance = 0;
+		int raceNum = -1, classNum = -1;     // resolved on THIS machine; -1 = not here: no figure
+	};
+
 	struct Card
 	{
 		std::string ns;                      // the mod that owns the slot ("" = unclaimed)
 		std::string title;
 		bool editTitle = false;              // host: the title is a text box, sent as control "title"
 		std::vector<Row> rows;
+		Preview preview;
 	};
 
 	struct SlotAction

@@ -988,6 +988,14 @@ namespace SAMParty
 		return isCharacterValidFromDLC(player, classNum, raceNum, 0) == VALID_OK_CHARACTER ? 1 : 0;
 	}
 
+	bool resolveChoice(const std::string& race, const std::string& cls, int& raceNum, int& classNum)
+	{
+		const SamValue r = SamValue::string(race), c = SamValue::string(cls);
+		raceNum = resolveRace(&r);
+		classNum = resolveClass(&c);
+		return raceNum >= 0 && classNum >= 0;
+	}
+
 	std::string randomName(const std::string& sex)
 	{
 		const std::string s = lower(sex);

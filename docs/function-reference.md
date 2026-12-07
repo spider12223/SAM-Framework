@@ -1702,11 +1702,11 @@ Only while a lobby is open: from lobby.on_lobby_opened, lobby.on_slot_action, lo
 | argument | type |
 |---|---|
 | `slot` | int (1-3) |
-| `card` | table — one of: `title: string (up to 31 bytes)`, `edit_title: boolean (the host can type over the title; sent as control "title", input "text")`, `rows: array of up to 5 rows, each one of { text = "..." } | { cycle = "control", text = "..." } | { buttons = { "control", ... }, labels = { "...", ... } } (1 to 3 buttons; text and labels up to 40 bytes, and a letter outside plain English takes 2 to 4; a control id is letters, digits, _ . -, up to 32)` |
+| `card` | table — one of: `title: string (up to 31 bytes)`, `edit_title: boolean (the host can type over the title; sent as control "title", input "text")`, `rows: array of up to 5 rows, each one of { text = "..." } | { cycle = "control", text = "..." } | { buttons = { "control", ... }, labels = { "...", ... } } (1 to 3 buttons; text and labels up to 40 bytes, and a letter outside plain English takes 2 to 4; a control id is letters, digits, _ . -, up to 32)`, `preview: { race = "human", class = "warrior", sex = "male" | "female", appearance = 0-17 } ((unreleased) the slot shows this character above the card, the way a player's slot shows theirs: ids from sam_party_choices, the class's starting gear; left out = no character)` |
 
 **Returns:** true when the card is shown (boolean); false, with the reason in the log, for a slot with a player in it, a slot the lobby has closed, a slot another mod holds, a card that breaks a limit or is too long in all to send (about 430 bytes of text), no lobby open, a saved game's lobby, or a call on a client
 
-**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A S.A.M player in the lobby sees the card read-only and follows every change; a player on a stock game sees a locked slot.
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A S.A.M player in the lobby sees the card read-only and follows every change; a player on a stock game sees a locked slot. (unreleased) The preview is drawn on every S.A.M machine that has that race and class; one that does not shows the card without a character.
 
 
 ## Logging

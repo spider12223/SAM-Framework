@@ -119,6 +119,8 @@ namespace SAMParty
 	SamValue choices();
 	// 1 allowed, 0 not (the character screen's rule), -1 an unknown race or class.
 	int choiceAllowed(const std::string& race, const std::string& cls);
+	// The race and class numbers those ids name on THIS machine; false when either names nothing.
+	bool resolveChoice(const std::string& race, const std::string& cls, int& raceNum, int& classNum);
 	std::string randomName(const std::string& sex);   // "male" / "female"; anything else picks one
 
 	// ---- the engine side

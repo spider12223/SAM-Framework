@@ -15,12 +15,14 @@
 #include "sam_event.hpp"
 #include "sam_logger.hpp"
 #include "sam_sync.hpp"
+#include "sam_party.hpp"  // the preview's race and class ids
 
 #include "main.hpp"     // multiplayer, clientnum, client_disconnected, net_packet, net_clients, net_sock
 #include "game.hpp"
 #include "net.hpp"      // sendPacketSafe
 #include "stat.hpp"     // stats[]: a player's name in slotInfo
 #include "player.hpp"   // players[]->getAccountName()
+#include "classdescriptions.hpp" // NUMAPPEARANCES
 
 #include <algorithm>
 #include <cstring>
@@ -204,6 +206,46 @@ namespace
 			return false;
 		}
 		card.editTitle = v.flag("edit_title", false);
+		const SamValue* pv = v.get("preview");
+		if ( pv && !pv->isNil() )
+		{
+			if ( pv->type != SamValue::Type::Map )
+			{
+				say(why, "preview must be a table { race = \"...\", class = \"...\", sex = \"male\" or \"female\", appearance = n }");
+				return false;
+			}
+			SAMLobby::Preview& p = card.preview;
+			const SamValue* race = pv->get("race");
+			const SamValue* cls = pv->get("class");
+			if ( !race || race->type != SamValue::Type::Str || race->s.empty() || (int)race->s.size() > SAMLobby::MAX_PREVIEW_ID
+				|| !cls || cls->type != SamValue::Type::Str || cls->s.empty() || (int)cls->s.size() > SAMLobby::MAX_PREVIEW_ID )
+			{
+				say(why, "a preview needs race and class ids (strings up to " + std::to_string(SAMLobby::MAX_PREVIEW_ID) + " bytes, from sam_party_choices)");
+				return false;
+			}
+			const std::string sex = pv->str("sex", "");
+			if ( sex != "male" && sex != "female" )
+			{
+				say(why, "a preview's sex is \"male\" or \"female\"");
+				return false;
+			}
+			if ( pv->wrongType("appearance", SamValue::Type::Int) )
+			{
+				say(why, "a preview's appearance is a whole number");
+				return false;
+			}
+			const long long look = pv->whole("appearance", 0);
+			if ( look < 0 || look >= NUMAPPEARANCES )
+			{
+				say(why, "a preview's appearance is 0 to " + std::to_string(NUMAPPEARANCES - 1));
+				return false;
+			}
+			p.on = true;
+			p.race = race->s;
+			p.cls = cls->s;
+			p.female = sex == "female";
+			p.appearance = (int)look;
+		}
 		const SamValue* rows = v.get("rows");
 		if ( rows && !rows->isNil() )
 		{
@@ -263,9 +305,8 @@ namespace
 		sendFrame(slot - 1, a, frame);
 	}
 
-	std::string cardFrame(int slot)
+	std::string frameOf(int slot, const SAMLobby::Card& c)
 	{
-		const SAMLobby::Card& c = g_cards[slot];
 		const bool shown = !c.ns.empty();
 		std::string text = shown ? SAMLobby::displayText(c) : std::string();
 		cutUtf8(text, MAX_DISPLAY);
@@ -279,7 +320,23 @@ namespace
 		f += text;
 		f.push_back((char)ns.size());
 		f += ns;
+		// (unreleased) an optional tail an older S.A.M never reads: the figure above the card
+		if ( shown && c.preview.on )
+		{
+			f.push_back((char)1);
+			f.push_back((char)c.preview.race.size());
+			f += c.preview.race;
+			f.push_back((char)c.preview.cls.size());
+			f += c.preview.cls;
+			f.push_back((char)(c.preview.female ? 1 : 0));
+			f.push_back((char)c.preview.appearance);
+		}
 		return f;
+	}
+
+	std::string cardFrame(int slot)
+	{
+		return frameOf(slot, g_cards[slot]);
 	}
 
 	void sendCardToPeers(int slot)
@@ -383,6 +440,27 @@ namespace SAMLobby
 		{
 			say(why, "the card is too long to send: " + std::to_string(size) + " bytes of text, at most " + std::to_string(MAX_DISPLAY));
 			return false;
+		}
+		if ( card.preview.on )
+		{
+			Card probe = card;
+			probe.ns = ns;
+			const std::size_t whole = frameOf(slot, probe).size();
+			if ( whole > (std::size_t)MAX_FRAME )
+			{
+				say(why, "the card is too long to send with its preview: " + std::to_string(whole) + " bytes, at most " + std::to_string(MAX_FRAME));
+				return false;
+			}
+			if ( !SAMParty::resolveChoice(card.preview.race, card.preview.cls, card.preview.raceNum, card.preview.classNum) )
+			{
+				say(why, "the preview's race or class is not one sam_party_choices offers (" + card.preview.race + ", " + card.preview.cls + ")");
+				return false;
+			}
+			if ( SAMParty::choiceAllowed(card.preview.race, card.preview.cls) != 1 )
+			{
+				say(why, "the preview's race may not take that class (" + card.preview.race + ", " + card.preview.cls + ")");
+				return false;
+			}
 		}
 		claim(slot, ns, std::move(card));
 		return true;
@@ -585,6 +663,27 @@ namespace SAMLobby
 			Card c = parseDisplayText(in.substr(9, n));
 			c.ns = in.substr(9 + n + 1, nsLen);
 			if ( c.ns.empty() ) { c.ns = "?"; }
+			// (unreleased) the preview tail, when the host sent one
+			std::size_t at = 9 + n + 1 + nsLen;
+			if ( at < in.size() && in[at] == 1 && at + 2 <= in.size() )
+			{
+				const std::size_t rl = (std::uint8_t)in[at + 1];
+				const std::size_t cAt = at + 2 + rl;
+				if ( cAt < in.size() )
+				{
+					const std::size_t cl = (std::uint8_t)in[cAt];
+					if ( cAt + 1 + cl + 2 <= in.size() )
+					{
+						Preview& p = c.preview;
+						p.on = true;
+						p.race = in.substr(at + 2, rl);
+						p.cls = in.substr(cAt + 1, cl);
+						p.female = in[cAt + 1 + cl] != 0;
+						p.appearance = std::min((int)(std::uint8_t)in[cAt + 2 + cl], NUMAPPEARANCES - 1);
+						if ( !SAMParty::resolveChoice(p.race, p.cls, p.raceNum, p.classNum) ) { p.raceNum = p.classNum = -1; }
+					}
+				}
+			}
 			g_cards[slot] = std::move(c);
 		}
 		else
