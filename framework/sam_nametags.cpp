@@ -221,6 +221,7 @@ namespace
 		w.u8(st ? (std::uint8_t)(F_SET | (st->glow ? F_GLOW : 0) | (st->everyone ? F_EVERYONE : 0)) : 0);
 		w.u32(st ? st->color : 0);
 		w.u16(st ? (std::uint16_t)std::lround(st->range * 100.0) : 0);
+		w.u16(st ? (std::uint16_t)std::lround(st->glowSize * 100.0) : 0);
 		w.str8(st ? st->font : "");
 		w.str8(st ? name : "");
 		return w.buf;
@@ -262,6 +263,7 @@ namespace
 		SAMNametags::Style st;
 		st.color = r.u32();
 		st.range = r.u16() / 100.0;
+		st.glowSize = r.u16() / 100.0;
 		st.font = r.str8();
 		st.name = r.str8();
 		if ( !r.ok || multiplayer != CLIENT || uid == 0 || uid > 0x7FFFFFFFu ) { return; }
@@ -269,6 +271,7 @@ namespace
 		st.glow = (flags & F_GLOW) != 0;
 		st.everyone = (flags & F_EVERYONE) != 0;
 		if ( st.range < 1.0 || st.range > 64.0 ) { st.range = 8.0; }
+		if ( st.glowSize < 0.5 || st.glowSize > 4.0 ) { st.glowSize = 1.0; }
 		// A machine without the mod's font draws Barony's own, with no message.
 		if ( !st.font.empty() && !fontLoads(st.font) ) { st.font.clear(); }
 		applyLocal(uid, st);
@@ -343,10 +346,11 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
 	Entity* monster = livingMonster(uid);
 	if ( !monster ) { why = "uid " + std::to_string(uid) + " is not a living monster."; return false; }
-	if ( !opts.isNil() && !opts.isMap() ) { why = "the options must be a table { color, font, glow, range, everyone }."; return false; }
+	if ( !opts.isNil() && !opts.isMap() ) { why = "the options must be a table { color, font, glow, glow_size, range, everyone }."; return false; }
 	if ( opts.wrongType("color", SamValue::Type::Int) && opts.wrongType("color", SamValue::Type::Num) ) { why = "color must be a number (0xRRGGBBAA)."; return false; }
 	if ( opts.wrongType("font", SamValue::Type::Str) ) { why = "font must be a string."; return false; }
 	if ( opts.wrongType("glow", SamValue::Type::Bool) ) { why = "glow must be true or false."; return false; }
+	if ( opts.wrongType("glow_size", SamValue::Type::Int) && opts.wrongType("glow_size", SamValue::Type::Num) ) { why = "glow_size must be a number."; return false; }
 	if ( opts.wrongType("everyone", SamValue::Type::Bool) ) { why = "everyone must be true or false."; return false; }
 	if ( opts.wrongType("range", SamValue::Type::Int) && opts.wrongType("range", SamValue::Type::Num) ) { why = "range must be a number of tiles."; return false; }
 	Style st;
@@ -355,6 +359,8 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	st.glow = opts.flag("glow", false);
 	st.everyone = opts.flag("everyone", true);
 	st.range = opts.real("range", 8.0);
+	st.glowSize = opts.real("glow_size", 1.0);
+	if ( !std::isfinite(st.glowSize) || st.glowSize < 0.5 || st.glowSize > 4.0 ) { why = "glow_size must be 0.5 to 4."; return false; }
 	if ( !std::isfinite(st.range) || st.range < 1.0 || st.range > 64.0 ) { why = "range must be 1 to 64 tiles."; return false; }
 	if ( !st.font.empty() && !fontNameValid(st.font) ) { why = "the font '" + st.font + "' is not \"path\", \"path#size\" or \"path#size#outline\" with a size of 8 to 128 and an outline of 0 to 16."; return false; }
 	if ( !st.font.empty() && !fontLoads(st.font) ) { why = "the font '" + st.font + "' does not load (a path inside your mod, e.g. \"fonts/myfont.ttf#32#2\")."; return false; }

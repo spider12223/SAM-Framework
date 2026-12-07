@@ -18,7 +18,7 @@
 
 	OP -- EntityFirst+4, host -> client (sam_mp_entities.cpp lists the block):
 	  [u32 uid][u8 flags: bit0 set (0 = clear), bit1 glow, bit2 everyone][u32 color 0xRRGGBBAA,
-	  0 = the vanilla colour][u16 range in tiles x100][str8 font][str8 name]. The name rides
+	  0 = the vanilla colour][u16 range in tiles x100][u16 glow size x100][str8 font][str8 name]. The name rides
 	  along because a client has no Stat for a creature that is not its own follower; the host
 	  sends the op again when the creature is renamed.
 
@@ -43,6 +43,7 @@ namespace SAMNametags
 		std::uint32_t color = 0;     // 0xRRGGBBAA; 0 = the vanilla colour
 		std::string font;            // empty: Barony's own tag font (also when it does not load here)
 		bool glow = false;
+		double glowSize = 1.0;       // the sparkle motes' size, times the default (0.5..4)
 		bool everyone = true;
 		double range = 8.0;          // tiles from the viewing camera
 		std::string name;            // a client's copy of the creature's name
@@ -55,8 +56,8 @@ namespace SAMNametags
 	// The style when `tag` is the creature's styled sprite, else nullptr. The draw path asks.
 	const Style* styleForTag(const Entity* tag);
 
-	// Host. opts: { color, font, glow, range, everyone }. False with `why` for a uid that is not
-	// a living monster, a range outside 1..64, a value of the wrong type, or a font that does
+	// Host. opts: { color, font, glow, glow_size, range, everyone }. False with `why` for a uid that
+	// is not a living monster, a range outside 1..64, a glow_size outside 0.5..4, a value of the wrong type, or a font that does
 	// not load on this machine.
 	bool set(std::uint32_t uid, const SamValue& opts, std::string& why);
 	// Host. Puts the vanilla tag back. False with `why` for a uid that is not a monster.

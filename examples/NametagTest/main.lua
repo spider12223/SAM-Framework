@@ -72,6 +72,7 @@ local steps = {
 		check("one tag only (Ash's own tag is restyled, not doubled)", #tagsOver(ash) == 1, #tagsOver(ash))
 		check("a creature with no tag gets exactly one", #tagsOver(goblin) == 1, #tagsOver(goblin))
 		check("setting it again keeps one tag", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
+		check("bigger sparkles: glow_size 2", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true, glow_size = 2 }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
 		check("the rename goes through", sam_set_monster_name(ash, "Ash the Kind") == true)
 		return 10
 	end,
@@ -89,6 +90,9 @@ local steps = {
 		check("refused: a player is not a monster", sam_set_monster_nametag(player, {}) == false)
 		check("refused: range 0", sam_set_monster_nametag(ash, { range = 0 }) == false)
 		check("refused: range 65", sam_set_monster_nametag(ash, { range = 65 }) == false)
+		check("refused: glow_size 0.4", sam_set_monster_nametag(ash, { glow_size = 0.4 }) == false)
+		check("refused: glow_size 5", sam_set_monster_nametag(ash, { glow_size = 5 }) == false)
+		check("refused: glow_size not a number", sam_set_monster_nametag(ash, { glow_size = "big" }) == false)
 		check("refused: a font that does not resolve", sam_set_monster_nametag(ash, { font = "fonts/nope.ttf" }) == false)
 		check("refused: a font size over 128", sam_set_monster_nametag(ash, { font = "fonts/IBMPlexSerif-Regular.ttf#500#2" }) == false)
 		check("refused: a font size under 8", sam_set_monster_nametag(ash, { font = "fonts/IBMPlexSerif-Regular.ttf#4" }) == false)

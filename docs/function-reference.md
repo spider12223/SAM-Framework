@@ -2338,7 +2338,7 @@ A style is not kept in the save file: set it again after a load. A follower that
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `opts` *(optional)* | table — one of: `color: int (0xRRGGBBAA; default the vanilla colour)`, `font: string (a font path inside your mod, the form sam_ui_font takes, e.g. "fonts/myfont.ttf#32#2"; default Barony's own)`, `glow: boolean (a soft pulse and a few sparkle motes; default false)`, `range: number (tiles from the viewing player; 1 to 64, default 8)`, `everyone: boolean (every player sees it; false: only its leader's machine; default true)` |
+| `opts` *(optional)* | table — one of: `color: int (0xRRGGBBAA; default the vanilla colour)`, `font: string (a font path inside your mod, the form sam_ui_font takes, e.g. "fonts/myfont.ttf#32#2"; default Barony's own)`, `glow: boolean (a soft pulse and a few sparkle motes; default false)`, `glow_size: number (the sparkle motes' size, times the default; 0.5 to 4, default 1)`, `range: number (tiles from the viewing player; 1 to 64, default 8)`, `everyone: boolean (every player sees it; false: only its leader's machine; default true)` |
 
 **Returns:** true when the style is set (boolean); false, with the reason in the log, for a uid that is not a living monster, a range outside 1..64, a value of the wrong kind, or a font that does not load on the host or whose size is outside 8..128
 
