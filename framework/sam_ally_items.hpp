@@ -73,6 +73,13 @@ namespace SAMAllyItems
 	// crosses floors); emptying the slot drops it. Refused: empty_slot.
 	Result lockSlot(std::uint32_t uid, const std::string& slot, bool locked);
 
+	// A monster drinks one potion from its pockets, through the engine's own potion function with
+	// the monster as drinker, so the effect and sound are a player's drink (there is no message).
+	// One is used up. Host only. Refused: no_monster, not_in_pockets (not there, or worn),
+	// unsupported (not a potion, or polymorph, an empty bottle, a storm potion), refused (the
+	// engine would not let it drink, e.g. vomiting or a strangulation amulet; nothing used up).
+	Result useItem(std::uint32_t uid, std::uint32_t itemUid);
+
 	// ---- moving between a player and an ally (a player who plays on this machine)
 
 	// Hand an item from `player`'s backpack to one of their allies / take one out of its pockets.

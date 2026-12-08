@@ -157,6 +157,25 @@ Underneath it is Barony's own rule for an item a player handed over (the same ru
 framework sets that flag on the item in every locked slot each tick. The locks are kept in the ally's attribute `samlk`,
 which is reserved; a mod must not write it.
 
+## Drinking (unreleased)
+
+`sam_monster_use_item(uid, item_uid)` makes a monster drink one potion from its pockets. It works
+on any monster, ally or not, and runs the game's own potion code with the monster as the drinker,
+so the effect and the sound are a player's. One is used up; the rest of the stack stays under the
+same uid, and the uid is gone once the last one is drunk.
+
+```lua
+local inv = sam_monster_get_inventory(uid)
+for _, it in ipairs(inv.pockets) do
+  if it.type == sam_item_id("POTION_HEALING") then sam_monster_use_item(uid, it.uid) break end
+end
+```
+
+It answers `{ ok, reason, text }`. Reasons: `no_monster`, `not_in_pockets` (not there, or worn),
+`unsupported` (not a potion; polymorph, an empty bottle and the storm potions too) and `refused`
+(the game would not let it drink, for example while it vomits; nothing is used up). Bad potions
+are allowed: what to drink is the mod's choice. Host only.
+
 ## Turning it off
 
 Nothing here changes a game that never calls it, and nothing is sent to a client unless a mod calls

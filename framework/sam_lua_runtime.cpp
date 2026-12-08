@@ -2832,6 +2832,22 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
+	// sam_monster_use_item(uid, item_uid) -> { ok, reason, text }.
+	int lua_sam_monster_use_item(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+		const lua_Integer itemUid = luaL_checkinteger(Ls, 2);
+#ifdef SAM_LUA_HAVE_BARONY
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::useItem(id, item)));
+#else
+		(void)uid; (void)itemUid;
+		lua_pushnil(Ls); return 1;
+#endif
+	}
+
 	// sam_monster_unequip_to_inventory(uid, slot) -> { ok, reason, text }.
 	int lua_sam_monster_unequip_to_inventory(lua_State* Ls)
 	{
@@ -11543,6 +11559,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_monster_get_inventory", lua_sam_monster_get_inventory);
 		samLuaRegister(L, "sam_monster_can_equip", lua_sam_monster_can_equip);
 		samLuaRegister(L, "sam_monster_equip_item", lua_sam_monster_equip_item);
+		samLuaRegister(L, "sam_monster_use_item", lua_sam_monster_use_item);
 		samLuaRegister(L, "sam_monster_unequip_to_inventory", lua_sam_monster_unequip_to_inventory);
 		samLuaRegister(L, "sam_monster_lock_slot", lua_sam_monster_lock_slot);
 		samLuaRegister(L, "sam_give_item_to_ally", lua_sam_give_item_to_ally);

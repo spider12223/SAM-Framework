@@ -653,6 +653,44 @@ namespace SAMAllyItems
 		return ok;
 	}
 
+	Result useItem(std::uint32_t uid, std::uint32_t itemUid)
+	{
+		Stat* s = nullptr;
+		Entity* monster = monsterOf(uid, &s);
+		if ( !monster ) { return refuse("no_monster", "That is not a monster."); }
+		Item* item = findInPockets(s, itemUid);
+		if ( !item || isWorn(s, item) ) { return refuse("not_in_pockets", "That item is not in its pockets."); }
+		if ( itemCategory(item) != POTION ) { return refuse("unsupported", "It cannot use that."); }
+		// The potion function may use the item up and free it: it gets its own pointer, and
+		// nothing here reads the item afterwards.
+		Item* drink = item;
+		bool drank = false;
+		switch ( item->type )
+		{
+			case POTION_WATER:        drank = item_PotionWater(drink, monster, monster); break;
+			case POTION_BOOZE:        drank = item_PotionBooze(drink, monster, monster, true); break;
+			case POTION_JUICE:        drank = item_PotionJuice(drink, monster, monster); break;
+			case POTION_SICKNESS:     drank = item_PotionSickness(drink, monster, monster); break;
+			case POTION_CONFUSION:    drank = item_PotionConfusion(drink, monster, monster); break;
+			case POTION_EXTRAHEALING: drank = item_PotionExtraHealing(drink, monster, monster, true); break;
+			case POTION_HEALING:      drank = item_PotionHealing(drink, monster, monster, true); break;
+			case POTION_CUREAILMENT:  drank = item_PotionCureAilment(drink, monster, monster); break;
+			case POTION_BLINDNESS:    drank = item_PotionBlindness(drink, monster, monster); break;
+			case POTION_RESTOREMAGIC: drank = item_PotionRestoreMagic(drink, monster, monster); break;
+			case POTION_INVISIBILITY: drank = item_PotionInvisibility(drink, monster, monster); break;
+			case POTION_LEVITATION:   drank = item_PotionLevitation(drink, monster, monster); break;
+			case POTION_SPEED:        drank = item_PotionSpeed(drink, monster, monster); break;
+			case POTION_STRENGTH:     drank = item_PotionStrength(drink, monster, monster); break;
+			case POTION_ACID:         drank = item_PotionAcid(drink, monster, monster); break;
+			case POTION_PARALYSIS:    drank = item_PotionParalysis(drink, monster, monster); break;
+			default: return refuse("unsupported", "It cannot use that.");
+		}
+		if ( !drank ) { return refuse("refused", "It could not drink that."); }
+		Result ok;
+		ok.ok = true;
+		return ok;
+	}
+
 	Result giveItem(int player, std::uint32_t allyUid, std::uint32_t itemUid, int count)
 	{
 		return queueTransfer(true, player, allyUid, itemUid, count);
