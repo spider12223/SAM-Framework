@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **375 functions** and **102 events**.
+Every script function the framework exposes: **376 functions** and **102 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,7 +15,7 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (173) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (174) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
 | `screen` (32) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (50) | Reads a player. The host can read everyone; a client can read only its own player. |
@@ -51,7 +51,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
 - [Panels](#panels) (18)
-- [Party](#party) (18)
+- [Party](#party) (19)
 - [Persistence](#persistence) (13)
 - [Pictures](#pictures) (20)
 - [Player state](#player-state) (13)
@@ -2846,6 +2846,21 @@ item.on_before_monster_equip does not fire here: taking something off is not wea
 | `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 
 **Returns:** a table { ok, reason, text }: ok is true when the item is now in the pockets; otherwise reason is one of no_monster, no_ally, bad_slot, empty_slot, cursed, pockets_full.
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+
+### `sam_monster_use_item(uid, item_uid)`
+
+A monster drinks one potion from its pockets, any monster, ally or not. The engine's own potion code runs with the monster as the drinker, so the effect and the sound are the ones a player gets; one is used up and the rest of the stack stays. Bad potions work too: what to drink is the mod's choice. (unreleased)
+
+Only potions for now: anything else is unsupported, and so are polymorph, an empty bottle and the storm potions. Worn items are not_in_pockets. refused means the game would not let it drink (it is vomiting, or a strangulation amulet chokes it), and nothing was used up. There is no message: no player drank. The item uid is gone once the last one is drunk.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `item_uid` | uid (an item in the monster's pockets) |
+
+**Returns:** a table { ok, reason, text }: ok is true when it drank; otherwise reason is one of no_monster, not_in_pockets, unsupported, refused, and text is a sentence for the log.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 
