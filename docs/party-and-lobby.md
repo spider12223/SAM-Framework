@@ -33,7 +33,8 @@ end
 
 That is a whole companion. She starts from a player's baseline stats with the warrior's stats
 and kit (spear, shield, helm, breastpiece, boots, the food), follows player 0, fights what player
-0 fights, levels up like a warrior, and the stairs wait for her.
+0 fights, levels up like a warrior, and the stairs wait for her. (unreleased) She is drawn in her own
+colours, like a player: the colour swap Barony gives recruited monsters skips party members.
 
 Spawn a tick after `game.on_game_start` rather than inside it: the leader has to be standing in
 the world for her to stand beside.
