@@ -239,6 +239,11 @@ again with a new preview and the figure changes; leave `preview` out, or clear t
 (the slot's own character is put back). A S.A.M machine without that race or class shows the card
 with no character.
 
+**A note under the card (unreleased).** Add `note = { "Quick and quiet", "Best in the dark" }` and up
+to three short lines (40 bytes each, like a row) are drawn in a strip just under the card, the first
+a little brighter. Use it for what the card's current choices mean; send the card again with new
+lines and the strip changes, or leave `note` out and it goes. S.A.M players in the lobby see it too.
+
 **Who sees what.** The host sees the card with its controls. A player whose game runs S.A.M sees
 the same card read-only and follows every change. A player on a stock game sees a locked slot.
 While you hold a slot it is locked, so nobody can join into it, and the player-count setting

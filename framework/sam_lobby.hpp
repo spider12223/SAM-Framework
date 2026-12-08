@@ -110,6 +110,10 @@ namespace SAMLobby
 		int raceNum = -1, classNum = -1;     // resolved on THIS machine; -1 = not here: no figure
 	};
 
+	// (unreleased) A few short lines drawn in a strip under the card, for whatever the card's
+	// choices mean. Each line is a row's length.
+	constexpr int MAX_NOTE_LINES = 3;
+
 	struct Card
 	{
 		std::string ns;                      // the mod that owns the slot ("" = unclaimed)
@@ -117,6 +121,7 @@ namespace SAMLobby
 		bool editTitle = false;              // host: the title is a text box, sent as control "title"
 		std::vector<Row> rows;
 		Preview preview;
+		std::vector<std::string> note;       // (unreleased) lines under the card
 	};
 
 	struct SlotAction

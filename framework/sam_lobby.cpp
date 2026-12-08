@@ -246,6 +246,22 @@ namespace
 			p.female = sex == "female";
 			p.appearance = (int)look;
 		}
+		const SamValue* note = v.get("note");
+		if ( note && !note->isNil() )
+		{
+			if ( note->type != SamValue::Type::Arr || (int)note->arr.size() > SAMLobby::MAX_NOTE_LINES )
+			{
+				say(why, "note must be a list of up to " + std::to_string(SAMLobby::MAX_NOTE_LINES) + " lines { \"...\", ... }");
+				return false;
+			}
+			for ( std::size_t n = 0; n < note->arr.size(); ++n )
+			{
+				const SamValue& line = note->arr[n];
+				if ( line.type != SamValue::Type::Str ) { say(why, "note line " + std::to_string(n + 1) + " must be a string"); return false; }
+				if ( (int)line.s.size() > SAMLobby::MAX_TEXT ) { say(why, "note line " + std::to_string(n + 1) + " is longer than " + std::to_string(SAMLobby::MAX_TEXT) + " bytes"); return false; }
+				card.note.push_back(clean(line.s, SAMLobby::MAX_TEXT));
+			}
+		}
 		const SamValue* rows = v.get("rows");
 		if ( rows && !rows->isNil() )
 		{
@@ -330,6 +346,17 @@ namespace
 			f += c.preview.cls;
 			f.push_back((char)(c.preview.female ? 1 : 0));
 			f.push_back((char)c.preview.appearance);
+		}
+		// (unreleased) then another the same way: the note's lines
+		if ( shown && !c.note.empty() )
+		{
+			f.push_back((char)2);
+			f.push_back((char)c.note.size());
+			for ( const std::string& line : c.note )
+			{
+				f.push_back((char)line.size());
+				f += line;
+			}
 		}
 		return f;
 	}
@@ -441,16 +468,19 @@ namespace SAMLobby
 			say(why, "the card is too long to send: " + std::to_string(size) + " bytes of text, at most " + std::to_string(MAX_DISPLAY));
 			return false;
 		}
-		if ( card.preview.on )
+		if ( card.preview.on || !card.note.empty() )
 		{
 			Card probe = card;
 			probe.ns = ns;
 			const std::size_t whole = frameOf(slot, probe).size();
 			if ( whole > (std::size_t)MAX_FRAME )
 			{
-				say(why, "the card is too long to send with its preview: " + std::to_string(whole) + " bytes, at most " + std::to_string(MAX_FRAME));
+				say(why, "the card is too long to send with its preview and note: " + std::to_string(whole) + " bytes, at most " + std::to_string(MAX_FRAME));
 				return false;
 			}
+		}
+		if ( card.preview.on )
+		{
 			if ( !SAMParty::resolveChoice(card.preview.race, card.preview.cls, card.preview.raceNum, card.preview.classNum) )
 			{
 				say(why, "the preview's race or class is not one sam_party_choices offers (" + card.preview.race + ", " + card.preview.cls + ")");
@@ -667,6 +697,7 @@ namespace SAMLobby
 			std::size_t at = 9 + n + 1 + nsLen;
 			if ( at < in.size() && in[at] == 1 && at + 2 <= in.size() )
 			{
+				std::size_t end = in.size();   // past a preview tail that does not add up: no note either
 				const std::size_t rl = (std::uint8_t)in[at + 1];
 				const std::size_t cAt = at + 2 + rl;
 				if ( cAt < in.size() )
@@ -681,7 +712,22 @@ namespace SAMLobby
 						p.female = in[cAt + 1 + cl] != 0;
 						p.appearance = std::min((int)(std::uint8_t)in[cAt + 2 + cl], NUMAPPEARANCES - 1);
 						if ( !SAMParty::resolveChoice(p.race, p.cls, p.raceNum, p.classNum) ) { p.raceNum = p.classNum = -1; }
+						end = cAt + 1 + cl + 2;
 					}
+				}
+				at = end;
+			}
+			// (unreleased) the note tail
+			if ( at < in.size() && in[at] == 2 && at + 2 <= in.size() )
+			{
+				const int lines = std::min((int)(std::uint8_t)in[at + 1], MAX_NOTE_LINES);
+				std::size_t pos = at + 2;
+				for ( int l = 0; l < lines && pos < in.size(); ++l )
+				{
+					const std::size_t ll = (std::uint8_t)in[pos];
+					if ( pos + 1 + ll > in.size() ) { break; }
+					c.note.push_back(in.substr(pos + 1, std::min(ll, (std::size_t)MAX_TEXT)));
+					pos += 1 + ll;
 				}
 			}
 			g_cards[slot] = std::move(c);
