@@ -22,6 +22,7 @@
 #include "player.hpp"
 #include "net.hpp"
 #include "ui/Font.hpp"
+#include "ui/Image.hpp"
 
 #include <cctype>
 #include <cmath>
@@ -112,6 +113,18 @@ namespace
 		Font* font = Font::get(f.c_str());
 		int w = 0, h = 0;
 		return font && font->sizeText("A", &w, &h) == 0;
+	}
+
+	// A glow_image: a picture inside the mod, small enough to be a mote (64 x 64 at most).
+	constexpr std::size_t GLOW_IMAGE_PATH_MAX = 128;
+	constexpr unsigned GLOW_IMAGE_SIDE_MAX = 64;
+	bool glowImageLoads(const std::string& path)
+	{
+		if ( path.empty() || path.size() > GLOW_IMAGE_PATH_MAX || path[0] == '#' || path[0] == '*' ) { return false; }
+		if ( path.find("..") != std::string::npos ) { return false; }
+		Image* img = Image::get(("*" + path).c_str());
+		return img && img->getWidth() > 0 && img->getHeight() > 0
+			&& img->getWidth() <= GLOW_IMAGE_SIDE_MAX && img->getHeight() <= GLOW_IMAGE_SIDE_MAX;
 	}
 
 	Uint32 engineColor(std::uint32_t rgba)
@@ -224,6 +237,7 @@ namespace
 		w.u16(st ? (std::uint16_t)std::lround(st->glowSize * 100.0) : 0);
 		w.str8(st ? st->font : "");
 		w.str8(st ? name : "");
+		w.str8(st ? st->glowImage : "");   // appended: an older client stops reading before it
 		return w.buf;
 	}
 
@@ -266,6 +280,7 @@ namespace
 		st.glowSize = r.u16() / 100.0;
 		st.font = r.str8();
 		st.name = r.str8();
+		if ( r.ok && !r.atEnd() ) { st.glowImage = r.str8(); }   // an older host sends none
 		if ( !r.ok || multiplayer != CLIENT || uid == 0 || uid > 0x7FFFFFFFu ) { return; }
 		if ( !(flags & F_SET) ) { clearLocal(uid); return; }
 		st.glow = (flags & F_GLOW) != 0;
@@ -274,6 +289,8 @@ namespace
 		if ( st.glowSize < 0.5 || st.glowSize > 4.0 ) { st.glowSize = 1.0; }
 		// A machine without the mod's font draws Barony's own, with no message.
 		if ( !st.font.empty() && !fontLoads(st.font) ) { st.font.clear(); }
+		// and one without the mod's picture, the "+" mote
+		if ( !st.glowImage.empty() && !glowImageLoads(st.glowImage) ) { st.glowImage.clear(); }
 		applyLocal(uid, st);
 	}
 
@@ -346,11 +363,12 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
 	Entity* monster = livingMonster(uid);
 	if ( !monster ) { why = "uid " + std::to_string(uid) + " is not a living monster."; return false; }
-	if ( !opts.isNil() && !opts.isMap() ) { why = "the options must be a table { color, font, glow, glow_size, range, everyone }."; return false; }
+	if ( !opts.isNil() && !opts.isMap() ) { why = "the options must be a table { color, font, glow, glow_size, glow_image, range, everyone }."; return false; }
 	if ( opts.wrongType("color", SamValue::Type::Int) && opts.wrongType("color", SamValue::Type::Num) ) { why = "color must be a number (0xRRGGBBAA)."; return false; }
 	if ( opts.wrongType("font", SamValue::Type::Str) ) { why = "font must be a string."; return false; }
 	if ( opts.wrongType("glow", SamValue::Type::Bool) ) { why = "glow must be true or false."; return false; }
 	if ( opts.wrongType("glow_size", SamValue::Type::Int) && opts.wrongType("glow_size", SamValue::Type::Num) ) { why = "glow_size must be a number."; return false; }
+	if ( opts.wrongType("glow_image", SamValue::Type::Str) ) { why = "glow_image must be a string."; return false; }
 	if ( opts.wrongType("everyone", SamValue::Type::Bool) ) { why = "everyone must be true or false."; return false; }
 	if ( opts.wrongType("range", SamValue::Type::Int) && opts.wrongType("range", SamValue::Type::Num) ) { why = "range must be a number of tiles."; return false; }
 	Style st;
@@ -360,10 +378,12 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	st.everyone = opts.flag("everyone", true);
 	st.range = opts.real("range", 8.0);
 	st.glowSize = opts.real("glow_size", 1.0);
+	st.glowImage = opts.str("glow_image", "");
 	if ( !std::isfinite(st.glowSize) || st.glowSize < 0.5 || st.glowSize > 4.0 ) { why = "glow_size must be 0.5 to 4."; return false; }
 	if ( !std::isfinite(st.range) || st.range < 1.0 || st.range > 64.0 ) { why = "range must be 1 to 64 tiles."; return false; }
 	if ( !st.font.empty() && !fontNameValid(st.font) ) { why = "the font '" + st.font + "' is not \"path\", \"path#size\" or \"path#size#outline\" with a size of 8 to 128 and an outline of 0 to 16."; return false; }
 	if ( !st.font.empty() && !fontLoads(st.font) ) { why = "the font '" + st.font + "' does not load (a path inside your mod, e.g. \"fonts/myfont.ttf#32#2\")."; return false; }
+	if ( !st.glowImage.empty() && !glowImageLoads(st.glowImage) ) { why = "the glow_image '" + st.glowImage + "' does not load (a picture inside your mod, up to 64 x 64, e.g. \"images/spark.png\")."; return false; }
 	applyLocal(uid, st);
 	sendSet(uid, s_styles[uid]);
 	return true;

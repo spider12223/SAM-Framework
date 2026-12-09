@@ -73,6 +73,7 @@ local steps = {
 		check("a creature with no tag gets exactly one", #tagsOver(goblin) == 1, #tagsOver(goblin))
 		check("setting it again keeps one tag", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
 		check("bigger sparkles: glow_size 2", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true, glow_size = 2 }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
+		check("star sparkles: glow_image", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true, glow_image = "images/spark.png" }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
 		check("the rename goes through", sam_set_monster_name(ash, "Ash the Kind") == true)
 		return 10
 	end,
@@ -94,6 +95,10 @@ local steps = {
 		check("refused: glow_size 5", sam_set_monster_nametag(ash, { glow_size = 5 }) == false)
 		check("refused: glow_size not a number", sam_set_monster_nametag(ash, { glow_size = "big" }) == false)
 		check("refused: a font that does not resolve", sam_set_monster_nametag(ash, { font = "fonts/nope.ttf" }) == false)
+		check("refused: a glow_image that does not load", sam_set_monster_nametag(ash, { glow = true, glow_image = "images/nope.png" }) == false)
+		check("refused: a glow_image over 64 x 64", sam_set_monster_nametag(ash, { glow = true, glow_image = "images/too-big.png" }) == false)
+		check("refused: a glow_image that climbs out of the mod", sam_set_monster_nametag(ash, { glow = true, glow_image = "../images/spark.png" }) == false)
+		check("refused: glow_image not a string", sam_set_monster_nametag(ash, { glow = true, glow_image = 5 }) == false)
 		check("refused: a font size over 128", sam_set_monster_nametag(ash, { font = "fonts/IBMPlexSerif-Regular.ttf#500#2" }) == false)
 		check("refused: a font size under 8", sam_set_monster_nametag(ash, { font = "fonts/IBMPlexSerif-Regular.ttf#4" }) == false)
 		check("a refusal leaves no style and no extra tag", #tagsOver(ash) == 1, #tagsOver(ash))

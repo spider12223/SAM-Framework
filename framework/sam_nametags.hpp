@@ -44,6 +44,7 @@ namespace SAMNametags
 		std::string font;            // empty: Barony's own tag font (also when it does not load here)
 		bool glow = false;
 		double glowSize = 1.0;       // the sparkle motes' size, times the default (0.5..4)
+		std::string glowImage;       // a picture inside the mod drawn as each mote; empty: a "+"
 		bool everyone = true;
 		double range = 8.0;          // tiles from the viewing camera
 		std::string name;            // a client's copy of the creature's name
@@ -56,9 +57,9 @@ namespace SAMNametags
 	// The style when `tag` is the creature's styled sprite, else nullptr. The draw path asks.
 	const Style* styleForTag(const Entity* tag);
 
-	// Host. opts: { color, font, glow, glow_size, range, everyone }. False with `why` for a uid that
-	// is not a living monster, a range outside 1..64, a glow_size outside 0.5..4, a value of the wrong type, or a font that does
-	// not load on this machine.
+	// Host. opts: { color, font, glow, glow_size, glow_image, range, everyone }. False with `why` for a uid that
+	// is not a living monster, a range outside 1..64, a glow_size outside 0.5..4, a value of the wrong type, or a font
+	// or glow_image that does not load on this machine.
 	bool set(std::uint32_t uid, const SamValue& opts, std::string& why);
 	// Host. Puts the vanilla tag back. False with `why` for a uid that is not a monster.
 	bool clear(std::uint32_t uid, std::string& why);
