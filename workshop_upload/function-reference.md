@@ -2389,7 +2389,7 @@ sam_set_monster_target takes a player INDEX and can only ever aim at a player, s
 
 ### `sam_show_speech_bubble(player, uid, text)`
 
-A creature says a line in Barony's own speech bubble, the one a follower answers an order with. Only that player sees it, and the line goes in their message log too. It types itself out, follows the creature, fades out beyond 8 tiles and stays 3 seconds, plus 2 for each extra line of text. (unreleased)
+A creature says a line in Barony's own speech bubble, the one a follower answers an order with. Only that player sees it, and the line goes in their message log too (in splitscreen, only the first player's: Barony's own rule). It types itself out, follows the creature, fades out beyond 8 tiles and stays 3 seconds, plus 2 for each extra line of text. (unreleased)
 
 A creature has one bubble at a time: a new line replaces the one that is up, and so does Barony's own answer to an order. Text past 255 bytes is cut. A percent sign is safe, but Barony draws it doubled in the bubble.
 

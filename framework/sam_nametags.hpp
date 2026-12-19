@@ -65,7 +65,7 @@ namespace SAMNametags
 	bool clear(std::uint32_t uid, std::string& why);
 
 	// Host. Barony's own speech bubble over a creature, seen by one player only: the one a
-	// follower answers an order with. That player's message log gets the line too. False with
+	// follower answers an order with. That player's message log gets the line too (in splitscreen only the first player's). False with
 	// `why` for a player who is not here, a uid that is no creature, or an empty text. Nothing
 	// is kept: Barony times the bubble, and a stock client draws it too (its own BUBL packet).
 	bool speak(int player, std::uint32_t uid, const std::string& text, std::string& why);
