@@ -2743,6 +2743,25 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		return 1;
 	}
 
+	// sam_show_speech_bubble(player, uid, text) -> boolean. The real work is SAMNametags::speak.
+	int lua_sam_show_speech_bubble(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer player = luaL_checkinteger(Ls, 1);
+		const lua_Integer uid = luaL_checkinteger(Ls, 2);
+		const char* text = luaL_checkstring(Ls, 3);
+#ifdef SAM_LUA_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMNametags::speak((player >= 0 && player < MAXPLAYERS) ? (int)player : -1, (uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, text, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_show_speech_bubble refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)player; (void)uid; (void)text;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
 	// sam_party_is_member(uid) -> bool.
 	int lua_sam_party_is_member(lua_State* Ls)
 	{
@@ -11554,6 +11573,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_party_spawn", lua_sam_party_spawn);
 		samLuaRegister(L, "sam_set_monster_nametag", lua_sam_set_monster_nametag);
 		samLuaRegister(L, "sam_clear_monster_nametag", lua_sam_clear_monster_nametag);
+		samLuaRegister(L, "sam_show_speech_bubble", lua_sam_show_speech_bubble);
 		samLuaRegister(L, "sam_party_is_member", lua_sam_party_is_member);
 		samLuaRegister(L, "sam_get_follower_leader", lua_sam_get_follower_leader);
 		samLuaRegister(L, "sam_monster_get_inventory", lua_sam_monster_get_inventory);

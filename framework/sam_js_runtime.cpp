@@ -6954,6 +6954,26 @@ namespace
 #endif
 	}
 
+	// sam_show_speech_bubble(player, uid, text) -> boolean. See the Lua twin.
+	JSValue js_sam_show_speech_bubble(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int32_t player = -1;
+		int64_t uid = 0;
+		if ( !samJsReqI32(ctx, argc, argv, 0, &player, "sam_show_speech_bubble") ) { return JS_FALSE; }
+		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &uid, "sam_show_speech_bubble") ) { return JS_FALSE; }
+		std::string text;
+		if ( samHasArg(argc, argv, 2) ) { const char* s = JS_ToCString(ctx, argv[2]); if ( s ) { text = s; JS_FreeCString(ctx, s); } }
+#ifdef SAM_JS_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMNametags::speak(player, (uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, text, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_show_speech_bubble refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
 	// sam_party_is_member(uid) -> bool.
 	JSValue js_sam_party_is_member(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -9645,6 +9665,7 @@ namespace
 		samJsRegister(ctx, g, "sam_party_spawn", js_sam_party_spawn, 2);
 		samJsRegister(ctx, g, "sam_set_monster_nametag", js_sam_set_monster_nametag, 2);
 		samJsRegister(ctx, g, "sam_clear_monster_nametag", js_sam_clear_monster_nametag, 1);
+		samJsRegister(ctx, g, "sam_show_speech_bubble", js_sam_show_speech_bubble, 3);
 		samJsRegister(ctx, g, "sam_party_is_member", js_sam_party_is_member, 1);
 		samJsRegister(ctx, g, "sam_get_follower_leader", js_sam_get_follower_leader, 1);
 		samJsRegister(ctx, g, "sam_monster_get_inventory", js_sam_monster_get_inventory, 1);

@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **376 functions** and **102 events**.
+Every script function the framework exposes: **377 functions** and **102 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,7 +15,7 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (174) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (175) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
 | `screen` (32) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (50) | Reads a player. The host can read everyone; a client can read only its own player. |
@@ -47,7 +47,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Logging](#logging) (3)
 - [Loot](#loot) (12)
 - [Mechanisms](#mechanisms) (4)
-- [Monsters](#monsters) (29)
+- [Monsters](#monsters) (30)
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
 - [Panels](#panels) (18)
@@ -2386,6 +2386,22 @@ sam_set_monster_target takes a player INDEX and can only ever aim at a player, s
 **Returns:** true if the monster took the target (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+
+### `sam_show_speech_bubble(player, uid, text)`
+
+A creature says a line in Barony's own speech bubble, the one a follower answers an order with. Only that player sees it, and the line goes in their message log too. It types itself out, follows the creature, fades out beyond 8 tiles and stays 3 seconds, plus 2 for each extra line of text. (unreleased)
+
+A creature has one bubble at a time: a new line replaces the one that is up, and so does Barony's own answer to an order. Text past 255 bytes is cut. A percent sign is safe, but Barony draws it doubled in the bubble.
+
+| argument | type |
+|---|---|
+| `player` | int (0-3, who sees it) |
+| `uid` | uid |
+| `text` | string |
+
+**Returns:** true when the bubble is up, or was sent to that player's machine (boolean); false, with the reason in the log, for a player who is not here, a uid that is not a monster, or an empty text
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A joining player sees it with a stock game too: it is Barony's own message.
 
 ### `sam_spawn_monsters(near_uid, monster_type, count)`
 

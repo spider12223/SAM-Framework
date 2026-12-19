@@ -402,6 +402,29 @@ bool SAMNametags::clear(std::uint32_t uid, std::string& why)
 	return true;
 }
 
+bool SAMNametags::speak(int player, std::uint32_t uid, const std::string& text, std::string& why)
+{
+	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
+	if ( player < 0 || player >= MAXPLAYERS || !players[player] || client_disconnected[player] ) { why = "there is no player " + std::to_string(player) + "."; return false; }
+	Entity* e = (uid && uid <= 0x7FFFFFFFu) ? uidToEntity((Sint32)uid) : nullptr;
+	if ( !e || e->behavior != &actMonster ) { why = "uid " + std::to_string(uid) + " is not a monster."; return false; }
+	if ( text.empty() ) { why = "the text is empty."; return false; }
+	std::string line = text;
+	if ( line.size() > 255 )
+	{
+		std::size_t end = 255;
+		while ( end > 0 && ((unsigned char)line[end] & 0xC0) == 0x80 ) { --end; }   // not inside a UTF-8 letter
+		line.resize(end);
+	}
+	auto& bubbles = players[player]->worldUI.worldTooltipDialogue;
+	// "%s": the engine's call is a printf, and the text is a mod's.
+	bubbles.createDialogueTooltip(uid, Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_FOLLOWER_CMD, "%s", line.c_str());
+	if ( multiplayer == SERVER && player != clientnum ) { return true; }   // sent; that machine draws it
+	auto it = bubbles.sharedDialogues.find(uid);
+	if ( it == bubbles.sharedDialogues.end() || !it->second.active ) { why = "the bubble did not open."; return false; }
+	return true;
+}
+
 void SAMNametags::tagRemoved(std::uint32_t parentUid)
 {
 	// The host's tick sweep would miss it once it is gone from the table, so tell the clients here.
