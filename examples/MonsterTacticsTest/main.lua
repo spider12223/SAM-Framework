@@ -1,6 +1,6 @@
 -- Monster Tactics Test: sam_set_monster_tactics and what goes with it, unattended.
 --
---   tools/run_mod_test.sh MonsterTacticsTest --orders 100:wait,300:move,600:attack,760:follow
+--   tools/run_mod_test.sh MonsterTacticsTest --orders 100:wait,300:move,600:attack,760:follow,2600:wait,2640:attack
 --
 -- Everything stands on one straight line of open floor: the player at 0, the others at `at(n)` tiles
 -- from the player. The enemy is a paralysed rat with a lot of health, so only the creature under test
@@ -68,6 +68,29 @@ end
 local function unbox()
 	for _, w in ipairs(walls) do sam_set_tile(w[1], w[2], 1, 0) end
 	walls = {}
+end
+
+-- how far a creature strays while it should stand: watched every tick, in tiles
+local watched, low, high, walked, lastX, lastY
+local function watch(uid) watched, low, high, walked, lastX = uid, 99, 0, 0, nil end
+local function look()
+	if not watched then return end
+	local x, y = sam_get_position_precise(watched)
+	local rx, ry = sam_get_position_precise(rat)
+	if not x or not rx then return end
+	local d = math.sqrt((x - rx) ^ 2 + (y - ry) ^ 2) / 16
+	low, high = math.min(low, d), math.max(high, d)
+	if lastX then walked = walked + math.sqrt((x - lastX) ^ 2 + (y - lastY) ^ 2) / 16 end
+	lastX, lastY = x, y
+end
+
+-- a line of 5 open tiles whose end lies in the dark: x, y, direction
+local function darkLine()
+	for x = 2, 61 do for y = 2, 61 do for _, d in ipairs({ { 1, 0 }, { 0, 1 } }) do
+		local good = (sam_get_light_at(x, y) or 255) < 20
+		for n = 0, 5 do good = good and sam_can_stand(member, x + d[1] * n, y + d[2] * n) end
+		if good and sam_tiles_connected(px, py, x, y) then return x, y, d[1], d[2] end
+	end end end
 end
 
 -- each step: the tick it runs on (nil: as soon as the last one's wait is over), and what it does;
@@ -173,6 +196,55 @@ local steps = {
 	{ nil, function()
 		local d = dist(member, rat)
 		check("healthy, it does not", d < 1.7, d)
+		-- in the dark it sees an enemy from about 3 tiles only: it must not step back out of its own sight
+		tactics(member, { keep_distance = 5 })
+		local x, y, ox, oy = darkLine()
+		check("there is a dark place for the test", x ~= nil, x)
+		if not x then return 1 end
+		sam_remove_entity(rat)
+		rat = sam_spawn_monster(x, y, "rat")
+		sam_set_monster_stat(rat, "MAXHP", 9000)
+		sam_set_monster_stat(rat, "HP", 9000)
+		sam_apply_monster_effect(rat, "PARALYZED", 3000)
+		sam_set_position(member, x + ox * 2, y + oy * 2)
+		sam_set_monster_target_uid(member, rat, false, true)
+		return 150
+	end },
+	{ nil, function()
+		watch(member)
+		return 200
+	end },
+	{ nil, function()
+		check("in the dark it holds still where it can see", high - low < 0.5, string.format("%.2f to %.2f tiles", low, high))
+		check("and still keeps away", low > 1.7, low)
+		-- a corner open on two sides, the enemy diagonally in front of it
+		enemy(6)
+		local side = 0
+		for _, s in ipairs({ 1, -1 }) do
+			local x, y = at(5)
+			if sam_can_stand(member, x + dy * s, y + dx * s) and sam_can_stand(member, x - dx + dy * s, y - dy + dx * s) then side = s end
+		end
+		check("there is room for an open corner", side ~= 0, side)
+		local x, y = at(5)
+		sam_set_position(rat, x + dy * side, y + dx * side)
+		for _, w in ipairs({ { 3, 0 }, { 3, 1 }, { 3, -1 }, { 4, -1 }, { 5, -1 } }) do
+			local wx, wy = at(w[1])
+			wx, wy = wx + dy * w[2] * side, wy + dx * w[2] * side
+			walls[#walls + 1] = { wx, wy }
+			sam_set_tile(wx, wy, 1, 1)
+		end
+		tactics(member, { keep_distance = 4 })
+		fight(4)
+		return 75
+	end },
+	{ nil, function()
+		watch(member)
+		return 200
+	end },
+	{ nil, function()
+		check("in an open corner it stands instead of pacing", walked < 0.3, string.format("walked %.2f tiles", walked))
+		watched = nil
+		unbox()
 		tactics(member, nil)
 		put(member, 7)
 		enemy(2, false)
@@ -210,6 +282,20 @@ local steps = {
 	end },
 	{ nil, function()
 		check("a creature that is gone is refused", tactics(rat, { keep_distance = 4 }) == false, "")
+		sam_remove_entity(member)   -- paralysed
+		member = sam_party_spawn(0, { name = "Birch", class = "warrior" })
+		return 5
+	end },
+	-- orders: 2600 wait, 2640 attack
+	{ 2590, function()
+		enemy(6)
+		tactics(member, { keep_distance = 4 })
+		put(member, 5)
+		return 1
+	end },
+	{ 2850, function()
+		local d = dist(member, rat)
+		check("told to wait, then to attack: it attacks from its distance", info().ordered_target == rat and d >= 3, tostring(info().ordered_target) .. " want " .. rat .. ", " .. d)
 		sam_log(string.format("MONSTER TACTICS RESULT: %d passed, %d FAILED", pass, fail))
 		sam_test_done(pass, fail)
 		return 100000
@@ -223,6 +309,7 @@ end
 function on_tick()
 	if not clock then return end
 	clock, waitFor = clock + 1, waitFor - 1
+	look()
 	local s = steps[step]
 	if not s or waitFor > 0 or (s[1] and clock < s[1]) then return end
 	step = step + 1

@@ -804,7 +804,8 @@ namespace
 	{
 		if ( s_tactics.empty() ) { return nullptr; }
 		const auto it = s_tactics.find(e->getUID());
-		return it == s_tactics.end() || toldToWait(e) ? nullptr : &it->second;
+		if ( it == s_tactics.end() || (toldToWait(e) && !SAMMonsters::orderedTarget(e)) ) { return nullptr; }
+		return &it->second;
 	}
 }
 
@@ -1224,9 +1225,17 @@ SAMMonsters::Move SAMMonsters::tacticalMove(Entity* my, Stat* myStats, Entity* t
 	{
 		return Move::NONE;
 	}
+	// Barony drops a target its creature cannot see in the dark, so no farther back than it can see.
+	// shortcut: the few species that see in the dark (Shadow, Lich) stay as near as the rest
+	double sight = 1024.0;
+	if ( Stat* targetStats = target->getStats() )
+	{
+		sight = std::max<double>(TOUCHRANGE, target->entityLightAfterReductions(*targetStats, my) - 8);
+	}
+	const double keep = std::min(t->keep * 16.0, sight);
 	const double dist = entityDist(my, target);
-	if ( dist < t->keep * 16.0 ) { return Move::BACK; }
-	const double reach = t->approach > 0.0 ? t->approach * 16.0 : std::max(weaponReach, t->keep * 16.0);
+	if ( dist < keep ) { return Move::BACK; }
+	const double reach = std::max(keep, std::min(sight, t->approach > 0.0 ? t->approach * 16.0 : weaponReach));
 	return dist > reach ? Move::APPROACH : Move::HOLD;
 }
 
@@ -1240,8 +1249,15 @@ void SAMMonsters::stepBack(Entity* my, double tangent, double speed)
 	{
 		my->vel_x = -cos(tangent + turn) * speed;
 		my->vel_y = -sin(tangent + turn) * speed;
+		const real_t x = my->x, y = my->y;
 		if ( clipMove(&my->x, &my->y, my->vel_x, my->vel_y, my) > speed * 0.5 )
 		{
+			if ( (my->x - x) * cos(tangent) + (my->y - y) * sin(tangent) > speed * 0.1 )
+			{
+				my->x = x;   // it slid along a wall toward its target
+				my->y = y;
+				continue;
+			}
 			if ( t && turn != 0.0 && turn != last ) { t->turn = turn; t->turnUntil = ticks + TICKS_PER_SECOND / 2; }
 			return;
 		}
