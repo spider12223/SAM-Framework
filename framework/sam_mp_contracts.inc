@@ -222,6 +222,7 @@ SAM_MP(sam_set_monster_nametag,           Host,   None,      0, False)
 SAM_MP(sam_set_monster_stat,              Host,   None,      0, False)
 SAM_MP(sam_set_monster_target,            Host,   None,      0, False)
 SAM_MP(sam_set_monster_target_uid,        Host,   None,      0, False)
+SAM_MP(sam_set_monster_tactics,           Host,   None,      0, False)
 SAM_MP(sam_show_speech_bubble,            Host,   None,      0, False)
 SAM_MP(sam_spawn_monsters,                Host,   None,      0, Zero)
 

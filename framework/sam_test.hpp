@@ -54,6 +54,8 @@ namespace SAMTest
 	//                               none per entry, e.g. shift,none,shift; see heldModifiers
 	//   -samtestescape=<list>       the game ticks on which Escape is pressed (unreleased), e.g.
 	//                               300,400,500,600; see onGameTick
+	//   -samtestorders=<list>       orders to every party member (unreleased), <tick>:wait, move,
+	//                               attack or follow, e.g. 100:wait,300:follow; see onGameTick
 	bool parseArg(const char* arg);
 
 	// Hand the test's class to the engine's own quickstart, which is the path that starts a
@@ -97,8 +99,9 @@ namespace SAMTest
 
 	// Called once per game tick from the Lua on_tick dispatch, so the count matches a mod's own
 	// on_tick calls from game start. On a tick listed by -samtestescape it holds Escape down, and
-	// the engine's own Escape check takes it from there (the real path, no shortcut). No-op
-	// outside test mode and with no -samtestescape.
+	// the engine's own Escape check takes it from there (the real path, no shortcut). On a tick
+	// listed by -samtestorders it gives every party member that order, as the follower menu would.
+	// No-op outside test mode.
 	void onGameTick();
 
 	// ---- held modifier keys (unreleased) ----------------------------------------------

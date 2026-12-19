@@ -48,6 +48,8 @@
 #include "sam_net.hpp"        // the channel a follower's new name reaches its owner on
 #include "sam_rules.hpp"      // SAMRules::NetOp, this package's op table
 #include "sam_nametags.hpp"   // a renamed creature's styled tag
+#include "sam_value.hpp"      // the options of sam_set_monster_tactics
+#include "collision.hpp"      // entityDist, clipMove
 
 #include <cstdint>
 
@@ -59,6 +61,8 @@ const Uint32 playerColor(int index, bool colorblind, bool ally);
 #include <sstream>
 #include <filesystem>
 #include <map>
+#include <unordered_map>
+#include <cmath>
 #include <set>
 #include <vector>
 #include <cctype>
@@ -783,11 +787,34 @@ static void mergeSpawn(json& curve, const std::string& variantFile, const std::s
 	}
 }
 
+namespace
+{
+	struct Order { bool wait = false; std::uint32_t target = 0; };
+	std::unordered_map<std::uint32_t, SAMMonsters::Tactics> s_tactics;   // by creature uid
+	std::unordered_map<std::uint32_t, Order> s_orders;                   // by follower uid
+
+	bool toldToWait(Entity* e)
+	{
+		if ( e->monsterAllyState != ALLY_STATE_DEFEND ) { return false; }
+		const auto it = s_orders.find(e->getUID());
+		return it != s_orders.end() && it->second.wait;
+	}
+
+	SAMMonsters::Tactics* tacticsFor(Entity* e)
+	{
+		if ( s_tactics.empty() ) { return nullptr; }
+		const auto it = s_tactics.find(e->getUID());
+		return it == s_tactics.end() || toldToWait(e) ? nullptr : &it->second;
+	}
+}
+
 /*-------------------------------------------------------------------------------
 	SAMMonsters
 -------------------------------------------------------------------------------*/
 void SAMMonsters::clear()
 {
+	s_tactics.clear();
+	s_orders.clear();
 	s_monsterBodies.clear();
 	s_variantsById.clear();
 	s_anyBodyDeclared = false;
@@ -1152,4 +1179,113 @@ void SAMMonsters::syncFollowerName(Entity* monster)
 	w.u32((std::uint32_t)monster->getUID());
 	w.str8(s->name);
 	SAMNet::sendToClient(owner, samFollowerNameOp(), w.buf);
+}
+
+/*-------------------------------------------------------------------------------
+	How a creature fights (sam_set_monster_tactics)
+-------------------------------------------------------------------------------*/
+bool SAMMonsters::setTactics(std::uint32_t uid, const SamValue& opts, std::string& why)
+{
+	if ( multiplayer == CLIENT ) { why = "host only: the AI runs on the host."; return false; }
+	Entity* e = (uid && uid <= 0x7FFFFFFFu) ? uidToEntity((Sint32)uid) : nullptr;
+	if ( !e || e->behavior != &actMonster || !e->getStats() || e->getStats()->HP <= 0 ) { why = "uid " + std::to_string(uid) + " is not a living monster."; return false; }
+	if ( opts.isNil() ) { s_tactics.erase(uid); return true; }
+	if ( !opts.isMap() ) { why = "the options must be a table { keep_distance, approach_to, retreat_below }."; return false; }
+	Tactics t;
+	for ( const auto& kv : opts.map )
+	{
+		const std::string key = toLower(kv.first);
+		double* into = key == "keep_distance" ? &t.keep : key == "approach_to" ? &t.approach : key == "retreat_below" ? &t.retreatBelow : nullptr;
+		if ( !into ) { why = "unknown option '" + kv.first + "' (keep_distance, approach_to, retreat_below)."; return false; }
+		if ( kv.second.isNil() ) { continue; }
+		if ( !kv.second.isNumber() ) { why = key + " must be a number."; return false; }
+		const double most = into == &t.retreatBelow ? 1.0 : 20.0;
+		*into = opts.real(key, 0.0);
+		if ( !(*into >= 0.0 && *into <= most) ) { why = key + (most > 1.0 ? " must be 0 to 20 tiles." : " must be 0 to 1 (a part of its health)."); return false; }
+	}
+	if ( t.approach > 0.0 && t.approach < t.keep ) { why = "approach_to must not be below keep_distance."; return false; }
+	if ( t.keep <= 0.0 && t.approach <= 0.0 && t.retreatBelow <= 0.0 ) { s_tactics.erase(uid); return true; }
+	s_tactics[uid] = t;
+	return true;
+}
+
+void SAMMonsters::forgetTactics(std::uint32_t uid)
+{
+	if ( !s_tactics.empty() ) { s_tactics.erase(uid); }
+	if ( !s_orders.empty() ) { s_orders.erase(uid); }
+}
+
+SAMMonsters::Move SAMMonsters::tacticalMove(Entity* my, Stat* myStats, Entity* target, double weaponReach)
+{
+	const Tactics* t = tacticsFor(my);
+	if ( !t || (t->keep <= 0.0 && t->approach <= 0.0) ) { return Move::NONE; }
+	if ( myStats->getEffectActive(EFF_KNOCKBACK) || myStats->getEffectActive(EFF_ROOTED) || myStats->getEffectActive(EFF_DASH)
+		|| monsterIsImmobileTurret(my, myStats) || my->shouldRetreat(*myStats) )
+	{
+		return Move::NONE;
+	}
+	const double dist = entityDist(my, target);
+	if ( dist < t->keep * 16.0 ) { return Move::BACK; }
+	const double reach = t->approach > 0.0 ? t->approach * 16.0 : std::max(weaponReach, t->keep * 16.0);
+	return dist > reach ? Move::APPROACH : Move::HOLD;
+}
+
+void SAMMonsters::stepBack(Entity* my, double tangent, double speed)
+{
+	// the way round it found last comes first for half a second, so it walks along a wall
+	// instead of shaking against it
+	Tactics* t = tacticsFor(my);
+	const double last = t && t->turnUntil > ticks ? t->turn : 0.0;
+	for ( const double turn : { last, 0.0, PI / 4, -PI / 4, PI / 2, -PI / 2 } )
+	{
+		my->vel_x = -cos(tangent + turn) * speed;
+		my->vel_y = -sin(tangent + turn) * speed;
+		if ( clipMove(&my->x, &my->y, my->vel_x, my->vel_y, my) > speed * 0.5 )
+		{
+			if ( t && turn != 0.0 && turn != last ) { t->turn = turn; t->turnUntil = ticks + TICKS_PER_SECOND / 2; }
+			return;
+		}
+	}
+	my->vel_x = cos(tangent) * speed * 0.01;   // no way out: it stands, facing its target
+	my->vel_y = sin(tangent) * speed * 0.01;
+}
+
+bool SAMMonsters::retreatsNow(Entity* my, Stat* myStats)
+{
+	const Tactics* t = tacticsFor(my);
+	return t && t->retreatBelow > 0.0 && myStats->HP < myStats->MAXHP * t->retreatBelow;
+}
+
+void SAMMonsters::noteOrder(Entity* ally, int command, std::uint32_t target)
+{
+	const std::uint32_t uid = ally->getUID();
+	switch ( command )
+	{
+		case ALLY_CMD_DEFEND:
+			s_orders[uid] = Order{ true, 0 };
+			break;
+		case ALLY_CMD_FOLLOW:
+			s_orders.erase(uid);
+			break;
+		case ALLY_CMD_MOVETO_CONFIRM:
+			if ( ally->monsterAllyState == ALLY_STATE_MOVETO ) { s_orders.erase(uid); }   // not when it found no way there
+			break;
+		case ALLY_CMD_ATTACK_CONFIRM:
+			s_orders[uid].target = target && ally->monsterTarget == target ? target : 0;   // 0 when it refused
+			break;
+		default:
+			break;
+	}
+}
+
+const char* SAMMonsters::orderOf(Entity* ally)
+{
+	return ally->monsterAllyState == ALLY_STATE_DEFAULT ? "follow" : toldToWait(ally) ? "wait" : "move";
+}
+
+std::uint32_t SAMMonsters::orderedTarget(Entity* ally)
+{
+	const auto it = s_orders.find(ally->getUID());
+	if ( it == s_orders.end() || !it->second.target || ally->monsterTarget != it->second.target ) { return 0; }
+	return uidToEntity(it->second.target) ? it->second.target : 0;
 }

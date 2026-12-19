@@ -8256,6 +8256,7 @@ namespace
 		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_monster_target_uid") ) { return JS_FALSE; }
 		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &tgt, "sam_set_monster_target_uid") ) { return JS_FALSE; }
 		const bool wasHit = samBoolArgJs(ctx, argc, argv, 2, false);
+		const bool attackNow = samBoolArgJs(ctx, argc, argv, 3, false);
 #ifdef SAM_JS_HAVE_BARONY
 		if ( multiplayer == CLIENT )
 		{
@@ -8277,10 +8278,28 @@ namespace
 			SAM_WARN("JS", "sam_set_monster_target_uid: a monster cannot hunt itself.");
 			return JS_FALSE;
 		}
-		e->monsterAcquireAttackTarget(*t, MONSTER_STATE_PATH, wasHit);
+		e->monsterAcquireAttackTarget(*t, attackNow ? MONSTER_STATE_ATTACK : MONSTER_STATE_PATH, wasHit);
 		return JS_TRUE;
 #else
-		(void)uid; (void)tgt; (void)wasHit; return JS_FALSE;
+		(void)uid; (void)tgt; (void)wasHit; (void)attackNow; return JS_FALSE;
+#endif
+	}
+
+	// sam_set_monster_tactics(uid, { keep_distance, approach_to, retreat_below } | null) -> boolean.
+	JSValue js_sam_set_monster_tactics(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_monster_tactics") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( samHasArg(argc, argv, 1) && !samJsToValue(ctx, argv[1], opts, why) ) { SAM_WARN("JS", "sam_set_monster_tactics: the options hold " + why + "."); return JS_FALSE; }
+		const bool ok = SAMMonsters::setTactics((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, opts, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_set_monster_tactics refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
 #endif
 	}
 
@@ -9459,7 +9478,8 @@ namespace
 		samJsRegister(ctx, g, "sam_is_parrying", js_sam_is_parrying, 1);
 		samJsRegister(ctx, g, "sam_set_parry", js_sam_set_parry, 2);
 		samJsRegister(ctx, g, "sam_get_monster_target_uid", js_sam_get_monster_target_uid, 1);
-		samJsRegister(ctx, g, "sam_set_monster_target_uid", js_sam_set_monster_target_uid, 3);
+		samJsRegister(ctx, g, "sam_set_monster_target_uid", js_sam_set_monster_target_uid, 4);
+		samJsRegister(ctx, g, "sam_set_monster_tactics", js_sam_set_monster_tactics, 2);
 		samJsRegister(ctx, g, "sam_clear_monster_target", js_sam_clear_monster_target, 2);
 		samJsRegister(ctx, g, "sam_alert_allies", js_sam_alert_allies, 2);
 		samJsRegister(ctx, g, "sam_break_armor", js_sam_break_armor, 2);

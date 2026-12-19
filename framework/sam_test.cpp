@@ -31,6 +31,9 @@
 #include "items.hpp"       // newItem, uidToItem
 #include "sam_spells.hpp"  // -samtestprobe=select:<spell>: the spell to put in player 1's hands
 #include "magic/magic.hpp" // getSpellFromID
+#include "sam_party.hpp"   // -samtestorders: the party members an order goes to
+#include "monster.hpp"     // ALLY_CMD_*
+#include "collision.hpp"   // entityDist
 #include <algorithm>       // std::max
 
 #include <cstdio>
@@ -65,6 +68,8 @@ namespace
 	bool s_probed = false;
 	// -samtestescape: the game ticks on which Escape is pressed (see onGameTick).
 	std::vector<long long> s_escapeTicks;
+	// -samtestorders: the order given to every party member on a game tick (see onGameTick).
+	std::vector<std::pair<long long, std::string>> s_orders;
 	long long s_gameTicks = 0;
 
 	// 0 every check passed, 1 something failed, 2 nothing ever finished, 3 the mods would
@@ -374,6 +379,24 @@ bool parseArg(const char* arg)
 		}
 		return true;
 	}
+	if ( const char* v = valueOf(arg, "-samtestorders=") )
+	{
+		const std::string list = v;
+		std::size_t start = 0;
+		while ( start <= list.size() )
+		{
+			std::size_t end = list.find(',', start);
+			if ( end == std::string::npos ) { end = list.size(); }
+			const std::string one = list.substr(start, end - start);
+			const std::size_t colon = one.find(':');
+			const long long n = std::atoll(one.c_str());
+			const std::string order = colon == std::string::npos ? "" : one.substr(colon + 1);
+			if ( n > 0 && (order == "wait" || order == "move" || order == "attack" || order == "follow") ) { s_orders.push_back({ n, order }); }
+			else { SAM_WARN(MOD, "-samtestorders: '" + one + "' is not <tick>:wait, move, attack or follow; ignored."); }
+			start = end + 1;
+		}
+		return true;
+	}
 	if ( const char* v = valueOf(arg, "-samtestmodifiers=") )
 	{
 		s_modifiersGiven = true;
@@ -565,10 +588,48 @@ int overrideExitCode(int engineCode)
 	return s_exitCode;
 }
 
+// An order to every party member, through the call the follower menu ends in. "move" is to a tile
+// beside it, "attack" the nearest creature that is not in the party.
+static void giveOrder(const std::string& order)
+{
+	SAM_INFO(MOD, "Test run: order '" + order + "' on tick " + std::to_string(s_gameTicks) + ".");
+	for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node; node = node->next )
+	{
+		Entity* ally = (Entity*)node->element;
+		if ( !SAMParty::isMember(ally) ) { continue; }
+		if ( order == "wait" ) { ally->monsterAllySendCommand(ALLY_CMD_DEFEND, 0, 0); }
+		if ( order == "follow" ) { ally->monsterAllySendCommand(ALLY_CMD_FOLLOW, 0, 0); }
+		if ( order == "move" )
+		{
+			const int tx = (int)(ally->x / 16), ty = (int)(ally->y / 16);
+			for ( const auto& d : { std::pair<int, int>{ 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } )
+			{
+				ally->monsterAllySendCommand(ALLY_CMD_MOVETO_CONFIRM, tx + d.first, ty + d.second);
+				if ( ally->monsterAllyState == ALLY_STATE_MOVETO ) { break; }
+			}
+		}
+		if ( order == "attack" )
+		{
+			Entity* nearest = nullptr;
+			for ( node_t* n2 = map.creatures->first; n2; n2 = n2->next )
+			{
+				Entity* e = (Entity*)n2->element;
+				if ( !e || e->behavior != &actMonster || SAMParty::isMember(e) ) { continue; }
+				if ( !nearest || entityDist(ally, e) < entityDist(ally, nearest) ) { nearest = e; }
+			}
+			if ( nearest ) { ally->monsterAllySendCommand(ALLY_CMD_ATTACK_CONFIRM, 0, 0, nearest->getUID()); }
+		}
+	}
+}
+
 void onGameTick()
 {
-	if ( !s_active || s_escapeTicks.empty() ) { return; }
+	if ( !s_active ) { return; }
 	++s_gameTicks;
+	for ( const auto& o : s_orders )
+	{
+		if ( o.first == s_gameTicks ) { giveOrder(o.second); }
+	}
 	if ( std::find(s_escapeTicks.begin(), s_escapeTicks.end(), s_gameTicks) == s_escapeTicks.end() ) { return; }
 	SAM_INFO(MOD, "Test run: Escape pressed on tick " + std::to_string(s_gameTicks) + ".");
 	keystatus[SDLK_ESCAPE] = true;   // read, and cleared, by the engine's own Escape check

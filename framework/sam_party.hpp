@@ -103,7 +103,7 @@ namespace SAMParty
 	// creature that follows nobody, a player, or null.
 	int followerLeader(Entity* monster);
 	// { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level,
-	//   hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit }, or nil for a non-member.
+	//   hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, order, ordered_target }, or nil for a non-member.
 	SamValue info(std::uint32_t uid);
 	// options: any of { wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, tag }.
 	bool setOptions(std::uint32_t uid, const SamValue& options, std::string* why);

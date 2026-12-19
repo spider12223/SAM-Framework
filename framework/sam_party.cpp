@@ -19,6 +19,7 @@
 #include "sam_races.hpp"
 #include "sam_catalog.hpp"
 #include "sam_net.hpp"
+#include "sam_monsters.hpp"   // orderOf, orderedTarget
 
 #include "main.hpp"
 #include "game.hpp"
@@ -673,6 +674,8 @@ namespace
 		v.set("grow_like_class", SamValue::boolean((f & SAMParty::FLAG_GROW_LIKE_CLASS) != 0));
 		v.set("carry_on", SamValue::boolean((f & SAMParty::FLAG_CARRY_ON) != 0));
 		v.set("move_to_exit", SamValue::boolean((f & SAMParty::FLAG_NO_MOVE_TO_EXIT) == 0));
+		v.set("order", SamValue::string(e ? SAMMonsters::orderOf(e) : "follow"));
+		v.set("ordered_target", SamValue::integer(e ? SAMMonsters::orderedTarget(e) : 0));
 		return v;
 	}
 

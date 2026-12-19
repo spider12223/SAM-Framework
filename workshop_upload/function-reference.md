@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **377 functions** and **102 events**.
+Every script function the framework exposes: **378 functions** and **102 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,7 +15,7 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (175) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (176) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
 | `screen` (32) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (50) | Reads a player. The host can read everyone; a client can read only its own player. |
@@ -47,7 +47,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Logging](#logging) (3)
 - [Loot](#loot) (12)
 - [Mechanisms](#mechanisms) (4)
-- [Monsters](#monsters) (30)
+- [Monsters](#monsters) (31)
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
 - [Panels](#panels) (18)
@@ -2358,6 +2358,21 @@ Set a monster's stat by UID (bounded). MAXHP is capped at 32767, the enemy HP ba
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A remote player's follower shows its new MAX HP and level on its owner's ally panel.
 
+### `sam_set_monster_tactics(uid, [tactics])`
+
+(unreleased) Tell one creature how to fight, a follower or an enemy. With keep_distance it steps back from a target closer than that, facing it, at Barony's own backing-up speed, round an obstacle when it can; with no way out it stands and fights. With approach_to it walks closer to a target farther than that, and stays put in between; without it, it walks closer when its weapon does not reach (10 tiles for one that holds no ranged weapon). With retreat_below it backs away while its health is under that part of the maximum, also when it follows a player, which Barony otherwise never allows. Each call replaces what was set, and nil (or an empty table) puts the creature back to normal.
+
+It only changes how the creature moves in a fight. It still attacks with what it holds when a target is in reach, so give a melee creature a reason to stand back: a ranged weapon, or spells your mod casts for it. Barony's own rules win: a rooted, frightened or knocked back creature ignores its tactics, and so does a follower told to wait. Gone when the creature dies or the floor changes, and not saved: set it again after either.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `tactics` *(optional)* | table, or nil/null for none — one of: `keep_distance: number (0 to 20 tiles)`, `approach_to: number (0 to 20 tiles, not below keep_distance)`, `retreat_below: number (0 to 1, a part of its health)` |
+
+**Returns:** true when the tactics are set or cleared (boolean); false, with the reason in the log, for a uid that is not a living monster, an unknown key or a value out of range (nothing changes then)
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The host's, like all monster AI. Every player sees the creature move as usual, with or without S.A.M.
+
 ### `sam_set_monster_target(uid, player)`
 
 Make a monster acquire a player as its attack target.
@@ -2371,9 +2386,9 @@ Make a monster acquire a player as its attack target.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
 
-### `sam_set_monster_target_uid(uid, target_uid, [was_hit])`
+### `sam_set_monster_target_uid(uid, target_uid, [was_hit], [attack_now])`
 
-Point a monster at ANY entity, not just a player: another monster, a companion, anything with a body.
+Point a monster at ANY entity, not just a player: another monster, a companion, anything with a body. With attack_now (unreleased) it starts fighting that target at once, the way an attack order to a follower does; without it the monster goes looking first and may settle on someone nearer.
 
 sam_set_monster_target takes a player INDEX and can only ever aim at a player, so monster-versus-monster aggro was unreachable even though the engine method itself accepts any entity.
 
@@ -2382,8 +2397,9 @@ sam_set_monster_target takes a player INDEX and can only ever aim at a player, s
 | `uid` | uid |
 | `target_uid` | uid |
 | `was_hit` *(optional)* | boolean |
+| `attack_now` *(optional)* | boolean (unreleased) |
 
-**Returns:** true if the monster took the target (boolean)
+**Returns:** true if the call ran (boolean); a monster may still refuse, so read it back with sam_get_monster_target_uid when it matters
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
 
@@ -2913,13 +2929,13 @@ The party members who died with respawn on and will rejoin beside their leaders 
 
 ### `sam_party_get_info(uid)`
 
-Everything about one party member: class and race as the ids sam_party_spawn takes (and their numbers), the player it follows (still that player while they are down; -1 only for a member that has lost its leader entirely), the tag you gave it, the mod that made it, and its options.
+Everything about one party member: class and race as the ids sam_party_spawn takes (and their numbers), the player it follows (still that player while they are down; -1 only for a member that has lost its leader entirely), the tag you gave it, the mod that made it, and its options. order is what its player last told it: follow, wait or move. ordered_target is the creature its player told it to attack, while that is still its target, else 0.
 
 | argument | type |
 |---|---|
 | `uid` | uid |
 
-**Returns:** a table { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit (unreleased) }, or nil/undefined for a creature that is not a party member
+**Returns:** a table { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit (unreleased), order (unreleased), ordered_target (unreleased) }, or nil/undefined for a creature that is not a party member
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript).
 

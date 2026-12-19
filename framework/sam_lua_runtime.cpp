@@ -10043,6 +10043,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		const long long uid = (long long)luaL_checkinteger(Ls, 1);
 		const long long tgt = (long long)luaL_checkinteger(Ls, 2);
 		const bool wasHit = samBoolArg(Ls, 3, false);
+		const bool attackNow = samBoolArg(Ls, 4, false);
 #ifdef SAM_LUA_HAVE_BARONY
 		if ( multiplayer == CLIENT )
 		{
@@ -10064,12 +10065,31 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			SAM_WARN("LUA", "sam_set_monster_target_uid: a monster cannot hunt itself.");
 			lua_pushboolean(Ls, 0); return 1;
 		}
-		e->monsterAcquireAttackTarget(*t, MONSTER_STATE_PATH, wasHit);
+		e->monsterAcquireAttackTarget(*t, attackNow ? MONSTER_STATE_ATTACK : MONSTER_STATE_PATH, wasHit);
 		lua_pushboolean(Ls, 1);
 		return 1;
 #else
-		(void)uid; (void)tgt; (void)wasHit; lua_pushboolean(Ls, 0); return 1;
+		(void)uid; (void)tgt; (void)wasHit; (void)attackNow; lua_pushboolean(Ls, 0); return 1;
 #endif
+	}
+
+	// sam_set_monster_tactics(uid, { keep_distance, approach_to, retreat_below } | nil) -> boolean.
+	int lua_sam_set_monster_tactics(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( !lua_isnoneornil(Ls, 2) && !samLuaToValue(Ls, 2, opts, why) ) { SAM_WARN("LUA", "sam_set_monster_tactics: the options hold " + why + "."); lua_pushboolean(Ls, 0); return 1; }
+		const bool ok = SAMMonsters::setTactics((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, opts, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_set_monster_tactics refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
 	}
 
 	// sam_get_monster_target_uid(uid) -> the uid of whatever this monster is hunting, or 0.
@@ -11771,6 +11791,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_set_parry", lua_sam_set_parry);
 		samLuaRegister(L, "sam_get_monster_target_uid", lua_sam_get_monster_target_uid);
 		samLuaRegister(L, "sam_set_monster_target_uid", lua_sam_set_monster_target_uid);
+		samLuaRegister(L, "sam_set_monster_tactics", lua_sam_set_monster_tactics);
 		samLuaRegister(L, "sam_clear_monster_target", lua_sam_clear_monster_target);
 		samLuaRegister(L, "sam_alert_allies", lua_sam_alert_allies);
 		samLuaRegister(L, "sam_break_armor", lua_sam_break_armor);

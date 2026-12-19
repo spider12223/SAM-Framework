@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 377 functions, 102 events. Each function's "Multiplayer:" line starts with
+// 378 functions, 102 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -1626,7 +1626,7 @@ declare global {
   function sam_party_fallen(): any;
 
   /**
-   * Everything about one party member: class and race as the ids sam_party_spawn takes (and their numbers), the player it follows (still that player while they are down; -1 only for a member that has lost its leader entirely), the tag you gave it, the mod that made it, and its options.
+   * Everything about one party member: class and race as the ids sam_party_spawn takes (and their numbers), the player it follows (still that player while they are down; -1 only for a member that has lost its leader entirely), the tag you gave it, the mod that made it, and its options. order is what its player last told it: follow, wait or move. ordered_target is the creature its player told it to attack, while that is still its target, else 0.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript).
    */
@@ -2193,6 +2193,13 @@ declare global {
   function sam_set_monster_stat(uid: number, stat: string, value: number): boolean;
 
   /**
+   * (unreleased) Tell one creature how to fight, a follower or an enemy. With keep_distance it steps back from a target closer than that, facing it, at Barony's own backing-up speed, round an obstacle when it can; with no way out it stands and fights. With approach_to it walks closer to a target farther than that, and stays put in between; without it, it walks closer when its weapon does not reach (10 tiles for one that holds no ranged weapon). With retreat_below it backs away while its health is under that part of the maximum, also when it follows a player, which Barony otherwise never allows. Each call replaces what was set, and nil (or an empty table) puts the creature back to normal.
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The host's, like all monster AI. Every player sees the creature move as usual, with or without S.A.M.
+   */
+  function sam_set_monster_tactics(uid: number, tactics?: any): boolean;
+
+  /**
    * Make a monster acquire a player as its attack target.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
@@ -2200,11 +2207,11 @@ declare global {
   function sam_set_monster_target(uid: number, player: number): boolean;
 
   /**
-   * Point a monster at ANY entity, not just a player: another monster, a companion, anything with a body.
+   * Point a monster at ANY entity, not just a player: another monster, a companion, anything with a body. With attack_now (unreleased) it starts fighting that target at once, the way an attack order to a follower does; without it the monster goes looking first and may settle on someone nearer.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
-  function sam_set_monster_target_uid(uid: number, target_uid: number, was_hit?: boolean): boolean;
+  function sam_set_monster_target_uid(uid: number, target_uid: number, was_hit?: boolean, attack_now?: boolean): boolean;
 
   /**
    * Set a player's move-speed multiplier, clamped to [0.1, 3.0]. 1.0 is normal speed.
