@@ -29,7 +29,7 @@ namespace
 	constexpr std::uint8_t F_SET = 1u << 0, F_MODEL = 1u << 1, F_FIRE = 1u << 2, F_FILL = 1u << 3;
 
 	std::map<std::uint32_t, SAMColors::Color> s_colors;
-	std::uint64_t s_floor = 0;   // the floor the table belongs to
+	std::uint64_t s_floor = 0;   // client: the floor the table belongs to
 
 	std::uint64_t floorKey()
 	{
@@ -81,6 +81,7 @@ namespace
 		c.model = (flags & F_MODEL) != 0;
 		c.fire = (flags & F_FIRE) != 0;
 		c.fill = (flags & F_FILL) != 0;
+		if ( s_floor != floorKey() ) { s_colors.clear(); }   // the first colour of a new floor
 		s_colors[uid] = c;
 		s_floor = floorKey();
 	}
@@ -88,15 +89,13 @@ namespace
 	void tick()
 	{
 		if ( s_colors.empty() ) { return; }
-		const std::uint64_t here = floorKey();
-		if ( here != s_floor )
+		if ( multiplayer == CLIENT )
 		{
-			// uids are not kept across floors: a colour must not land on whatever takes the uid.
-			// Each machine drops its own table, so no op is needed.
-			s_colors.clear();
+			// The host clears in onFloorChange; each machine drops its own table, so no op is needed.
+			// An entity that is not here yet keeps its colour: the op may come before the entity.
+			if ( s_floor != floorKey() ) { s_colors.clear(); }
 			return;
 		}
-		if ( multiplayer == CLIENT ) { return; }   // a client may get the op before the entity
 		for ( auto it = s_colors.begin(); it != s_colors.end(); )
 		{
 			if ( entityFor(it->first) ) { ++it; continue; }
@@ -130,6 +129,8 @@ namespace
 	}
 }
 
+void SAMColors::onFloorChange() { s_colors.clear(); }
+
 bool SAMColors::set(std::uint32_t uid, std::uint32_t rgba, const SamValue& opts, std::string& why)
 {
 	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
@@ -146,7 +147,6 @@ bool SAMColors::set(std::uint32_t uid, std::uint32_t rgba, const SamValue& opts,
 	if ( mode != "tint" && mode != "fill" ) { why = "mode must be \"tint\" or \"fill\", not \"" + mode + "\"."; return false; }
 	c.fill = mode == "fill";
 	if ( !c.model && !c.fire ) { why = "model and fire are both off: there is nothing to colour."; return false; }
-	if ( s_colors.empty() ) { s_floor = floorKey(); }
 	s_colors[uid] = c;
 	sendAll(body(uid, &c));
 	return true;

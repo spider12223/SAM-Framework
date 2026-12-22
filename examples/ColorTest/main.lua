@@ -74,6 +74,16 @@ local steps = {
 	function()
 		check("a removed entity's colour is gone", sam_get_entity_color(cedar) == nil, sam_get_entity_color(cedar))
 		check("the bar picture clears", sam_hud_clear("tier") == true)
+		check("a colour to leave behind", sam_set_entity_color(ash, BLUE) == true)
+		phase = "travel"
+		check("off to the next floor", sam_travel_to_level(sam_get_floor() + 1) == true)
+		return nil   -- game.on_level_entered goes on
+	end,
+	function()
+		-- fails before the fix only on a host with another player in the game
+		check("a colour set as the floor begins stays", sam_get_entity_color(player) == GREEN, sam_get_entity_color(player))
+		check("Ash starts the floor without its old colour", ash ~= nil and sam_get_entity_color(ash) == nil, tostring(ash))
+		sam_clear_entity_color(player)
 		finish()
 		return nil
 	end,
@@ -93,6 +103,11 @@ end
 function on_event(e)
 	if e.name == "game.on_game_start" and e.player == 0 and phase == nil then
 		phase, ticksLeft = "run", 50
+	elseif e.name == "game.on_level_entered" and e.player == 0 and phase == "travel" then
+		phase, ticksLeft = "run", 50
+		player = sam_get_player_uid(0)
+		ash = (sam_party_list()[1] or {}).uid
+		sam_set_entity_color(player, GREEN)
 	end
 end
 

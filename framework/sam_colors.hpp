@@ -17,8 +17,10 @@
 	washed toward the colour in either mode. The colour's last byte (AA) is its strength: FF is the
 	full colour, 80 half-way between the old look and the colour.
 
-	LIFETIME. Dropped when the entity is removed, and at a floor change (uids do not survive
-	one). Not in the save file: a mod sets it again after a load.
+	LIFETIME. Dropped at a floor change (uids do not survive one): the host clears before the new
+	floor loads, so a colour a script sets as the floor begins stays, and a client clears its own
+	copy. Dropped when the entity is removed; singleplayer runs no tick hook, so there the unused
+	entry waits for the floor change. Not in the save file: a mod sets it again after a load.
 
 	OP -- EntityFirst+5, host -> client (sam_mp_entities.cpp lists the block):
 	  [u32 uid][u8 flags: bit0 set (0 = clear), bit1 model, bit2 fire, bit3 fill][u32 rgba].
@@ -54,6 +56,9 @@ namespace SAMColors
 	bool clear(std::uint32_t uid, std::string& why);
 	// Host. The colour set on it, or false when it has none (or the uid names nothing).
 	bool get(std::uint32_t uid, std::uint32_t& rgba);
+
+	// Host and singleplayer (SAMMpEntities::onFloorChange): every colour belonged to the old floor.
+	void onFloorChange();
 
 	// The draw path. `remap` is the model's 4x4 colour matrix (column i = what input channel i
 	// becomes), changed in place when the entity or its parent has a model colour.

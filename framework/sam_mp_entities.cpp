@@ -41,6 +41,7 @@
 #include "sam_world.hpp"      // applyRemoteTile: a client writes terrain through the same checks as the host
 #include "sam_bodies.hpp"     // setBodyById: a spawned mod model crosses by NAME; resetSession
 #include "sam_models.hpp"     // idForModelIndex
+#include "sam_colors.hpp"     // an entity colour's uid is stale on the next floor
 #include "sam_nametags.hpp"   // a styled nametag's uid is stale on the next floor
 
 #include <algorithm>
@@ -1395,6 +1396,7 @@ void SAMMpEntities::onFloorChange()
 {
 	// Every entity is freed with the old map, and every edit belonged to it.
 	clearHost();
+	SAMColors::onFloorChange();
 	SAMNametags::onFloorChange();
 }
 

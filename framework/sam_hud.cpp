@@ -230,9 +230,17 @@ namespace
 	{
 		if ( id.empty() ) { return false; }
 		const std::string k = keyOf(ns, id);
+		const auto old = s_widgets.find(k);
+		const bool rebuild = old != s_widgets.end() && (old->second.kind != v.kind || !old->second.anchor != !v.anchor);
 		s_widgets[k] = v;
 		Frame* root = container(true);
 		if ( !root ) { return false; }
+		if ( rebuild )
+		{
+			// Another kind under the same id starts from a new cell: the old one may be hidden or
+			// faded with a follower's bar, and still holds the old kind's picture or text.
+			if ( Frame* cell = root->findFrame(childName(k).c_str()) ) { cell->removeSelf(); }
+		}
 		return paint(root, k, v);
 	}
 #endif
