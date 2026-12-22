@@ -47,6 +47,7 @@ namespace SAMNametags
 		std::string glowImage;       // a picture inside the mod drawn as each mote; empty: a "+"
 		bool everyone = true;
 		double range = 8.0;          // tiles from the viewing camera
+		double height = 0.0;         // world units above Barony's own height; negative: lower (-6..6)
 		std::string name;            // a client's copy of the creature's name
 		std::uint32_t vanillaColor = 0;   // the sprite's own colour (engine form), put back on clear
 	};
@@ -57,9 +58,9 @@ namespace SAMNametags
 	// The style when `tag` is the creature's styled sprite, else nullptr. The draw path asks.
 	const Style* styleForTag(const Entity* tag);
 
-	// Host. opts: { color, font, glow, glow_size, glow_image, range, everyone }. False with `why` for a uid that
+	// Host. opts: { color, font, glow, glow_size, glow_image, range, height, everyone }. False with `why` for a uid that
 	// is not a living monster, a range outside 1..64, a glow_size outside 0.5..4, a value of the wrong type, or a font
-	// or glow_image that does not load on this machine.
+	// or glow_image that does not load on this machine. A height past -6..6 counts as the nearer end.
 	bool set(std::uint32_t uid, const SamValue& opts, std::string& why);
 	// Host. Puts the vanilla tag back. False with `why` for a uid that is not a monster.
 	bool clear(std::uint32_t uid, std::string& why);

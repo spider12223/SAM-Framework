@@ -24,6 +24,7 @@
 #include "ui/Font.hpp"
 #include "ui/Image.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -126,6 +127,9 @@ namespace
 		return img && img->getWidth() > 0 && img->getHeight() > 0
 			&& img->getWidth() <= GLOW_IMAGE_SIDE_MAX && img->getHeight() <= GLOW_IMAGE_SIDE_MAX;
 	}
+
+	constexpr double HEIGHT_MAX = 6.0;   // world units, up or down
+	double clampHeight(double h) { return std::max(-HEIGHT_MAX, std::min(HEIGHT_MAX, h)); }
 
 	Uint32 engineColor(std::uint32_t rgba)
 	{
@@ -238,6 +242,7 @@ namespace
 		w.str8(st ? st->font : "");
 		w.str8(st ? name : "");
 		w.str8(st ? st->glowImage : "");   // appended: an older client stops reading before it
+		w.u16((std::uint16_t)std::lround(((st ? st->height : 0.0) + HEIGHT_MAX) * 100.0));   // appended too
 		return w.buf;
 	}
 
@@ -281,6 +286,7 @@ namespace
 		st.font = r.str8();
 		st.name = r.str8();
 		if ( r.ok && !r.atEnd() ) { st.glowImage = r.str8(); }   // an older host sends none
+		if ( r.ok && !r.atEnd() ) { st.height = clampHeight(r.u16() / 100.0 - HEIGHT_MAX); }
 		if ( !r.ok || multiplayer != CLIENT || uid == 0 || uid > 0x7FFFFFFFu ) { return; }
 		if ( !(flags & F_SET) ) { clearLocal(uid); return; }
 		st.glow = (flags & F_GLOW) != 0;
@@ -363,7 +369,7 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
 	Entity* monster = livingMonster(uid);
 	if ( !monster ) { why = "uid " + std::to_string(uid) + " is not a living monster."; return false; }
-	if ( !opts.isNil() && !opts.isMap() ) { why = "the options must be a table { color, font, glow, glow_size, glow_image, range, everyone }."; return false; }
+	if ( !opts.isNil() && !opts.isMap() ) { why = "the options must be a table { color, font, glow, glow_size, glow_image, range, height, everyone }."; return false; }
 	if ( opts.wrongType("color", SamValue::Type::Int) && opts.wrongType("color", SamValue::Type::Num) ) { why = "color must be a number (0xRRGGBBAA)."; return false; }
 	if ( opts.wrongType("font", SamValue::Type::Str) ) { why = "font must be a string."; return false; }
 	if ( opts.wrongType("glow", SamValue::Type::Bool) ) { why = "glow must be true or false."; return false; }
@@ -371,6 +377,7 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	if ( opts.wrongType("glow_image", SamValue::Type::Str) ) { why = "glow_image must be a string."; return false; }
 	if ( opts.wrongType("everyone", SamValue::Type::Bool) ) { why = "everyone must be true or false."; return false; }
 	if ( opts.wrongType("range", SamValue::Type::Int) && opts.wrongType("range", SamValue::Type::Num) ) { why = "range must be a number of tiles."; return false; }
+	if ( opts.wrongType("height", SamValue::Type::Int) && opts.wrongType("height", SamValue::Type::Num) ) { why = "height must be a number."; return false; }
 	Style st;
 	st.color = (std::uint32_t)(opts.whole("color", 0) & 0xFFFFFFFFLL);
 	st.font = opts.str("font", "");
@@ -379,6 +386,7 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	st.range = opts.real("range", 8.0);
 	st.glowSize = opts.real("glow_size", 1.0);
 	st.glowImage = opts.str("glow_image", "");
+	st.height = clampHeight(opts.real("height", 0.0));
 	if ( !std::isfinite(st.glowSize) || st.glowSize < 0.5 || st.glowSize > 4.0 ) { why = "glow_size must be 0.5 to 4."; return false; }
 	if ( !std::isfinite(st.range) || st.range < 1.0 || st.range > 64.0 ) { why = "range must be 1 to 64 tiles."; return false; }
 	if ( !st.font.empty() && !fontNameValid(st.font) ) { why = "the font '" + st.font + "' is not \"path\", \"path#size\" or \"path#size#outline\" with a size of 8 to 128 and an outline of 0 to 16."; return false; }

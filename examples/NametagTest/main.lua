@@ -19,14 +19,14 @@ local ash, birch, goblin, pip, player
 local birchTags, goblinTags = {}, {}
 local phase, ticksLeft = nil, nil
 
--- The nametag sprites over a creature: their uids.
-local function tagsOver(uid)
+-- The nametag sprites over a creature: their uids. up: how far above it (Barony's own height is 6).
+local function tagsOver(uid, up)
 	local x, y, z = sam_get_position_precise(uid)
 	if not x then return {} end
 	local out = {}
 	for _, e in ipairs(sam_find_entities(math.floor(x / 16), math.floor(y / 16), 1, "other")) do
 		local ex, ey, ez = sam_get_position_precise(e)
-		if ex and math.abs(ex - x) < 3 and math.abs(ey - y) < 3 and math.abs(ez - (z - 6)) < 0.5
+		if ex and math.abs(ex - x) < 3 and math.abs(ey - y) < 3 and math.abs(ez - (z - (up or 6))) < 0.5
 			and sam_get_entity_flag(e, "SPRITE") == true then
 			out[#out + 1] = e
 		end
@@ -78,6 +78,19 @@ local steps = {
 		return 10
 	end,
 	function()
+		check("a tag is lowered: height -2", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, height = -2 }) == true)
+		return 10
+	end,
+	function()
+		check("the tag sits 2 lower", #tagsOver(ash, 4) == 1 and #tagsOver(ash) == 0, #tagsOver(ash, 4))
+		check("styled again without a height", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true, glow_image = "images/spark.png" }) == true)
+		return 10
+	end,
+	function()
+		check("the tag is back at Barony's height", #tagsOver(ash) == 1, #tagsOver(ash))
+		return 1
+	end,
+	function()
 		-- The tag's TEXT cannot be read from a script: that it reads "Ash the Kind" is a hands-on check.
 		check("a rename keeps the styled tag", #tagsOver(ash) == 1 and sam_get_monster_name(ash) == "Ash the Kind", sam_get_monster_name(ash))
 		check("clear on Ash", sam_clear_monster_nametag(ash) == true)
@@ -94,6 +107,7 @@ local steps = {
 		check("refused: glow_size 0.4", sam_set_monster_nametag(ash, { glow_size = 0.4 }) == false)
 		check("refused: glow_size 5", sam_set_monster_nametag(ash, { glow_size = 5 }) == false)
 		check("refused: glow_size not a number", sam_set_monster_nametag(ash, { glow_size = "big" }) == false)
+		check("refused: height not a number", sam_set_monster_nametag(ash, { height = "high" }) == false)
 		check("refused: a font that does not resolve", sam_set_monster_nametag(ash, { font = "fonts/nope.ttf" }) == false)
 		check("refused: a glow_image that does not load", sam_set_monster_nametag(ash, { glow = true, glow_image = "images/nope.png" }) == false)
 		check("refused: a glow_image over 64 x 64", sam_set_monster_nametag(ash, { glow = true, glow_image = "images/too-big.png" }) == false)
