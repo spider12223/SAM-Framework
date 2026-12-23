@@ -457,6 +457,10 @@ namespace
 		const char* const kTip = "player tooltip container 0";   // the name updateFrameTooltip looks for
 		Frame* box = r->findFrame(kTip);
 		static std::string s_said;
+		// The inventory clears its own box's state every frame while it is closed, so ours is kept apart:
+		// which item it shows, and whether the player opened the longer text.
+		static Player::Inventory_t::ItemTooltipDisplay_t s_display;
+		if ( !mayShow ) { s_display.expanded = false; }
 		auto say = [](const std::string& s) { if ( SAMTest::active() && s != s_said ) { s_said = s; SAM_INFO(MOD, s); } };
 
 		const Panel* on = nullptr;
@@ -489,8 +493,11 @@ namespace
 			Frame *title = nullptr, *tip = nullptr, *interact = nullptr, *prompt = nullptr;
 			createInventoryTooltipFrame(0, r, box, title, tip, interact, prompt);
 			if ( !box ) { return; }
-			players[player]->inventoryUI.itemTooltipDisplay.reset();   // new frames are empty: fill them
+			s_display.reset();   // new frames are empty: fill them
+			s_display.expanded = false;
 		}
+		Frame* tip = box->findFrame("player tooltip 0");
+		if ( !tip ) { return; }
 		box->setDisabled(false);
 		box->bringToTop();
 		s_tipShown = true;
@@ -499,13 +506,15 @@ namespace
 		const int x = on->x + slot->x - players[player]->camera_virtualx1();
 		const int y = on->y + slot->y - players[player]->camera_virtualy1();
 		auto& hud = players[player]->hud;
+		auto& display = players[player]->inventoryUI.itemTooltipDisplay;
+		s_display.expandCurrent = s_display.expanded ? 1.0 : 0.0;   // open at once: only the inventory's box unfolds slowly
+		std::swap(display, s_display);
 		hud.updateFrameTooltip(&item, x + slot->w + 8, y, Player::PANEL_JUSTIFY_LEFT, r);
-		Frame* tip = box->findFrame("player tooltip 0");
-		if ( !tip ) { return; }
 		if ( tip->getSize().x + tip->getSize().w > players[player]->camera_virtualWidth() )
 		{
 			hud.updateFrameTooltip(&item, x - 8, y, Player::PANEL_JUSTIFY_RIGHT, r);   // no room: the other side
 		}
+		std::swap(display, s_display);
 		if ( SAMTest::active() )
 		{
 			auto text = [](Frame* f, const char* n) { Field* t = f ? f->findField(n) : nullptr; return std::string(t && !t->isDisabled() && t->getText() ? t->getText() : ""); };
