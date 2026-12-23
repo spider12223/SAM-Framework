@@ -18,6 +18,8 @@
 #	include "ui/Field.hpp"
 #	include "ui/Button.hpp"
 #	include "ui/Font.hpp"     // sizeText: measure before you place
+#	include "ui/GameUI.hpp"   // createInventoryTooltipFrame: Barony's own item box
+#	include "sam_test.hpp"    // an unattended run cannot see the screen, so it is told what is on it
 #	include "player.hpp"    // players[]->shootmode: frees the cursor for a GUI
 #	include "input.hpp"     // a right-click on a mod's button
 #	include "sam_lua_runtime.hpp"
@@ -347,6 +349,28 @@ namespace
 		return clientnum;
 	}
 
+	// A temporary on the stack that looks like this, never a game item.
+	Item itemFromLook(const SAMUi::ItemLook& l)
+	{
+		Item item = Item();
+		item.type = (ItemType)l.type;
+		item.status = (Status)std::max(0, std::min(l.status, (int)EXCELLENT));
+		item.beatitude = (Sint16)l.beatitude;
+		item.count = (Sint16)l.count;
+		item.appearance = (Uint32)l.appearance;
+		item.identified = l.identified;
+		return item;
+	}
+
+	// Barony's own icon for an item that looks like this, or "" for an empty slot or a type that is
+	// not an item here.
+	std::string itemIconPath(const SAMUi::ItemLook& l)
+	{
+		if ( l.type < 0 || (l.type >= NUMITEMS && !SAMItems::getItem(l.type)) ) { return ""; }
+		Item item = itemFromLook(l);
+		return getItemSpritePath(localClicker(), item);
+	}
+
 	// Fire ui.on_click / on_select / on_submit for a click on THIS machine.
 	//
 	// On a client the mod's handlers belong to the HOST, where its events, timers and state live;
@@ -421,6 +445,78 @@ namespace
 		}
 	}
 
+	// Barony's own item box beside the item button under the mouse. The numbers are the viewing player's,
+	// as for an item in their own backpack. It has frames of its own in our root, as the compendium
+	// has, so that it lies over the panel.
+	bool s_tipShown = false;
+
+	void showItemTip(Frame* r, bool mayShow)
+	{
+		if ( !r || (!mayShow && !s_tipShown) ) { return; }
+		const int player = localClicker();
+		const char* const kTip = "player tooltip container 0";   // the name updateFrameTooltip looks for
+		Frame* box = r->findFrame(kTip);
+		static std::string s_said;
+		auto say = [](const std::string& s) { if ( SAMTest::active() && s != s_said ) { s_said = s; SAM_INFO(MOD, s); } };
+
+		const Panel* on = nullptr;
+		const UiWidget* slot = nullptr;
+		if ( mayShow && !gamePaused && players[player]->gui_mode == GUI_MODE_NONE )
+		{
+			for ( const auto& kv : s_panels )
+			{
+				const Panel& p = kv.second;
+				Frame* f = p.modal ? r->findFrame(panelFrameName(p.ns, p.id).c_str()) : nullptr;
+				if ( !f ) { continue; }
+				for ( const UiWidget& w : p.widgets )
+				{
+					if ( w.kind != UiWidget::ITEM || itemIconPath(w.look).empty() ) { continue; }
+					Button* b = f->findButton(widgetName(p.ns, p.id, w.id).c_str());
+					if ( b && b->isHighlighted() ) { on = &p; slot = &w; }
+				}
+			}
+		}
+		if ( !slot )
+		{
+			if ( box ) { box->setDisabled(true); }
+			if ( s_tipShown ) { say("ITEMTIP hidden"); }
+			s_tipShown = false;
+			return;
+		}
+
+		if ( !box )
+		{
+			Frame *title = nullptr, *tip = nullptr, *interact = nullptr, *prompt = nullptr;
+			createInventoryTooltipFrame(0, r, box, title, tip, interact, prompt);
+			if ( !box ) { return; }
+			players[player]->inventoryUI.itemTooltipDisplay.reset();   // new frames are empty: fill them
+		}
+		box->setDisabled(false);
+		box->bringToTop();
+		s_tipShown = true;
+
+		Item item = itemFromLook(slot->look);
+		const int x = on->x + slot->x - players[player]->camera_virtualx1();
+		const int y = on->y + slot->y - players[player]->camera_virtualy1();
+		auto& hud = players[player]->hud;
+		hud.updateFrameTooltip(&item, x + slot->w + 8, y, Player::PANEL_JUSTIFY_LEFT, r);
+		Frame* tip = box->findFrame("player tooltip 0");
+		if ( !tip ) { return; }
+		if ( tip->getSize().x + tip->getSize().w > players[player]->camera_virtualWidth() )
+		{
+			hud.updateFrameTooltip(&item, x - 8, y, Player::PANEL_JUSTIFY_RIGHT, r);   // no room: the other side
+		}
+		if ( SAMTest::active() )
+		{
+			auto text = [](Frame* f, const char* n) { Field* t = f ? f->findField(n) : nullptr; return std::string(t && !t->isDisabled() && t->getText() ? t->getText() : ""); };
+			auto rect = [](const SDL_Rect& q) { return std::to_string(q.x) + "," + std::to_string(q.y) + "," + std::to_string(q.w) + "," + std::to_string(q.h); };
+			say("ITEMTIP " + slot->id + " \"" + text(tip, "inventory mouse tooltip header") + "\" \""
+				+ text(tip->findFrame("inventory mouse tooltip value frame"), "inventory mouse tooltip identified value")
+				+ "\" tip " + rect(tip->getSize()) + " slot " + rect(SDL_Rect{ x, y, slot->w, slot->h })
+				+ " screen " + std::to_string(players[player]->camera_virtualWidth()) + "," + std::to_string(players[player]->camera_virtualHeight()));
+		}
+	}
+
 	// A row in a mod list was clicked.
 	void onSamEntry(Frame::entry_t& e)
 	{
@@ -439,21 +535,6 @@ namespace
 		std::string ns, panel, id;
 		if ( !parseWidgetName(f.getName() ? f.getName() : "", ns, panel, id) ) { return; }
 		fireUi("ui.on_submit", ns, panel, id, f.getText() ? f.getText() : "");
-	}
-
-	// Barony's own icon for an item that looks like this, or "" for an empty slot or a type that is
-	// not an item here. The Item is a temporary on the stack, never a game item.
-	std::string itemIconPath(const SAMUi::ItemLook& l)
-	{
-		if ( l.type < 0 || (l.type >= NUMITEMS && !SAMItems::getItem(l.type)) ) { return ""; }
-		Item item = Item();
-		item.type = (ItemType)l.type;
-		item.status = (Status)std::max(0, std::min(l.status, (int)EXCELLENT));
-		item.beatitude = (Sint16)l.beatitude;
-		item.count = (Sint16)l.count;
-		item.appearance = (Uint32)l.appearance;
-		item.identified = l.identified;
-		return getItemSpritePath(localClicker(), item);
 	}
 
 	void paintWidget(Frame* panelFrame, const Panel& p, const UiWidget& v)
@@ -1406,6 +1487,9 @@ void SAMUi::ensure()
 		}
 		s_dirty.clear();
 	}
+
+	// After the repaint, which would lay a rebuilt panel over the box.
+	if ( s_heldCursor || s_tipShown ) { showItemTip(root(false), s_heldCursor); }
 
 	// The vanilla path and the common modded one: one empty() test, no engine state touched.
 	if ( s_panels.empty() ) { return; }

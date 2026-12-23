@@ -28,5 +28,7 @@ them with `sam_ui_item_button`, with and without `sam_ui_item_button_style` (an 
 - [ ] The count is readable over the icon (the digits sit above the sprite, not under it).
 - [ ] The outline colour shows.
 - [ ] Left click and right click, each with and without Shift, call `ui.on_click` and `ui.on_right_click`.
+- [ ] In a modal panel, the mouse over an item shows Barony's item box beside it, whole, also at the right and bottom
+      edge of the screen. The unidentified potion says so. An empty slot shows none.
 - [ ] After taking the stairs the panel is drawn again.
 - [ ] Online, from a client: all of the above, plus a companion's item on the client's own panel.
