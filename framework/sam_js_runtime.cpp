@@ -7145,6 +7145,33 @@ namespace
 #endif
 	}
 
+	// sam_move_ally_item(uid, to_uid, item_uid, [count]) -> { ok, reason, text, item_uid } | undefined.
+	JSValue js_sam_move_ally_item(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0, toUid = 0, itemUid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_move_ally_item") ) { return JS_UNDEFINED; }
+		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &toUid, "sam_move_ally_item") ) { return JS_UNDEFINED; }
+		if ( !samJsReqI32Wide(ctx, argc, argv, 2, &itemUid, "sam_move_ally_item") ) { return JS_UNDEFINED; }
+#ifdef SAM_JS_HAVE_BARONY
+		// undefined and null mean "the whole stack", like a missing count in Lua. A count that is
+		// there but is not a number is refused rather than read as the whole stack.
+		int64_t count = 0;
+		if ( samHasArg(argc, argv, 3) )
+		{
+			double d = 0.0;
+			if ( !samJsNum(ctx, argv[3], &d) ) { return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::Result{false, "bad_count", "That is not a number.", 0})); }
+			count = d >= 0.0 ? (int64_t)d : -1;   // below 0 is bad_count, never a part that rounds to the whole stack
+		}
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t to = (toUid > 0 && toUid <= 0xFFFFFFFFLL) ? (std::uint32_t)toUid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::moveItem(id, to, item, (count < -1 || count > 0x7FFF) ? -1 : (int)count)));
+#else
+		return JS_UNDEFINED;
+#endif
+	}
+
 	// sam_give_item_to_ally(player, uid, item_uid, [count]) -> { ok, reason, text, ticket } | undefined.
 	JSValue js_sam_give_item_to_ally(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -9715,6 +9742,7 @@ namespace
 		samJsRegister(ctx, g, "sam_monster_unequip_to_inventory", js_sam_monster_unequip_to_inventory, 2);
 		samJsRegister(ctx, g, "sam_monster_lock_slot", js_sam_monster_lock_slot, 3);
 		samJsRegister(ctx, g, "sam_monster_keep_item", js_sam_monster_keep_item, 3);
+		samJsRegister(ctx, g, "sam_move_ally_item", js_sam_move_ally_item, 4);
 		samJsRegister(ctx, g, "sam_give_item_to_ally", js_sam_give_item_to_ally, 4);
 		samJsRegister(ctx, g, "sam_take_item_from_ally", js_sam_take_item_from_ally, 4);
 		samJsRegister(ctx, g, "sam_party_get_info", js_sam_party_get_info, 1);

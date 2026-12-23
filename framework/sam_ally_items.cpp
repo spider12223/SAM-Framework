@@ -485,6 +485,7 @@ namespace SAMAllyItems
 		v.set("reason", SamValue::string(r.reason));
 		v.set("text", SamValue::string(r.text));
 		if ( r.ticket ) { v.set("ticket", SamValue::integer((long long)r.ticket)); }
+		if ( r.itemUid ) { v.set("item_uid", SamValue::integer((long long)r.itemUid)); }
 		return v;
 	}
 
@@ -754,6 +755,39 @@ namespace SAMAllyItems
 		if ( !drank ) { return refuse("refused", "It could not drink that."); }
 		Result ok;
 		ok.ok = true;
+		return ok;
+	}
+
+	Result moveItem(std::uint32_t uid, std::uint32_t toUid, std::uint32_t itemUid, int count)
+	{
+		Stat* from = nullptr;
+		Stat* to = nullptr;
+		if ( !monsterOf(uid, &from) || !monsterOf(toUid, &to) || leaderOf(uid) < 0 || leaderOf(toUid) < 0 ) { return refuse("no_ally", "That is not an ally."); }
+		if ( uid == toUid ) { return refuse("same_ally", "It has that already."); }
+		if ( leaderOf(uid) != leaderOf(toUid) ) { return refuse("not_owner", "That ally follows someone else."); }
+		Item* item = findInPockets(from, itemUid);
+		if ( item ? isWorn(from, item) : findWorn(from, itemUid) != nullptr ) { return refuse("equipped", "It is wearing that."); }
+		if ( !item ) { return refuse("not_in_pockets", "That item is not in its pockets."); }
+		if ( ticketHolds(itemUid) ) { return refuse("busy", "That item is already being moved."); }
+		if ( count < 0 || count > item->count ) { return refuse("bad_count", "There is not that many."); }
+		if ( pocketsFull(to) ) { return refuse("pockets_full", "Its pockets are full."); }
+
+		// Every check is behind us: nothing below can fail half way.
+		Result ok;
+		ok.ok = true;
+		if ( count == 0 || count == item->count )
+		{
+			removeFromPockets(item);
+			addToPockets(to, item);
+			ok.itemUid = item->uid;
+		}
+		else
+		{
+			Item* part = newItem(item->type, item->status, item->beatitude, (Sint16)count, item->appearance, item->identified, &to->inventory);
+			part->ownerUid = item->ownerUid;
+			item->count -= (Sint16)count;
+			ok.itemUid = part->uid;
+		}
 		return ok;
 	}
 

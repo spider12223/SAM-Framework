@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **379 functions** and **102 events**.
+Every script function the framework exposes: **380 functions** and **102 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,7 +15,7 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (177) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (178) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
 | `screen` (32) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (50) | Reads a player. The host can read everyone; a client can read only its own player. |
@@ -51,7 +51,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
 - [Panels](#panels) (18)
-- [Party](#party) (20)
+- [Party](#party) (21)
 - [Persistence](#persistence) (13)
 - [Pictures](#pictures) (20)
 - [Player state](#player-state) (13)
@@ -2910,6 +2910,23 @@ Anything else is unsupported, and so are polymorph, an empty bottle and the stor
 | `slot` *(optional)* | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 
 **Returns:** a table { ok, reason, text }: ok is true when it drank or read; otherwise reason is one of no_monster, not_in_pockets, unsupported, refused, and for a scroll bad_slot, empty_slot, cursed_scroll, wrong_target. text is a sentence for the log.
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+
+### `sam_move_ally_item(uid, to_uid, item_uid, [count])`
+
+Moves an item from one ally's pockets to another's. Both must follow the same player. It is done when the call returns, with no ticket and no event. A whole stack is the same item: it keeps its uid and its keep mark. A part of a stack becomes a new item without the mark. (unreleased)
+
+Only pocket items: take worn gear off first with sam_monster_unequip_to_inventory. busy means a give or take between a player and an ally is still out on that item.
+
+| argument | type |
+|---|---|
+| `uid` | uid (the ally that has it) |
+| `to_uid` | uid (the ally that gets it) |
+| `item_uid` | uid (an item in the first one's pockets) |
+| `count` *(optional)* | int (default 0: the whole stack) |
+
+**Returns:** a table { ok, reason, text, item_uid }: ok is true when the item is now in the other ally's pockets, and item_uid is the uid it has there; otherwise reason is one of no_ally, same_ally, not_owner, equipped, not_in_pockets, busy, bad_count, pockets_full, and nothing changed.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 

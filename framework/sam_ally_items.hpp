@@ -31,9 +31,10 @@ namespace SAMAllyItems
 		std::string reason;
 		std::string text;
 		std::uint32_t ticket = 0;
+		std::uint32_t itemUid = 0;   // moveItem: the uid it now has
 	};
 
-	// { ok, reason, text }, plus ticket when it is not 0.
+	// { ok, reason, text }, plus ticket and item_uid when they are not 0.
 	SamValue toValue(const Result& r);
 
 	// The player index (0..3) a creature follows, or -1 for a creature that follows nobody
@@ -89,6 +90,12 @@ namespace SAMAllyItems
 	// curse, enchant armour, enchant weapon. Refused as well: bad_slot, empty_slot, cursed_scroll,
 	// wrong_target (that scroll does nothing for that item).
 	Result useItem(std::uint32_t uid, std::uint32_t itemUid, const std::string& slot = "");
+
+	// Moves an item from one ally's pockets to another's, both following the same player, at once.
+	// `count` 0 is the whole stack: the SAME Item is relinked (uid and keep mark stay). A part is a new,
+	// unmarked item. Refused, with nothing changed: no_ally, same_ally, not_owner, equipped,
+	// not_in_pockets, busy (a give or take is out on it), bad_count, pockets_full.
+	Result moveItem(std::uint32_t uid, std::uint32_t toUid, std::uint32_t itemUid, int count);
 
 	// ---- moving between a player and an ally (a player who plays on this machine)
 

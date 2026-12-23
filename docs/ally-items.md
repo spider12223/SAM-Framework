@@ -140,6 +140,18 @@ can be that late), it fails with `no_answer`. Either way an answer that still co
 leaves gives `player_gone`, and a new run drops the question with no event; those are the cases
 where "nothing is lost" does not hold.
 
+## Between two allies (unreleased)
+
+```lua
+local r = sam_move_ally_item(uid, to_uid, item_uid, count)   -- { ok, reason, text, item_uid }
+```
+
+From one ally's pockets to another's, when both follow the same player. It is done when the call returns:
+there is no ticket and no event. The whole stack (`count` left out or 0) keeps its uid and its `keep` mark;
+a part is a new item, and `item_uid` names it. Refused with nothing changed, in this order: `no_ally`,
+`same_ally`, `not_owner` (they follow different players), `equipped`, `not_in_pockets`, `busy` (a give or take
+is out on it), `bad_count`, `pockets_full`.
+
 ## Keeping gear on (unreleased)
 
 Barony's ally AI picks up gear it rates higher than what it wears and throws the old item on the floor. A mod that

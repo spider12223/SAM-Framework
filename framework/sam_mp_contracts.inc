@@ -282,6 +282,7 @@ SAM_MP(sam_monster_get_inventory,         Host,   None,      0, Nil)
 SAM_MP(sam_monster_keep_item,             Host,   None,      0, Nil)
 SAM_MP(sam_monster_lock_slot,             Host,   None,      0, Nil)
 SAM_MP(sam_monster_unequip_to_inventory,  Host,   None,      0, Nil)
+SAM_MP(sam_move_ally_item,                Host,   None,      0, Nil)
 SAM_MP(sam_take_item_from_ally,           Host,   None,      0, Nil)
 
 // ---- Persistence

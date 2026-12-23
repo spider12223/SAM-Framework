@@ -2918,6 +2918,37 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
+	// sam_move_ally_item(uid, to_uid, item_uid, [count]) -> { ok, reason, text, item_uid }.
+	int lua_sam_move_ally_item(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+		const lua_Integer toUid = luaL_checkinteger(Ls, 2);
+		const lua_Integer itemUid = luaL_checkinteger(Ls, 3);
+		// nil is the whole stack; a number (or numeric string) is read as an integer, like JS; anything
+		// else is bad_count, the same answer JS gives.
+		bool countOk = true;
+		lua_Integer count = 0;
+		if ( !lua_isnoneornil(Ls, 4) )
+		{
+			// Range-checked as a number first (NaN or a huge value cast to an integer is undefined), and
+			// below 0 is bad_count, as in JS, never a part that rounds to the whole stack.
+			const lua_Number d = lua_tonumber(Ls, 4);
+			if ( lua_isnumber(Ls, 4) ) { count = (d >= 0.0 && d < 32768.0) ? (lua_Integer)d : -1; }
+			else { countOk = false; }
+		}
+#ifdef SAM_LUA_HAVE_BARONY
+		if ( !countOk ) { return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::Result{false, "bad_count", "That is not a number.", 0})); }
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t to = (toUid > 0 && toUid <= 0xFFFFFFFFLL) ? (std::uint32_t)toUid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::moveItem(id, to, item, (count < -1 || count > 0x7FFF) ? -1 : (int)count)));
+#else
+		(void)uid; (void)toUid; (void)itemUid; (void)count; (void)countOk;
+		lua_pushnil(Ls); return 1;
+#endif
+	}
+
 	// sam_give_item_to_ally(player, uid, item_uid, [count]) -> { ok, reason, text, ticket }.
 	int lua_sam_give_item_to_ally(lua_State* Ls)
 	{
@@ -11622,6 +11653,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_monster_unequip_to_inventory", lua_sam_monster_unequip_to_inventory);
 		samLuaRegister(L, "sam_monster_lock_slot", lua_sam_monster_lock_slot);
 		samLuaRegister(L, "sam_monster_keep_item", lua_sam_monster_keep_item);
+		samLuaRegister(L, "sam_move_ally_item", lua_sam_move_ally_item);
 		samLuaRegister(L, "sam_give_item_to_ally", lua_sam_give_item_to_ally);
 		samLuaRegister(L, "sam_take_item_from_ally", lua_sam_take_item_from_ally);
 		samLuaRegister(L, "sam_party_get_info", lua_sam_party_get_info);
