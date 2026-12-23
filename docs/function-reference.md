@@ -2897,18 +2897,19 @@ item.on_before_monster_equip does not fire here: taking something off is not wea
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 
-### `sam_monster_use_item(uid, item_uid)`
+### `sam_monster_use_item(uid, item_uid, [slot])`
 
-A monster drinks one potion from its pockets, any monster, ally or not. The engine's own potion code runs with the monster as the drinker, so the effect and the sound are the ones a player gets; one is used up and the rest of the stack stays. Bad potions work too: what to drink is the mod's choice. (unreleased)
+A monster drinks one potion from its pockets, any monster, ally or not. The engine's own potion code runs with the monster as the drinker, so the effect and the sound are the ones a player gets; one is used up and the rest of the stack stays. Bad potions work too: what to drink is the mod's choice. It also reads four scrolls on what it wears in slot, with the result a player gets: SCROLL_REPAIR, SCROLL_REMOVECURSE, SCROLL_ENCHANTARMOR and SCROLL_ENCHANTWEAPON (the last also on knuckles and spiked gauntlets). (unreleased)
 
-Only potions for now: anything else is unsupported, and so are polymorph, an empty bottle and the storm potions. Worn items are not_in_pockets. refused means the game would not let it drink (it is vomiting, or a strangulation amulet chokes it), and nothing was used up. There is no message: no player drank. The item uid is gone once the last one is drunk.
+Anything else is unsupported, and so are polymorph, an empty bottle and the storm potions. Worn items are not_in_pockets. refused means the game would not let it drink (it is vomiting, or a strangulation amulet chokes it), and nothing was used up. A scroll needs slot and says wrong_target when it would do nothing for that item; a cursed one is never read; whether the worn item is identified does not matter, because creatures identify nothing. A refusal uses nothing up. There is no message: no player drank or read. The item uid is gone once the last one is drunk.
 
 | argument | type |
 |---|---|
 | `uid` | uid |
 | `item_uid` | uid (an item in the monster's pockets) |
+| `slot` *(optional)* | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 
-**Returns:** a table { ok, reason, text }: ok is true when it drank; otherwise reason is one of no_monster, not_in_pockets, unsupported, refused, and text is a sentence for the log.
+**Returns:** a table { ok, reason, text }: ok is true when it drank or read; otherwise reason is one of no_monster, not_in_pockets, unsupported, refused, and for a scroll bad_slot, empty_slot, cursed_scroll, wrong_target. text is a sentence for the log.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 

@@ -85,7 +85,10 @@ namespace SAMAllyItems
 	// One is used up. Host only. Refused: no_monster, not_in_pockets (not there, or worn),
 	// unsupported (not a potion, or polymorph, an empty bottle, a storm potion), refused (the
 	// engine would not let it drink, e.g. vomiting or a strangulation amulet; nothing used up).
-	Result useItem(std::uint32_t uid, std::uint32_t itemUid);
+	// Or it reads one of four scrolls on what it wears in `slot`, with a player's result: repair, remove
+	// curse, enchant armour, enchant weapon. Refused as well: bad_slot, empty_slot, cursed_scroll,
+	// wrong_target (that scroll does nothing for that item).
+	Result useItem(std::uint32_t uid, std::uint32_t itemUid, const std::string& slot = "");
 
 	// ---- moving between a player and an ally (a player who plays on this machine)
 

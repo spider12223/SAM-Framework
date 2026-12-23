@@ -27,7 +27,9 @@
 #include "items.hpp"
 #include "mod_tools.hpp"   // ItemTooltips: the vanilla item names
 #include "player.hpp"
+#include "interface/interface.hpp"   // GenericGUIMenu: what each scroll works on
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -673,13 +675,57 @@ namespace SAMAllyItems
 		return ok;
 	}
 
-	Result useItem(std::uint32_t uid, std::uint32_t itemUid)
+	// The engine's scroll functions need a player and open a menu, so the result is applied here: the
+	// same numbers as GenericGUIMenu::repairItem, uncurseItem and enchantItem.
+	static Result readScroll(Stat* s, Item* scroll, const std::string& slot)
+	{
+		Item** slotPtr = slotPointer(s, slot);
+		if ( !slotPtr ) { return refuse("bad_slot", "There is no such slot."); }
+		Item* target = *slotPtr;
+		if ( !target ) { return refuse("empty_slot", "Nothing is worn there."); }
+		if ( scroll->beatitude < 0 ) { return refuse("cursed_scroll", "That scroll is cursed."); }
+
+		// The menu's own rules, asked about a copy: they want an identified item, and a creature never identifies any.
+		Item probe = *target;
+		probe.identified = true;
+		GenericGUIMenu& rules = GenericGUI[0];
+		bool fits = false;
+		switch ( scroll->type )
+		{
+			case SCROLL_REPAIR:        fits = rules.isItemRepairable(&probe, SCROLL_REPAIR); break;
+			case SCROLL_REMOVECURSE:   fits = target->beatitude < 0; break;
+			case SCROLL_ENCHANTARMOR:  fits = rules.isItemEnchantArmorable(&probe); break;
+			case SCROLL_ENCHANTWEAPON: fits = rules.isItemEnchantWeaponable(&probe); break;
+			default: break;
+		}
+		if ( !fits ) { return refuse("wrong_target", "That would do nothing."); }
+
+		if ( scroll->type == SCROLL_REPAIR )
+		{
+			int better = target->status + 2 + scroll->beatitude;
+			if ( target->status == BROKEN ) { better = DECREPIT; }
+			else if ( (target->type >= ARTIFACT_SWORD && target->type <= ARTIFACT_GLOVES) || target->type == BOOMERANG ) { better = target->status + 1; }
+			target->status = static_cast<Status>(std::min(better, static_cast<int>(EXCELLENT)));
+		}
+		else if ( scroll->type == SCROLL_REMOVECURSE ) { target->beatitude = 0; }
+		else { target->beatitude += 1 + scroll->beatitude; }
+		consumeItem(scroll, -1);
+		Result ok;
+		ok.ok = true;
+		return ok;
+	}
+
+	Result useItem(std::uint32_t uid, std::uint32_t itemUid, const std::string& slot)
 	{
 		Stat* s = nullptr;
 		Entity* monster = monsterOf(uid, &s);
 		if ( !monster ) { return refuse("no_monster", "That is not a monster."); }
 		Item* item = findInPockets(s, itemUid);
 		if ( !item || isWorn(s, item) ) { return refuse("not_in_pockets", "That item is not in its pockets."); }
+		if ( item->type == SCROLL_REPAIR || item->type == SCROLL_REMOVECURSE || item->type == SCROLL_ENCHANTARMOR || item->type == SCROLL_ENCHANTWEAPON )
+		{
+			return readScroll(s, item, slot);
+		}
 		if ( itemCategory(item) != POTION ) { return refuse("unsupported", "It cannot use that."); }
 		// The potion function may use the item up and free it: it gets its own pointer, and
 		// nothing here reads the item afterwards.

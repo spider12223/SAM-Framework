@@ -2851,18 +2851,19 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
-	// sam_monster_use_item(uid, item_uid) -> { ok, reason, text }.
+	// sam_monster_use_item(uid, item_uid, [slot]) -> { ok, reason, text }.
 	int lua_sam_monster_use_item(lua_State* Ls)
 	{
 		SAMLogger::noteApiCall();
 		const lua_Integer uid = luaL_checkinteger(Ls, 1);
 		const lua_Integer itemUid = luaL_checkinteger(Ls, 2);
+		const char* slot = luaL_optstring(Ls, 3, "");
 #ifdef SAM_LUA_HAVE_BARONY
 		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
 		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
-		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::useItem(id, item)));
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::useItem(id, item, slot)));
 #else
-		(void)uid; (void)itemUid;
+		(void)uid; (void)itemUid; (void)slot;
 		lua_pushnil(Ls); return 1;
 #endif
 	}

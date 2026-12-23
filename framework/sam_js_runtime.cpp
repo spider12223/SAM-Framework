@@ -7075,17 +7075,19 @@ namespace
 #endif
 	}
 
-	// sam_monster_use_item(uid, item_uid) -> { ok, reason, text } | undefined.
+	// sam_monster_use_item(uid, item_uid, [slot]) -> { ok, reason, text } | undefined.
 	JSValue js_sam_monster_use_item(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
 		SAMLogger::noteApiCall();
 		int64_t uid = 0, itemUid = 0;
 		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_monster_use_item") ) { return JS_UNDEFINED; }
 		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &itemUid, "sam_monster_use_item") ) { return JS_UNDEFINED; }
+		std::string slot;
+		if ( samHasArg(argc, argv, 2) && !samJsReqStr(ctx, argc, argv, 2, "sam_monster_use_item", &slot) ) { return JS_UNDEFINED; }
 #ifdef SAM_JS_HAVE_BARONY
 		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
 		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
-		return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::useItem(id, item)));
+		return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::useItem(id, item, slot)));
 #else
 		return JS_UNDEFINED;
 #endif
@@ -9709,7 +9711,7 @@ namespace
 		samJsRegister(ctx, g, "sam_monster_get_inventory", js_sam_monster_get_inventory, 1);
 		samJsRegister(ctx, g, "sam_monster_can_equip", js_sam_monster_can_equip, 3);
 		samJsRegister(ctx, g, "sam_monster_equip_item", js_sam_monster_equip_item, 3);
-		samJsRegister(ctx, g, "sam_monster_use_item", js_sam_monster_use_item, 2);
+		samJsRegister(ctx, g, "sam_monster_use_item", js_sam_monster_use_item, 3);
 		samJsRegister(ctx, g, "sam_monster_unequip_to_inventory", js_sam_monster_unequip_to_inventory, 2);
 		samJsRegister(ctx, g, "sam_monster_lock_slot", js_sam_monster_lock_slot, 3);
 		samJsRegister(ctx, g, "sam_monster_keep_item", js_sam_monster_keep_item, 3);

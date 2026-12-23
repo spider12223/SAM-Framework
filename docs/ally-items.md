@@ -194,9 +194,26 @@ end
 ```
 
 It answers `{ ok, reason, text }`. Reasons: `no_monster`, `not_in_pockets` (not there, or worn),
-`unsupported` (not a potion; polymorph, an empty bottle and the storm potions too) and `refused`
+`unsupported` (neither a potion nor one of the scrolls below; polymorph, an empty bottle and the storm potions too) and `refused`
 (the game would not let it drink, for example while it vomits; nothing is used up). Bad potions
 are allowed: what to drink is the mod's choice. Host only.
+
+With a third argument the monster reads one of four scrolls on what it wears in that slot:
+
+```lua
+sam_monster_use_item(uid, scroll_uid, "helmet")
+```
+
+| scroll | works on | result, the same as a player's |
+|---|---|---|
+| `SCROLL_REPAIR` | weapons, armour, most tools, a boomerang, not in the best condition | broken becomes decrepit; else 2 steps better, plus the scroll's blessing; artifacts and a boomerang 1 step |
+| `SCROLL_REMOVECURSE` | a cursed item | no longer cursed |
+| `SCROLL_ENCHANTARMOR` | any slot but weapon, ring and amulet | +1, plus the scroll's blessing |
+| `SCROLL_ENCHANTWEAPON` | the weapon slot, knuckles, spiked gauntlets | +1, plus the scroll's blessing |
+
+More reasons: `bad_slot`, `empty_slot`, `cursed_scroll` (a cursed scroll is never read) and `wrong_target` (it
+would do nothing for that item). A refusal uses nothing up. Creatures never identify anything, so unlike a
+player's menu it does not ask for an identified item.
 
 ## Turning it off
 
