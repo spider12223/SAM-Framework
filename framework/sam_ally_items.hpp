@@ -45,6 +45,8 @@ namespace SAMAllyItems
 	// ({ uid, type, name, count, beatitude, status, identified, equipped }) plus `appearance`.
 	// The slots are helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask.
 	// An item a slot points to is listed under worn only, even when it also sits in the list.
+	// `attack` (what goes in the weapon slot) and `ac` (what goes in another) are the numbers Barony's
+	// AI compares; a pocket row also has `keep` (see keepItem).
 	SamValue getInventory(std::uint32_t uid);
 
 	// Item::canUnequip's decision without its side effect (it identifies the item): false for a
@@ -72,6 +74,11 @@ namespace SAMAllyItems
 	// finds. The lock belongs to the slot (kept in the ally's attributes["samlk"], so it is saved and
 	// crosses floors); emptying the slot drops it. Refused: empty_slot.
 	Result lockSlot(std::uint32_t uid, const std::string& slot, bool locked);
+
+	// Marks an item in the ally's pockets as only carried, or takes the mark off: Barony's own creature
+	// code leaves a kept item alone, and `keep` in its row tells mods to. Saved, and crosses floors.
+	// Putting the item on clears it. Refused: no_monster, no_ally, not_in_pockets (not there, or worn).
+	Result keepItem(std::uint32_t uid, std::uint32_t itemUid, bool keep);
 
 	// A monster drinks one potion from its pockets, through the engine's own potion function with
 	// the monster as drinker, so the effect and sound are a player's drink (there is no message).

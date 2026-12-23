@@ -22,6 +22,10 @@ local inv = sam_monster_get_inventory(uid)
 -- inv.worn    = { helmet = { ...same fields... }, weapon = { ... } }   only the slots that are filled
 ```
 
+Each row also has the number Barony's own AI compares (unreleased): `attack` for what goes in the weapon
+slot, `ac` for what goes in any other, with blessing and condition in it. The tooltip's numbers differ for
+some gear, so compare these. A pocket row also has `keep` (see "Only carrying" below).
+
 An item an ally wears is listed under `worn` only, even when the engine also keeps it in the pocket
 list.
 
@@ -157,7 +161,21 @@ Underneath it is Barony's own rule for an item a player handed over (the same ru
 framework sets that flag on the item in every locked slot each tick. The locks are kept in the ally's attribute `samlk`,
 which is reserved; a mod must not write it.
 
-## Drinking (unreleased)
+## Only carrying (unreleased)
+
+```lua
+sam_monster_keep_item(uid, item_uid, true)    -- carry this, do not use it
+sam_monster_keep_item(uid, item_uid, false)
+```
+
+A kept item is loot the ally carries for its player. Its pocket row says `keep`, so a mod can leave it alone.
+The mark belongs to the item: it goes along when the whole stack moves to another ally, crosses floors, and
+is saved. Putting the item on, or taking it back to a backpack, clears it. A part of a stack that is moved is
+a new item without the mark. Reasons: `no_monster`, `no_ally`, `not_in_pockets`.
+
+The mark is kept in the item's `x` and `y`, which a creature's pockets have no other use for.
+
+## Drinking and reading (unreleased)
 
 `sam_monster_use_item(uid, item_uid)` makes a monster drink one potion from its pockets. It works
 on any monster, ally or not, and runs the game's own potion code with the monster as the drinker,

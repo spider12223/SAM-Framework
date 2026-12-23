@@ -126,6 +126,8 @@ namespace
 		return e;
 	}
 
+	const char* wornSlotOf(int type);
+
 	// `lockedSlot`: for a worn item, whether its slot is locked.
 	SamValue itemRow(const Item* it, bool worn, bool lockedSlot = false)
 	{
@@ -139,7 +141,11 @@ namespace
 		row.set("identified", SamValue::boolean(it->identified));
 		row.set("equipped", SamValue::boolean(worn));
 		row.set("appearance", SamValue::integer((long long)it->appearance));
+		const std::string slot = wornSlotOf((int)it->type);
+		if ( slot == "weapon" ) { row.set("attack", SamValue::integer((long long)it->weaponGetAttack())); }
+		else if ( !slot.empty() ) { row.set("ac", SamValue::integer((long long)it->armorGetAC())); }
 		if ( worn ) { row.set("locked", SamValue::boolean(lockedSlot)); }
+		else { row.set("keep", SamValue::boolean(samItemKept(it))); }
 		return row;
 	}
 
@@ -606,6 +612,7 @@ namespace SAMAllyItems
 		Item* occupant = *slotPtr;
 		removeFromPockets(item);
 		item->forcedPickupByPlayer = slotLocked(s, slot);   // a locked slot keeps what is put in it
+		item->x = item->y = 0;   // worn is not only carried any more
 		*slotPtr = item;
 		if ( occupant && occupant != item )
 		{
@@ -648,6 +655,19 @@ namespace SAMAllyItems
 		if ( !*slotPtr ) { return refuse("empty_slot", "Nothing is worn there."); }
 		setSlotLock(s, slot, locked);
 		(*slotPtr)->forcedPickupByPlayer = locked;
+		Result ok;
+		ok.ok = true;
+		return ok;
+	}
+
+	Result keepItem(std::uint32_t uid, std::uint32_t itemUid, bool keep)
+	{
+		Stat* s = nullptr;
+		if ( !monsterOf(uid, &s) ) { return refuse("no_monster", "That is not a monster."); }
+		if ( leaderOf(uid) < 0 ) { return refuse("no_ally", "That monster is not following anyone."); }
+		Item* item = findInPockets(s, itemUid);
+		if ( !item || isWorn(s, item) ) { return refuse("not_in_pockets", "That item is not in its pockets."); }
+		item->x = item->y = keep ? SAM_KEEP_COORD : 0;
 		Result ok;
 		ok.ok = true;
 		return ok;

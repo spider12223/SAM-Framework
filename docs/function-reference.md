@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **378 functions** and **102 events**.
+Every script function the framework exposes: **379 functions** and **102 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,7 +15,7 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (176) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (177) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
 | `screen` (32) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (50) | Reads a player. The host can read everyone; a client can read only its own player. |
@@ -51,7 +51,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
 - [Panels](#panels) (18)
-- [Party](#party) (19)
+- [Party](#party) (20)
 - [Persistence](#persistence) (13)
 - [Pictures](#pictures) (20)
 - [Player state](#player-state) (13)
@@ -2846,7 +2846,23 @@ What a monster carries in its pockets and what it wears, with the uid of each it
 |---|---|
 | `uid` | uid |
 
-**Returns:** a table { pockets, worn }, or nil/undefined for a creature that is not a monster. pockets is an array of items; worn is a table keyed by slot (helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask) holding only the slots that are filled. An item is { uid, type, name, count, beatitude, status, identified, equipped, appearance }: the same fields sam_get_inventory gives (appearance included). A worn item also has locked (see sam_monster_lock_slot).
+**Returns:** a table { pockets, worn }, or nil/undefined for a creature that is not a monster. pockets is an array of items; worn is a table keyed by slot (helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask) holding only the slots that are filled. An item is { uid, type, name, count, beatitude, status, identified, equipped, appearance }: the same fields sam_get_inventory gives (appearance included). A worn item also has locked (see sam_monster_lock_slot). (unreleased) What goes in the weapon slot also has attack, what goes in another slot ac: the numbers Barony's own AI compares, blessing and condition included. A pocket item also has keep (see sam_monster_keep_item).
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+
+### `sam_monster_keep_item(uid, item_uid, keep)`
+
+Marks an item in an ally's pockets as only carried, or takes the mark off. Barony's own creatures leave a kept item alone: an automaton does not melt it, a goatman does not throw it, and nobody takes it in hand or casts from it. The pocket rows of sam_monster_get_inventory say keep, so a mod can leave it alone too. The mark is the item's: it stays across floor changes and is saved with the game, a whole stack keeps it when it goes to another ally, and putting the item on or taking it back clears it. (unreleased)
+
+Your own calls still work on a kept item: sam_monster_equip_item, sam_monster_use_item and the rest do not look at the mark. An ally that dies drops kept items like the others.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `item_uid` | uid (an item in the ally's pockets) |
+| `keep` | boolean |
+
+**Returns:** a table { ok, reason, text }: ok is true when the item is now marked or unmarked as asked; otherwise reason is one of no_monster, no_ally, not_in_pockets. nil/undefined when keep is left out.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 
