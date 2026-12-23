@@ -2522,7 +2522,7 @@ declare global {
   function sam_ui_font(panel: string, id: string, font: string, player?: number): boolean;
 
   /**
-   * Put one of your mod's pictures in a panel, scaled to w by h. Resolves the same way sam_show_image does. The colour argument tints the picture and its alpha fades it, so the same file can be reused greyed-out for a locked entry.
+   * Put one of your mod's pictures in a panel, scaled to w by h. Resolves the same way sam_show_image does; "game:" and a path draws one of Barony's own pictures ("game:images/ui/HUD/..."), read where it is so your mod never ships a copy ("game:" is unreleased). The colour argument tints the picture and its alpha fades it, so the same file can be reused greyed-out for a locked entry.
    *
    * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
    */

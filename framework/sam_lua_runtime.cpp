@@ -3757,10 +3757,6 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		return 1;
 	}
 
-	// sam_hud_image(id, x, y, w, h, image [, 0xRRGGBBAA]) -> boolean
-	// A persistent picture in the script HUD. w/h of 0 means the picture's own size.
-	// The colour is MIXED with the art, so white (the default) leaves it untouched and the
-	// alpha byte fades it. Cleared by sam_hud_clear(id) like any other HUD element.
 	// sam_hud_follower_image(id, uid, dx, dy, w, h, image [, 0xRRGGBBAA]) -> boolean. A picture on
 	// a follower's bar in Barony's ally list; dx, dy from the bar's top-left corner.
 	int lua_sam_hud_follower_image(lua_State* Ls)
@@ -3781,6 +3777,10 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		return 1;
 	}
 
+	// sam_hud_image(id, x, y, w, h, image [, 0xRRGGBBAA]) -> boolean
+	// A persistent picture in the script HUD. w/h of 0 means the picture's own size.
+	// The colour is MIXED with the art, so white (the default) leaves it untouched and the
+	// alpha byte fades it. Cleared by sam_hud_clear(id) like any other HUD element.
 	int lua_sam_hud_image(lua_State* Ls)
 	{
 		SAMLogger::noteApiCall();
@@ -7335,17 +7335,6 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
-	// sam_set_entity_flag(uid, "FLAG", on) -> boolean
-	//
-	// PASSABLE for a decoration nobody should bump into, BLOCKSIGHT for a prop that should cast a
-	// shadow, UNCLICKABLE for scenery, BRIGHT for something that glows. The flag is REQUIRED and
-	// so is the value; neither is guessed.
-	//
-	// Four flags are read-only through here and say why. INVISIBLE and BURNING have their own
-	// functions that know rules this one does not: sam_set_visible refuses custom-bodied monsters
-	// because the draw pass keeps those visible on purpose, and sam_set_on_fire has to start the
-	// burn timer the flag is only the shadow of. NOUPDATE and UPDATENEEDED are the network sweep's
-	// own state.
 	// sam_set_entity_color(uid, 0xRRGGBBAA [, opts]) -> boolean. opts: { model, fire, mode }.
 	// The real work, refusals included, is SAMColors::set, which the JS twin calls too.
 	int lua_sam_set_entity_color(lua_State* Ls)
@@ -7400,6 +7389,17 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		return 1;
 	}
 
+	// sam_set_entity_flag(uid, "FLAG", on) -> boolean
+	//
+	// PASSABLE for a decoration nobody should bump into, BLOCKSIGHT for a prop that should cast a
+	// shadow, UNCLICKABLE for scenery, BRIGHT for something that glows. The flag is REQUIRED and
+	// so is the value; neither is guessed.
+	//
+	// Four flags are read-only through here and say why. INVISIBLE and BURNING have their own
+	// functions that know rules this one does not: sam_set_visible refuses custom-bodied monsters
+	// because the draw pass keeps those visible on purpose, and sam_set_on_fire has to start the
+	// burn timer the flag is only the shadow of. NOUPDATE and UPDATENEEDED are the network sweep's
+	// own state.
 	int lua_sam_set_entity_flag(lua_State* Ls)
 	{
 		SAMLogger::noteApiCall();

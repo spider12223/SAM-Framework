@@ -2546,7 +2546,7 @@ Change the font of one widget, or of an entire panel by passing an empty id -- w
 
 ### `sam_ui_image(panel, id, x, y, w, h, image, [color], [player])`
 
-Put one of your mod's pictures in a panel, scaled to w by h. Resolves the same way sam_show_image does. The colour argument tints the picture and its alpha fades it, so the same file can be reused greyed-out for a locked entry.
+Put one of your mod's pictures in a panel, scaled to w by h. Resolves the same way sam_show_image does; "game:" and a path draws one of Barony's own pictures ("game:images/ui/HUD/..."), read where it is so your mod never ships a copy ("game:" is unreleased). The colour argument tints the picture and its alpha fades it, so the same file can be reused greyed-out for a locked entry.
 
 | argument | type |
 |---|---|

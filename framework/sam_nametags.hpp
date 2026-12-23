@@ -18,7 +18,8 @@
 
 	OP -- EntityFirst+4, host -> client (sam_mp_entities.cpp lists the block):
 	  [u32 uid][u8 flags: bit0 set (0 = clear), bit1 glow, bit2 everyone][u32 color 0xRRGGBBAA,
-	  0 = the vanilla colour][u16 range in tiles x100][u16 glow size x100][str8 font][str8 name]. The name rides
+	  0 = the vanilla colour][u16 range in tiles x100][u16 glow size x100][str8 font][str8 name]
+	  [str8 glow_image][u16 (height + 6) x100]. The name rides
 	  along because a client has no Stat for a creature that is not its own follower; the host
 	  sends the op again when the creature is renamed.
 
