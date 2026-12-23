@@ -263,11 +263,13 @@ local function turn()   -- the goblin casts at B until B is something else
 	tries = tries + 1
 	if not sam_get_position(b) or tries > 40 then return end
 	local x, y = sam_get_position(b)
-	for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do   -- a new goblin: the first one may be dead by now
-		caster = caster or sam_spawn_monster(x + d[1], y + d[2], "goblin")
-	end
+	if caster and not sam_get_position(caster) then caster = nil end   -- it died: another
+	for _, r in ipairs({ 2, 1 }) do for _, d in ipairs({ { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r } }) do   -- two tiles off: the bolt starts in front of it
+		if not caster and sam_line_of_sight(x, y, x + d[1], y + d[2]) then caster = sam_spawn_monster(x + d[1], y + d[2], "goblin") end
+	end end
 	if not caster then return end
 	stage = stage - 1
+	sam_set_position(b, x, y)   -- the middle of its tile: that is where the goblin aims
 	for _, m in ipairs({ caster, b }) do sam_apply_monster_effect(m, "PARALYZED", 60) end
 	sam_monster_face(caster, math.floor(x), math.floor(y))
 	sam_monster_cast_spell(caster, "pockettest:turn")
