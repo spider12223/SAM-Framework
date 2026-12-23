@@ -6963,7 +6963,7 @@ namespace
 		if ( !samJsReqI32(ctx, argc, argv, 0, &player, "sam_show_speech_bubble") ) { return JS_FALSE; }
 		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &uid, "sam_show_speech_bubble") ) { return JS_FALSE; }
 		std::string text;
-		if ( samHasArg(argc, argv, 2) ) { const char* s = JS_ToCString(ctx, argv[2]); if ( s ) { text = s; JS_FreeCString(ctx, s); } }
+		if ( !samJsReqStr(ctx, argc, argv, 2, "sam_show_speech_bubble", &text) ) { return JS_FALSE; }
 #ifdef SAM_JS_HAVE_BARONY
 		std::string why;
 		const bool ok = SAMNametags::speak(player, (uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, text, why);

@@ -42,6 +42,8 @@ var steps = [
 		check("a creature that is gone is refused", show(0, gone, "Good day."), false);
 		check("uid 0 is refused", show(0, 0, "Good day."), false);
 		check("an empty text is refused", show(0, human, ""), false);
+		check("a missing text is refused", show(0, human), false);
+		check("a null text is refused", show(0, human, null), false);
 		check("an empty player slot is refused", show(3, human, "Good day."), false);
 		check("a player that cannot exist is refused", show(9, human, "Good day."), false);
 		check("a negative player is refused", show(-1, human, "Good day."), false);
