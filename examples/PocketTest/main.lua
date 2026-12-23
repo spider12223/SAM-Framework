@@ -166,7 +166,8 @@ local function moves()
 	check("something else: not_in_pockets", move(a, b, 987654).reason == "not_in_pockets")
 	sam_monster_equip(a, "weapon", "IRON_SWORD", 0, 4, 1)
 	check("a worn item: equipped", move(a, b, inv(a).worn.weapon.uid).reason == "equipped")
-	while #inv(b).pockets < 10 do put(b, "IRON_BOOTS") end
+	check("half a loaf: bad_count, not the whole stack", move(a, b, loaves, 0.5).reason == "bad_count" and named(a, BREAD) == 3)
+	for _ = #inv(b).pockets + 1, 10 do put(b, "IRON_BOOTS") end
 	check("full pockets: pockets_full, nothing moved", move(a, b, loaves).reason == "pockets_full" and pocket(a, loaves).count == 3)
 	check("nor a part of it", move(a, b, loaves, 1).reason == "pockets_full" and pocket(a, loaves).count == 3)
 	empty(b)
@@ -202,7 +203,8 @@ local function shuffle()   -- one random move a tick
 	if left > 0 then stage = stage - 1 end   -- again next tick
 end
 
-local swords, potion
+local swords, potion, blade, dagger
+local bladeOut, daggerOut = false, false   -- seen in the goatman's hand, or gone from its pockets
 local function guards()
 	local n, twice = bread()
 	check("200 random moves: the total count never changed", bad == 0 and n == total and moved > 50, bad .. " bad, " .. moved .. " moved, " .. n .. " of " .. tostring(total))
@@ -210,6 +212,12 @@ local function guards()
 	empty(robot) empty(goat)
 	swords = { put(robot, "IRON_SWORD"), put(robot, "IRON_SWORD") }
 	potion = put(goat, "POTION_HEALING")
+	sam_monster_equip(goat, "weapon", "IRON_SWORD", 0, 4, 1)   -- an empty hand: it looks for a weapon
+	sam_monster_unequip_to_inventory(goat, "weapon")
+	sam_remove_item_from_container(goat, sam_item_id("IRON_SWORD"), 1)
+	blade, dagger = put(goat, "IRON_MACE"), put(goat, "IRON_DAGGER")
+	keep(goat, blade, true)
+	keep(goat, dagger, true)
 	for _, s in ipairs(swords) do keep(robot, s, true) end
 	keep(goat, potion, true)
 	local x, y = sam_get_position(goat)
@@ -224,6 +232,8 @@ local function fight()   -- run every tick while the guards are tested
 	if goat and rat then
 		sam_set_monster_stat(goat, "HP", math.floor((sam_get_monster_stat(goat, "MAXHP") or 100) / 2))
 		if sam_get_monster_target_uid(goat) ~= rat then sam_set_monster_target_uid(goat, rat) end
+		if blade and not pocket(goat, blade) then bladeOut = true end
+		if dagger and not pocket(goat, dagger) then daggerOut = true end
 	end
 end
 local function both() return pocket(robot, swords[1]) ~= nil and pocket(robot, swords[2]) ~= nil end
@@ -232,13 +242,49 @@ local function guarded()
 	check("a marked potion is not thrown", pocket(goat, potion) ~= nil)
 	for _, s in ipairs(swords) do keep(robot, s, false) end
 	keep(goat, potion, false)
+	check("a marked mace is not taken in hand", not bladeOut and pocket(goat, blade) ~= nil)
+	check("a marked dagger stays in the pockets", not daggerOut and pocket(goat, dagger) ~= nil)
+	keep(goat, blade, false)
+	keep(goat, dagger, false)
 end
 local function controls()
 	check("CONTROL: unmarked swords are melted", not both() or pocket(robot, swords[1]).status < 4 or pocket(robot, swords[2]).status < 4)
 	check("CONTROL: an unmarked potion is thrown", pocket(goat, potion) == nil)
+	check("CONTROL: an unmarked mace is taken in hand", bladeOut)
+	check("CONTROL: an unmarked dagger is used", daggerOut)
 	sam_kill_monster(rat) sam_kill_monster(robot) sam_kill_monster(goat)
 	rat, goat = nil, nil
 	empty(a) empty(b)
+	keep(b, put(b, "STEEL_HELM", 1, 4, 3), true)
+	put(b, "STEEL_BOOTS", 1, 4, 3)
+end
+local tries, caster = 0, nil
+local function turn()   -- the goblin casts at B until B is something else
+	tries = tries + 1
+	if not sam_get_position(b) or tries > 40 then return end
+	local x, y = sam_get_position(b)
+	for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do   -- a new goblin: the first one may be dead by now
+		caster = caster or sam_spawn_monster(x + d[1], y + d[2], "goblin")
+	end
+	if not caster then return end
+	stage = stage - 1
+	for _, m in ipairs({ caster, b }) do sam_apply_monster_effect(m, "PARALYZED", 60) end
+	sam_monster_face(caster, math.floor(x), math.floor(y))
+	sam_monster_cast_spell(caster, "pockettest:turn")
+end
+local function turned()
+	local helm, boots, new
+	for _, uid in ipairs(sam_get_nearby_entities(0, 30) or {}) do
+		for _, it in ipairs(uid ~= a and sam_get_follower_leader(uid) == 0 and inv(uid).pockets or {}) do
+			if it.name == "steel_helm" then helm, new = it, uid end
+			if it.name == "steel_boots" then boots = it end
+		end
+	end
+	check("B was polymorphed and still follows", new ~= nil and new ~= b, tostring(b) .. " -> " .. tostring(new) .. ", " .. tries .. " casts")
+	check("the mark survives a polymorph", helm and helm.keep == true, helm and helm.keep)
+	check("and an unmarked item stays unmarked", boots == nil or boots.keep == false, boots and boots.keep)
+	if new then sam_kill_monster(new) end
+	if caster then sam_kill_monster(caster) end
 	keep(a, put(a, "IRON_HELM", 1, 4, 3), true)
 	put(a, "IRON_BOOTS")
 	waitLevel = true
@@ -265,7 +311,7 @@ local function finish()
 	sam_test_done(pass, fail)
 end
 
-stages = { { setup, 50 }, { rows, 1 }, { scrolls, 1 }, { moves, 5 }, { shuffle, 1 }, { guards, 1500 }, { guarded, 1500 }, { controls }, { newFloor, 1 }, { finish } }
+stages = { { setup, 50 }, { rows, 1 }, { scrolls, 1 }, { moves, 5 }, { shuffle, 1 }, { guards, 1500 }, { guarded, 1500 }, { controls, 5 }, { turn, 25 }, { turned }, { newFloor, 1 }, { finish } }
 
 function on_event(e)
 	if e.name == "game.on_game_start" and e.player == 0 and stage == 0 then stage, ticksLeft = 1, 50

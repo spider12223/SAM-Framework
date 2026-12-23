@@ -186,8 +186,9 @@ is saved. Putting the item on, or taking it back to a backpack, clears it. A par
 a new item without the mark. Reasons: `no_monster`, `no_ally`, `not_in_pockets`.
 
 Barony's own creature code leaves a kept item alone too: an automaton does not melt it, a goatman does not
-throw or drink it, and no creature takes it in hand or casts from it. An explicit call from a mod
-(`sam_monster_equip_item`, `sam_monster_use_item`) still works on it.
+throw or drink it, and no creature takes it in hand or casts from it. The mark also survives a polymorph.
+An explicit call from a mod (`sam_monster_equip_item`, `sam_monster_use_item`) still works on it, and so does
+the player's own order to a gyrobot to drop its equipment.
 
 The mark is kept in the item's `x` and `y`, which a creature's pockets have no other use for.
 

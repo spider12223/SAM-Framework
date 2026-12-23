@@ -2934,7 +2934,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			// Range-checked as a number first (NaN or a huge value cast to an integer is undefined), and
 			// below 0 is bad_count, as in JS, never a part that rounds to the whole stack.
 			const lua_Number d = lua_tonumber(Ls, 4);
-			if ( lua_isnumber(Ls, 4) ) { count = (d >= 0.0 && d < 32768.0) ? (lua_Integer)d : -1; }
+			if ( lua_isnumber(Ls, 4) ) { count = (d == 0.0 || (d >= 1.0 && d < 32768.0)) ? (lua_Integer)d : -1; }
 			else { countOk = false; }
 		}
 #ifdef SAM_LUA_HAVE_BARONY
@@ -2965,7 +2965,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			// Range-checked as a number first (NaN or a huge value cast to an integer is undefined), and
 			// below 0 is bad_count, as in JS, never a part that rounds to the whole stack.
 			const lua_Number d = lua_tonumber(Ls, 4);
-			if ( lua_isnumber(Ls, 4) ) { count = (d >= 0.0 && d < 32768.0) ? (lua_Integer)d : -1; }
+			if ( lua_isnumber(Ls, 4) ) { count = (d == 0.0 || (d >= 1.0 && d < 32768.0)) ? (lua_Integer)d : -1; }
 			else { countOk = false; }
 		}
 #ifdef SAM_LUA_HAVE_BARONY
@@ -2995,7 +2995,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			// Range-checked as a number first (NaN or a huge value cast to an integer is undefined), and
 			// below 0 is bad_count, as in JS, never a part that rounds to the whole stack.
 			const lua_Number d = lua_tonumber(Ls, 4);
-			if ( lua_isnumber(Ls, 4) ) { count = (d >= 0.0 && d < 32768.0) ? (lua_Integer)d : -1; }
+			if ( lua_isnumber(Ls, 4) ) { count = (d == 0.0 || (d >= 1.0 && d < 32768.0)) ? (lua_Integer)d : -1; }
 			else { countOk = false; }
 		}
 #ifdef SAM_LUA_HAVE_BARONY
