@@ -65,6 +65,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "sam_value.hpp"
 
@@ -83,6 +84,7 @@ namespace SAMParty
 	constexpr std::uint32_t FLAG_RESPAWN = 1u << 2;
 	constexpr std::uint32_t FLAG_GROW_LIKE_CLASS = 1u << 3;
 	constexpr std::uint32_t FLAG_CARRY_ON = 1u << 4;   // off unless the mod asks: this member can take the party on after the players fall
+	constexpr std::uint32_t FLAG_NO_MOVE_TO_EXIT = 1u << 5;   // move_to_exit turned off (stored inverted, so a member saved before it has it on)
 
 	constexpr int MAX_NAME = 31;     // Stat::name is 32 bytes with its terminator
 	constexpr int MAX_TAG = 31;      // a follower save keeps 31 characters of an attribute
@@ -92,7 +94,7 @@ namespace SAMParty
 	// ---- the script side (host; each refusal returns 0 / false with the reason in *why)
 
 	// spec: { name, race, class, sex, appearance, tag, wait_at_exit, respawn, grow_like_class,
-	//         carry_on, pickup }. race and class are an id string ("human", "warrior", "mymod:knight")
+	//         carry_on, move_to_exit, pickup }. race and class are an id string ("human", "warrior", "mymod:knight")
 	// or a number. Returns the new member's uid, or 0.
 	std::uint32_t spawn(int leader, const SamValue& spec, std::string* why, const std::string& ns = std::string());
 
@@ -101,9 +103,9 @@ namespace SAMParty
 	// creature that follows nobody, a player, or null.
 	int followerLeader(Entity* monster);
 	// { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level,
-	//   hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on }, or nil for a non-member.
+	//   hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, order, ordered_target }, or nil for a non-member.
 	SamValue info(std::uint32_t uid);
-	// options: any of { wait_at_exit, respawn, grow_like_class, carry_on, tag }.
+	// options: any of { wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, tag }.
 	bool setOptions(std::uint32_t uid, const SamValue& options, std::string* why);
 	SamValue list();      // info() for every living member on this floor
 	SamValue fallen();    // { name, class, race, tag, mod, leader } for each waiting to come back
@@ -117,6 +119,8 @@ namespace SAMParty
 	SamValue choices();
 	// 1 allowed, 0 not (the character screen's rule), -1 an unknown race or class.
 	int choiceAllowed(const std::string& race, const std::string& cls);
+	// The race and class numbers those ids name on THIS machine; false when either names nothing.
+	bool resolveChoice(const std::string& race, const std::string& cls, int& raceNum, int& classNum);
 	std::string randomName(const std::string& sex);   // "male" / "female"; anything else picks one
 
 	// ---- the engine side
@@ -138,6 +142,12 @@ namespace SAMParty
 	void onDeath(Entity* monster, Stat* myStats);
 	// gameLogic's level change, right after the followers are placed.
 	void respawnFallen();
+	// saveGame (host): the members still waiting to come back that player p's followers carry in
+	// the save, so a load brings them back beside p. A leader the save leaves out hands them to 0.
+	std::vector<Stat*> waitingFor(int p);
+	// doNewGame, loading a save (host): a saved member that has no room beside its leader, or whose
+	// leader is not in the game, waits for the next floor. Takes ownership of s.
+	void keepWaiting(Stat* s, int leader);
 	// Each exit, after vanilla's "assemble your party" check passes. False: not yet.
 	bool exitsMayClose(Entity* exitEntity, int player);
 	// Every player is down but a party member with carry_on still stands (on a client, what the host
@@ -154,6 +164,9 @@ namespace SAMParty
 	// actMonster, once a second per monster: a member heads for the nearest exit while
 	// partyCarriesOn(); when the last one falls with every player down, the run ends.
 	void think(Entity* monster, Stat* myStats);
+	// SAMCombat's damage-multiplier hook, on a hit that can hurt: restarts the break-off clock
+	// of a member fighting while the run is carried (see think).
+	void landedHit(std::uint32_t attacker);
 	// The follower menu: true for a party member (no leadership gate on its orders). Works on
 	// a client too: the host sends the floor's party-member uids (SAMNet::Op::PartyFirst + 1).
 	bool takesOrdersFreely(Entity* follower);

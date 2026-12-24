@@ -101,11 +101,13 @@ extern "C" {
 #	include "sam_net.hpp"     // multiplayer contracts + the channel that carries a call to its player
 #	include "sam_value.hpp"   // P_PARTY: a table argument read once, in C++, for both runtimes
 #	include "sam_party.hpp"   // party members: sam_party_*
+#	include "sam_nametags.hpp"   // sam_set_monster_nametag
 #	include "sam_ally_items.hpp"   // gear on allies: sam_monster_*, sam_give_item_to_ally
 #	include "sam_lobby.hpp"   // lobby cards: sam_lobby_*
 #	include "sam_mp_inventory.hpp" // remote players' backpacks and spells, as the host mirrors them
 #	include "sam_mp_entities.hpp" // multiplayer: script-made entities, pinned props, terrain, gibs
 #	include "sam_mp_input.hpp" // keys, bound actions and client-raised events in multiplayer
+#	include "sam_colors.hpp"  // sam_set_entity_color
 #	include "magic/magic.hpp" // addSpell (grant a spell to a player)
 #	include "ui/MainMenu.hpp" // MainMenu::emptyBinding / hiddenBinding: the engine's "nothing here" binding texts
 #	include <cctype>
@@ -334,7 +336,9 @@ namespace
 	// Arguments 1..top for the far side, as [u8 count][values]. `dropFrom` (1-based, 0 = none)
 	// and everything after it is left out; `replaceArg` (1-based, 0 = none) is written as the
 	// integer `replaceValue` instead of what the script passed.
-	bool samLuaEncodeArgs(lua_State* Ls, int dropFrom, int replaceArg, long long replaceValue, std::string& out, std::string& err)
+	// `itemRowArg` (1-based, 0 = none), when that argument is a number, is written as the item row
+	// SAMUi::itemRowWire builds (shared with the JS runtime) instead of the uid.
+	bool samLuaEncodeArgs(lua_State* Ls, int dropFrom, int replaceArg, long long replaceValue, std::string& out, std::string& err, int itemRowArg = 0)
 	{
 		SAMNet::Writer w;
 		int top = lua_gettop(Ls);
@@ -344,6 +348,7 @@ namespace
 		for ( int i = 1; i <= top; ++i )
 		{
 			if ( i == replaceArg ) { w.u8(SAMNet::Tag::Int); w.i64(replaceValue); continue; }
+			if ( i == itemRowArg && lua_type(Ls, i) == LUA_TNUMBER ) { w.buf += SAMUi::itemRowWire((double)lua_tonumber(Ls, i)); continue; }
 			std::string why;
 			if ( !samLuaEncode(Ls, i, w, 0, why) ) { err = "argument " + std::to_string(i) + " is " + why; return false; }
 		}
@@ -546,7 +551,7 @@ namespace
 			case SAMNet::Route::Forward:
 			{
 				std::string args, err;
-				if ( !samLuaEncodeArgs(Ls, opt ? (int)c->arg : 0, remoteItem ? (int)c->arg : 0, (long long)ownerUid, args, err) )
+				if ( !samLuaEncodeArgs(Ls, opt ? (int)c->arg : 0, remoteItem ? (int)c->arg : 0, (long long)ownerUid, args, err, SAMUi::itemRowArgOf(name)) )
 				{
 					SAMNet::warnOnce(name + "|encode", name + ": cannot be sent to player " + std::to_string(d.player) + "'s machine: " + err + ".");
 					return samLuaPushRefusal(Ls, c->refusal, false);
@@ -579,14 +584,14 @@ namespace
 							continue;
 						}
 						std::string args, err;
-						if ( samLuaEncodeArgs(Ls, 0, (int)c->arg, p, args, err) ) { SAMNet::forwardCall(p, 'L', g_currentNs, name, args); }
+						if ( samLuaEncodeArgs(Ls, 0, (int)c->arg, p, args, err, SAMUi::itemRowArgOf(name)) ) { SAMNet::forwardCall(p, 'L', g_currentNs, name, args); }
 					}
 					lua_pushinteger(Ls, (lua_Integer)clientnum);
 					lua_replace(Ls, (int)c->arg);
 					return fn(Ls);
 				}
 				std::string args, err;
-				if ( samLuaEncodeArgs(Ls, opt ? (int)c->arg : 0, 0, 0, args, err) )
+				if ( samLuaEncodeArgs(Ls, opt ? (int)c->arg : 0, 0, 0, args, err, SAMUi::itemRowArgOf(name)) )
 				{
 					SAMNet::forwardCallToAll('L', g_currentNs, name, args, c->kind == SAMNet::Kind::All);
 				}
@@ -2496,6 +2501,21 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 	}
 #endif   // SAM_LUA_HAVE_BARONY: the three helpers above are only called under the guard
 
+	// sam_claim_use(target, modifier) -> bool. Call at top level: every machine records its own claim.
+	int lua_sam_claim_use(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const char* target = luaL_checkstring(Ls, 1);
+		const char* modifier = luaL_checkstring(Ls, 2);
+#ifdef SAM_LUA_HAVE_BARONY
+		lua_pushboolean(Ls, SAMMpInput::claimUse(target, modifier) ? 1 : 0);
+#else
+		(void)target; (void)modifier;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
 	// sam_register_action(id, label, default_key [, default_pad]) -> bool. One rebindable row in
 	// Settings > Controls > Bindings under the mod's name. The action's full name is "<ns>:<id>":
 	// what on_action_pressed carries in `action`, and what sam_is_action_held and
@@ -2666,7 +2686,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 
 	// sam_party_spawn(leader, spec) -> uid | nil. spec: { name, race, class, sex, appearance,
-	// tag, wait_at_exit, respawn, grow_like_class, carry_on, pickup }.
+	// tag, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, pickup }.
 	int lua_sam_party_spawn(lua_State* Ls)
 	{
 		SAMLogger::noteApiCall();
@@ -2684,6 +2704,62 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		(void)leader;
 		lua_pushnil(Ls); return 1;
 #endif
+	}
+
+	// sam_set_monster_nametag(uid [, opts]) -> boolean. opts: { color, font, glow, glow_size, glow_image, range, height, everyone }.
+	// The real work, refusals included, is SAMNametags::set, which the JS twin calls too.
+	int lua_sam_set_monster_nametag(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( !lua_isnoneornil(Ls, 2) && !samLuaToValue(Ls, 2, opts, why) ) { SAM_WARN("LUA", "sam_set_monster_nametag: the options hold " + why + "."); lua_pushboolean(Ls, 0); return 1; }
+		const bool ok = SAMNametags::set((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, opts, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_set_monster_nametag refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
+	// sam_clear_monster_nametag(uid) -> boolean. The vanilla tag comes back.
+	int lua_sam_clear_monster_nametag(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMNametags::clear((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_clear_monster_nametag refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
+	// sam_show_speech_bubble(player, uid, text) -> boolean. The real work is SAMNametags::speak.
+	int lua_sam_show_speech_bubble(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer player = luaL_checkinteger(Ls, 1);
+		const lua_Integer uid = luaL_checkinteger(Ls, 2);
+		const char* text = luaL_checkstring(Ls, 3);
+#ifdef SAM_LUA_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMNametags::speak((player >= 0 && player < MAXPLAYERS) ? (int)player : -1, (uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, text, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_show_speech_bubble refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)player; (void)uid; (void)text;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
 	}
 
 	// sam_party_is_member(uid) -> bool.
@@ -2775,6 +2851,23 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
+	// sam_monster_use_item(uid, item_uid, [slot]) -> { ok, reason, text }.
+	int lua_sam_monster_use_item(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+		const lua_Integer itemUid = luaL_checkinteger(Ls, 2);
+		const char* slot = luaL_optstring(Ls, 3, "");
+#ifdef SAM_LUA_HAVE_BARONY
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::useItem(id, item, slot)));
+#else
+		(void)uid; (void)itemUid; (void)slot;
+		lua_pushnil(Ls); return 1;
+#endif
+	}
+
 	// sam_monster_unequip_to_inventory(uid, slot) -> { ok, reason, text }.
 	int lua_sam_monster_unequip_to_inventory(lua_State* Ls)
 	{
@@ -2786,6 +2879,72 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::unequipToInventory(id, slot)));
 #else
 		(void)uid; (void)slot;
+		lua_pushnil(Ls); return 1;
+#endif
+	}
+
+	// sam_monster_lock_slot(uid, slot, locked) -> { ok, reason, text }, or nil without the flag.
+	int lua_sam_monster_lock_slot(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+		const char* slot = luaL_checkstring(Ls, 2);
+		bool locked = false;
+		if ( !samBoolReq(Ls, 3, "sam_monster_lock_slot", &locked) ) { lua_pushnil(Ls); return 1; }
+#ifdef SAM_LUA_HAVE_BARONY
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::lockSlot(id, slot, locked)));
+#else
+		(void)uid; (void)slot; (void)locked;
+		lua_pushnil(Ls); return 1;
+#endif
+	}
+
+	// sam_monster_keep_item(uid, item_uid, keep) -> { ok, reason, text }, or nil without the flag.
+	int lua_sam_monster_keep_item(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+		const lua_Integer itemUid = luaL_checkinteger(Ls, 2);
+		bool keep = false;
+		if ( !samBoolReq(Ls, 3, "sam_monster_keep_item", &keep) ) { lua_pushnil(Ls); return 1; }
+#ifdef SAM_LUA_HAVE_BARONY
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::keepItem(id, item, keep)));
+#else
+		(void)uid; (void)itemUid; (void)keep;
+		lua_pushnil(Ls); return 1;
+#endif
+	}
+
+	// sam_move_ally_item(uid, to_uid, item_uid, [count]) -> { ok, reason, text, item_uid }.
+	int lua_sam_move_ally_item(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+		const lua_Integer toUid = luaL_checkinteger(Ls, 2);
+		const lua_Integer itemUid = luaL_checkinteger(Ls, 3);
+		// nil is the whole stack; a number (or numeric string) is read as an integer, like JS; anything
+		// else is bad_count, the same answer JS gives.
+		bool countOk = true;
+		lua_Integer count = 0;
+		if ( !lua_isnoneornil(Ls, 4) )
+		{
+			// Range-checked as a number first (NaN or a huge value cast to an integer is undefined), and
+			// below 0 is bad_count, as in JS, never a part that rounds to the whole stack.
+			const lua_Number d = lua_tonumber(Ls, 4);
+			if ( lua_isnumber(Ls, 4) ) { count = (d == 0.0 || (d >= 1.0 && d < 32768.0)) ? (lua_Integer)d : -1; }
+			else { countOk = false; }
+		}
+#ifdef SAM_LUA_HAVE_BARONY
+		if ( !countOk ) { return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::Result{false, "bad_count", "That is not a number.", 0})); }
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t to = (toUid > 0 && toUid <= 0xFFFFFFFFLL) ? (std::uint32_t)toUid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::moveItem(id, to, item, (count < -1 || count > 0x7FFF) ? -1 : (int)count)));
+#else
+		(void)uid; (void)toUid; (void)itemUid; (void)count; (void)countOk;
 		lua_pushnil(Ls); return 1;
 #endif
 	}
@@ -2806,7 +2965,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			// Range-checked as a number first (NaN or a huge value cast to an integer is undefined), and
 			// below 0 is bad_count, as in JS, never a part that rounds to the whole stack.
 			const lua_Number d = lua_tonumber(Ls, 4);
-			if ( lua_isnumber(Ls, 4) ) { count = (d >= 0.0 && d < 32768.0) ? (lua_Integer)d : -1; }
+			if ( lua_isnumber(Ls, 4) ) { count = (d == 0.0 || (d >= 1.0 && d < 32768.0)) ? (lua_Integer)d : -1; }
 			else { countOk = false; }
 		}
 #ifdef SAM_LUA_HAVE_BARONY
@@ -2836,7 +2995,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			// Range-checked as a number first (NaN or a huge value cast to an integer is undefined), and
 			// below 0 is bad_count, as in JS, never a part that rounds to the whole stack.
 			const lua_Number d = lua_tonumber(Ls, 4);
-			if ( lua_isnumber(Ls, 4) ) { count = (d >= 0.0 && d < 32768.0) ? (lua_Integer)d : -1; }
+			if ( lua_isnumber(Ls, 4) ) { count = (d == 0.0 || (d >= 1.0 && d < 32768.0)) ? (lua_Integer)d : -1; }
 			else { countOk = false; }
 		}
 #ifdef SAM_LUA_HAVE_BARONY
@@ -2864,7 +3023,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
-	// sam_party_set_options(uid, { wait_at_exit, respawn, grow_like_class, carry_on, tag }) -> bool.
+	// sam_party_set_options(uid, { wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, tag }) -> bool.
 	int lua_sam_party_set_options(lua_State* Ls)
 	{
 		SAMLogger::noteApiCall();
@@ -3598,6 +3757,26 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		return 1;
 	}
 
+	// sam_hud_follower_image(id, uid, dx, dy, w, h, image [, 0xRRGGBBAA]) -> boolean. A picture on
+	// a follower's bar in Barony's ally list; dx, dy from the bar's top-left corner.
+	int lua_sam_hud_follower_image(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const char* id = luaL_checkstring(Ls, 1);
+		const lua_Integer uid = luaL_checkinteger(Ls, 2);
+		const int dx = (int)luaL_checkinteger(Ls, 3);
+		const int dy = (int)luaL_checkinteger(Ls, 4);
+		const int w = (int)luaL_checkinteger(Ls, 5);
+		const int h = (int)luaL_checkinteger(Ls, 6);
+		const char* img = luaL_checkstring(Ls, 7);
+		const Uint32 col = samHudColor(Ls, 8, makeColor(255, 255, 255, 255));
+		if ( uid <= 0 || uid > 0x7FFFFFFFLL ) { SAM_WARN("LUA", "sam_hud_follower_image: uid " + std::to_string((long long)uid) + " is not a creature's uid."); lua_pushboolean(Ls, 0); return 1; }
+		const std::string path = SAMImages::resolve(g_currentNs, img ? img : "");
+		if ( path.empty() ) { lua_pushboolean(Ls, 0); return 1; }
+		lua_pushboolean(Ls, SAMHud::followerImage(g_currentNs, id ? id : "", (unsigned int)uid, dx, dy, w, h, path, col) ? 1 : 0);
+		return 1;
+	}
+
 	// sam_hud_image(id, x, y, w, h, image [, 0xRRGGBBAA]) -> boolean
 	// A persistent picture in the script HUD. w/h of 0 means the picture's own size.
 	// The colour is MIXED with the art, so white (the default) leaves it untouched and the
@@ -3729,6 +3908,65 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		if ( path.empty() ) { lua_pushboolean(Ls, 0); return 1; }
 		lua_pushboolean(Ls, SAMUi::image(g_currentNs, panel ? panel : "", id ? id : "",
 			x, y, w, h, path, col) ? 1 : 0);
+		return 1;
+	}
+
+	// sam_ui_item_button(panel, id, x, y, w, h, item) -> boolean. `item` is an item uid (looked up
+	// here; one that names nothing is an empty slot), an inventory row (its six look fields), or nil.
+	int lua_sam_ui_item_button(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const char* panel = luaL_checkstring(Ls, 1);
+		const char* id = luaL_checkstring(Ls, 2);
+		const int x = (int)luaL_checkinteger(Ls, 3);
+		const int y = (int)luaL_checkinteger(Ls, 4);
+		const int w = (int)luaL_checkinteger(Ls, 5);
+		const int h = (int)luaL_checkinteger(Ls, 6);
+		SAMUi::ItemLook look;
+		if ( lua_istable(Ls, 7) )
+		{
+			auto num = [&](const char* k, int dflt)
+			{
+				lua_getfield(Ls, 7, k);
+				const int v = lua_isnumber(Ls, -1) ? (int)(long long)lua_tonumber(Ls, -1) : dflt;
+				lua_pop(Ls, 1);
+				return v;
+			};
+			look.type = num("type", -1);
+			look.appearance = num("appearance", 0);
+			look.beatitude = num("beatitude", 0);
+			look.status = num("status", 0);
+			look.count = num("count", 0);
+			lua_getfield(Ls, 7, "identified");
+			look.identified = lua_toboolean(Ls, -1) != 0;
+			lua_pop(Ls, 1);
+		}
+		else if ( !lua_isnoneornil(Ls, 7) )
+		{
+			const lua_Number u = luaL_checknumber(Ls, 7);
+			if ( u >= 1 && u <= 4294967295.0 ) { SAMUi::itemLookOfUid((std::uint32_t)u, look); }
+		}
+		lua_pushboolean(Ls, SAMUi::itemButton(g_currentNs, panel ? panel : "", id ? id : "",
+			x, y, w, h, look) ? 1 : 0);
+		return 1;
+	}
+
+	// sam_ui_item_button_style(panel, id, outline_rgba, corner_image) -> boolean. nil clears either.
+	int lua_sam_ui_item_button_style(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const char* panel = luaL_checkstring(Ls, 1);
+		const char* id = luaL_checkstring(Ls, 2);
+		const Uint32 outline = samHudColor(Ls, 3, 0);
+		std::string corner;
+		if ( !lua_isnoneornil(Ls, 4) )
+		{
+			const char* img = luaL_checkstring(Ls, 4);
+			corner = SAMImages::resolve(g_currentNs, img ? img : "");
+			if ( corner.empty() ) { lua_pushboolean(Ls, 0); return 1; }
+		}
+		lua_pushboolean(Ls, SAMUi::itemButtonStyle(g_currentNs, panel ? panel : "", id ? id : "",
+			outline, corner) ? 1 : 0);
 		return 1;
 	}
 
@@ -7097,6 +7335,60 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
+	// sam_set_entity_color(uid, 0xRRGGBBAA [, opts]) -> boolean. opts: { model, fire, mode }.
+	// The real work, refusals included, is SAMColors::set, which the JS twin calls too.
+	int lua_sam_set_entity_color(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+		const lua_Integer rgba = luaL_checkinteger(Ls, 2);
+#ifdef SAM_LUA_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( !lua_isnoneornil(Ls, 3) && !samLuaToValue(Ls, 3, opts, why) ) { SAM_WARN("LUA", "sam_set_entity_color: the options hold " + why + "."); lua_pushboolean(Ls, 0); return 1; }
+		const bool ok = SAMColors::set((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, (std::uint32_t)(rgba & 0xFFFFFFFFLL), opts, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_set_entity_color refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid; (void)rgba;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
+	// sam_clear_entity_color(uid) -> boolean. The entity's own look comes back.
+	int lua_sam_clear_entity_color(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMColors::clear((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_clear_entity_color refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
+	}
+
+	// sam_get_entity_color(uid) -> 0xRRGGBBAA, or nil when it has none.
+	int lua_sam_get_entity_color(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		std::uint32_t rgba = 0;
+		if ( SAMColors::get((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, rgba) ) { lua_pushinteger(Ls, (lua_Integer)rgba); }
+		else { lua_pushnil(Ls); }
+#else
+		(void)uid;
+		lua_pushnil(Ls);
+#endif
+		return 1;
+	}
+
 	// sam_set_entity_flag(uid, "FLAG", on) -> boolean
 	//
 	// PASSABLE for a decoration nobody should bump into, BLOCKSIGHT for a prop that should cast a
@@ -7347,6 +7639,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			lua_pushinteger(Ls, (lua_Integer)row.status);     lua_setfield(Ls, -2, "status");
 			lua_pushboolean(Ls, row.identified ? 1 : 0);      lua_setfield(Ls, -2, "identified");
 			lua_pushboolean(Ls, row.equipped ? 1 : 0);        lua_setfield(Ls, -2, "equipped");
+			lua_pushinteger(Ls, (lua_Integer)row.appearance); lua_setfield(Ls, -2, "appearance");
 			lua_rawseti(Ls, -2, idx++);
 		}
 		return 1;
@@ -9800,6 +10093,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		const long long uid = (long long)luaL_checkinteger(Ls, 1);
 		const long long tgt = (long long)luaL_checkinteger(Ls, 2);
 		const bool wasHit = samBoolArg(Ls, 3, false);
+		const bool attackNow = samBoolArg(Ls, 4, false);
 #ifdef SAM_LUA_HAVE_BARONY
 		if ( multiplayer == CLIENT )
 		{
@@ -9821,12 +10115,31 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			SAM_WARN("LUA", "sam_set_monster_target_uid: a monster cannot hunt itself.");
 			lua_pushboolean(Ls, 0); return 1;
 		}
-		e->monsterAcquireAttackTarget(*t, MONSTER_STATE_PATH, wasHit);
+		e->monsterAcquireAttackTarget(*t, attackNow ? MONSTER_STATE_ATTACK : MONSTER_STATE_PATH, wasHit);
 		lua_pushboolean(Ls, 1);
 		return 1;
 #else
-		(void)uid; (void)tgt; (void)wasHit; lua_pushboolean(Ls, 0); return 1;
+		(void)uid; (void)tgt; (void)wasHit; (void)attackNow; lua_pushboolean(Ls, 0); return 1;
 #endif
+	}
+
+	// sam_set_monster_tactics(uid, { keep_distance, approach_to, retreat_below } | nil) -> boolean.
+	int lua_sam_set_monster_tactics(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = luaL_checkinteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( !lua_isnoneornil(Ls, 2) && !samLuaToValue(Ls, 2, opts, why) ) { SAM_WARN("LUA", "sam_set_monster_tactics: the options hold " + why + "."); lua_pushboolean(Ls, 0); return 1; }
+		const bool ok = SAMMonsters::setTactics((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, opts, why);
+		if ( !ok ) { SAM_WARN("LUA", "sam_set_monster_tactics refused: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+#else
+		(void)uid;
+		lua_pushboolean(Ls, 0);
+#endif
+		return 1;
 	}
 
 	// sam_get_monster_target_uid(uid) -> the uid of whatever this monster is hunting, or 0.
@@ -11236,6 +11549,9 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_set_on_fire", lua_sam_set_on_fire);
 		samLuaRegister(L, "sam_get_entity_flag", lua_sam_get_entity_flag);
 		samLuaRegister(L, "sam_set_entity_flag", lua_sam_set_entity_flag);
+		samLuaRegister(L, "sam_set_entity_color", lua_sam_set_entity_color);
+		samLuaRegister(L, "sam_clear_entity_color", lua_sam_clear_entity_color);
+		samLuaRegister(L, "sam_get_entity_color", lua_sam_get_entity_color);
 		samLuaRegister(L, "sam_set_elevation", lua_sam_set_elevation);
 		samLuaRegister(L, "sam_set_visible", lua_sam_set_visible);
 		samLuaRegister(L, "sam_monster_equip", lua_sam_monster_equip);
@@ -11318,18 +11634,26 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_get_action_binding", lua_sam_get_action_binding);
 		// P_SETTINGS: a mod's own rows in the Bindings page and the General tab (sam_settings.cpp).
 		samLuaRegister(L, "sam_register_action", lua_sam_register_action);
+		samLuaRegister(L, "sam_claim_use", lua_sam_claim_use);
 		samLuaRegister(L, "sam_register_setting", lua_sam_register_setting);
 		samLuaRegister(L, "sam_get_setting", lua_sam_get_setting);
 		samLuaRegister(L, "sam_set_setting", lua_sam_set_setting);
 		samLuaRegister(L, "sam_list_settings", lua_sam_list_settings);
 		// P_PARTY: party members and lobby cards (sam_party.cpp, sam_lobby.cpp).
 		samLuaRegister(L, "sam_party_spawn", lua_sam_party_spawn);
+		samLuaRegister(L, "sam_set_monster_nametag", lua_sam_set_monster_nametag);
+		samLuaRegister(L, "sam_clear_monster_nametag", lua_sam_clear_monster_nametag);
+		samLuaRegister(L, "sam_show_speech_bubble", lua_sam_show_speech_bubble);
 		samLuaRegister(L, "sam_party_is_member", lua_sam_party_is_member);
 		samLuaRegister(L, "sam_get_follower_leader", lua_sam_get_follower_leader);
 		samLuaRegister(L, "sam_monster_get_inventory", lua_sam_monster_get_inventory);
 		samLuaRegister(L, "sam_monster_can_equip", lua_sam_monster_can_equip);
 		samLuaRegister(L, "sam_monster_equip_item", lua_sam_monster_equip_item);
+		samLuaRegister(L, "sam_monster_use_item", lua_sam_monster_use_item);
 		samLuaRegister(L, "sam_monster_unequip_to_inventory", lua_sam_monster_unequip_to_inventory);
+		samLuaRegister(L, "sam_monster_lock_slot", lua_sam_monster_lock_slot);
+		samLuaRegister(L, "sam_monster_keep_item", lua_sam_monster_keep_item);
+		samLuaRegister(L, "sam_move_ally_item", lua_sam_move_ally_item);
 		samLuaRegister(L, "sam_give_item_to_ally", lua_sam_give_item_to_ally);
 		samLuaRegister(L, "sam_take_item_from_ally", lua_sam_take_item_from_ally);
 		samLuaRegister(L, "sam_party_get_info", lua_sam_party_get_info);
@@ -11389,6 +11713,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_show_image_at", lua_sam_show_image_at);
 		samLuaRegister(L, "sam_hide_image", lua_sam_hide_image);
 		samLuaRegister(L, "sam_hud_image", lua_sam_hud_image);
+		samLuaRegister(L, "sam_hud_follower_image", lua_sam_hud_follower_image);
 		samLuaRegister(L, "sam_get_image_size", lua_sam_get_image_size);
 		// v1.11.0 -- interactive panels.
 		samLuaRegister(L, "sam_ui_open", lua_sam_ui_open);
@@ -11397,6 +11722,8 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_ui_clear", lua_sam_ui_clear);
 		samLuaRegister(L, "sam_ui_label", lua_sam_ui_label);
 		samLuaRegister(L, "sam_ui_button", lua_sam_ui_button);
+		samLuaRegister(L, "sam_ui_item_button", lua_sam_ui_item_button);
+		samLuaRegister(L, "sam_ui_item_button_style", lua_sam_ui_item_button_style);
 		samLuaRegister(L, "sam_ui_image", lua_sam_ui_image);
 		samLuaRegister(L, "sam_ui_list", lua_sam_ui_list);
 		samLuaRegister(L, "sam_ui_list_add", lua_sam_ui_list_add);
@@ -11516,6 +11843,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_set_parry", lua_sam_set_parry);
 		samLuaRegister(L, "sam_get_monster_target_uid", lua_sam_get_monster_target_uid);
 		samLuaRegister(L, "sam_set_monster_target_uid", lua_sam_set_monster_target_uid);
+		samLuaRegister(L, "sam_set_monster_tactics", lua_sam_set_monster_tactics);
 		samLuaRegister(L, "sam_clear_monster_target", lua_sam_clear_monster_target);
 		samLuaRegister(L, "sam_alert_allies", lua_sam_alert_allies);
 		samLuaRegister(L, "sam_break_armor", lua_sam_break_armor);
@@ -12419,6 +12747,7 @@ namespace SAMLua
 	void dispatchTick(long long tickCount)
 	{
 		if ( !L ) { return; }
+		SAMTest::onGameTick();   // -samtestescape counts game ticks here, as a mod's on_tick does
 		if ( !luaHasHeadroom("on_tick handlers") ) { return; }
 		const std::string savedNs = g_currentNs;
 		for ( auto& s : g_scripts )

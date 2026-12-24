@@ -19,6 +19,7 @@
 #include "sam_races.hpp"
 #include "sam_catalog.hpp"
 #include "sam_net.hpp"
+#include "sam_monsters.hpp"   // orderOf, orderedTarget
 
 #include "main.hpp"
 #include "game.hpp"
@@ -466,6 +467,10 @@ namespace
 	// A carry_on member stands and every machine can follow a run that goes on.
 	bool canCarry() { return membersStanding(nullptr) > 0 && !stockPeerHere(); }
 	std::map<std::uint32_t, std::uint32_t> g_heading;   // host: member uid -> the exit it is walking to
+	std::map<std::uint32_t, std::pair<Uint32, Uint32>> g_lastHit;   // host: member uid -> { its foe, tick of its last landed hit or of the fight's start }
+	constexpr Uint32 BREAK_OFF_TICKS = TICKS_PER_SECOND * 10;   // that long without landing a hit: it cannot win this fight
+	std::map<std::uint32_t, Uint32> g_noExitSince;   // host: member uid -> first tick it had no exit it could reach
+	constexpr Uint32 NO_EXIT_TICKS = TICKS_PER_SECOND * 20;   // then it is moved to the nearest exit (move_to_exit)
 	std::map<Uint32, Uint32> g_carryWait;   // host: exit uid -> tick a carrying member first waited there
 	constexpr Uint32 CARRY_WAIT_TICKS = TICKS_PER_SECOND * 20;   // then it goes without the stragglers
 	std::vector<std::uint32_t> g_netMembers;   // client: the party members on this floor, by uid (sorted)
@@ -588,6 +593,8 @@ namespace
 	void carryClear()
 	{
 		g_heading.clear();
+		g_lastHit.clear();
+		g_noExitSince.clear();
 		g_netCarry = CARRY_NONE;
 		g_sentCarry = CARRY_NONE;
 		g_wiped = false;
@@ -666,6 +673,9 @@ namespace
 		v.set("respawn", SamValue::boolean((f & SAMParty::FLAG_RESPAWN) != 0));
 		v.set("grow_like_class", SamValue::boolean((f & SAMParty::FLAG_GROW_LIKE_CLASS) != 0));
 		v.set("carry_on", SamValue::boolean((f & SAMParty::FLAG_CARRY_ON) != 0));
+		v.set("move_to_exit", SamValue::boolean((f & SAMParty::FLAG_NO_MOVE_TO_EXIT) == 0));
+		v.set("order", SamValue::string(e ? SAMMonsters::orderOf(e) : "follow"));
+		v.set("ordered_target", SamValue::integer(e ? SAMMonsters::orderedTarget(e) : 0));
 		return v;
 	}
 
@@ -675,11 +685,11 @@ namespace
 		return (e && SAMParty::isMember(e)) ? e : nullptr;
 	}
 
-	bool readFlagOption(const SamValue& spec, const char* key, std::uint32_t bit, std::uint32_t& f, std::string* why)
+	bool readFlagOption(const SamValue& spec, const char* key, std::uint32_t bit, std::uint32_t& f, std::string* why, bool inverted = false)
 	{
 		if ( spec.wrongType(key, SamValue::Type::Bool) ) { say(why, std::string(key) + " must be true or false"); return false; }
 		const SamValue* v = spec.get(key);
-		if ( v && !v->isNil() ) { f = spec.flag(key, false) ? (f | bit) : (f & ~bit); }
+		if ( v && !v->isNil() ) { f = spec.flag(key, false) != inverted ? (f | bit) : (f & ~bit); }
 		return true;
 	}
 
@@ -768,7 +778,8 @@ namespace SAMParty
 		if ( !readFlagOption(spec, "wait_at_exit", FLAG_WAIT_AT_EXIT, f, why)
 			|| !readFlagOption(spec, "respawn", FLAG_RESPAWN, f, why)
 			|| !readFlagOption(spec, "grow_like_class", FLAG_GROW_LIKE_CLASS, f, why)
-			|| !readFlagOption(spec, "carry_on", FLAG_CARRY_ON, f, why) )
+			|| !readFlagOption(spec, "carry_on", FLAG_CARRY_ON, f, why)
+			|| !readFlagOption(spec, "move_to_exit", FLAG_NO_MOVE_TO_EXIT, f, why, true) )
 		{
 			return 0;
 		}
@@ -861,7 +872,7 @@ namespace SAMParty
 		if ( multiplayer == CLIENT ) { say(why, "party members are the host's"); return false; }
 		Entity* e = memberEntity(uid);
 		if ( !e ) { say(why, "uid " + std::to_string(uid) + " is not a party member on this floor"); return false; }
-		if ( !options.isMap() ) { say(why, "the second argument must be a table { wait_at_exit, respawn, grow_like_class, carry_on, tag }"); return false; }
+		if ( !options.isMap() ) { say(why, "the second argument must be a table { wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, tag }"); return false; }
 		Stat* s = e->getStats();
 		std::uint32_t f = flags(s);
 		std::string tag = attr(s, ATTR_TAG);
@@ -869,6 +880,7 @@ namespace SAMParty
 			|| !readFlagOption(options, "respawn", FLAG_RESPAWN, f, why)
 			|| !readFlagOption(options, "grow_like_class", FLAG_GROW_LIKE_CLASS, f, why)
 			|| !readFlagOption(options, "carry_on", FLAG_CARRY_ON, f, why)
+			|| !readFlagOption(options, "move_to_exit", FLAG_NO_MOVE_TO_EXIT, f, why, true)
 			|| !readTag(options, tag, why) )
 		{
 			return false;
@@ -979,6 +991,14 @@ namespace SAMParty
 		return isCharacterValidFromDLC(player, classNum, raceNum, 0) == VALID_OK_CHARACTER ? 1 : 0;
 	}
 
+	bool resolveChoice(const std::string& race, const std::string& cls, int& raceNum, int& classNum)
+	{
+		const SamValue r = SamValue::string(race), c = SamValue::string(cls);
+		raceNum = resolveRace(&r);
+		classNum = resolveClass(&c);
+		return raceNum >= 0 && classNum >= 0;
+	}
+
 	std::string randomName(const std::string& sex)
 	{
 		const std::string s = lower(sex);
@@ -1086,6 +1106,8 @@ namespace SAMParty
 		g_exitTries.clear();
 		g_exitSince.clear();
 		g_heading.clear();
+		g_lastHit.clear();
+		g_noExitSince.clear();
 		g_carryWait.clear();
 		if ( multiplayer == CLIENT ) { return; }
 		std::vector<Fallen> waiting;
@@ -1121,6 +1143,27 @@ namespace SAMParty
 			if ( !said.empty() ) { messagePlayer(lead, MESSAGE_HINT, "%s", said.c_str()); }
 		}
 		g_fallen.swap(waiting);   // the rest are owned by their new monsters now
+	}
+
+	void keepWaiting(Stat* s, int leader)
+	{
+		if ( !s ) { return; }
+		if ( multiplayer == CLIENT ) { delete s; return; }
+		s->leader_uid = 0;
+		g_fallen.push_back(Fallen{ s, leader < 0 ? 0 : leader });
+	}
+
+	std::vector<Stat*> waitingFor(int p)
+	{
+		std::vector<Stat*> out;
+		if ( multiplayer == CLIENT ) { return out; }
+		for ( const Fallen& fl : g_fallen )
+		{
+			// the save's own test for which players it keeps (SaveGameInfo::populate)
+			const bool saved = !client_disconnected[fl.leader] || players[fl.leader]->was_connected_to_game;
+			if ( (saved ? fl.leader : 0) == p ) { out.push_back(fl.stats); }
+		}
+		return out;
 	}
 
 	bool exitsMayClose(Entity* exitEntity, int player)
@@ -1225,7 +1268,22 @@ namespace SAMParty
 		rehomeOrphans();
 		if ( anyPlayerStanding() ) { g_carried = false; g_wiped = false; g_goneTicks = 0; return; }   // a floor later, or a restart
 		if ( g_wiped ) { return; }
-		if ( canCarry() ) { g_carried = true; g_goneTicks = 0; return; }
+		if ( canCarry() )
+		{
+			g_carried = true;
+			g_goneTicks = 0;
+			// A member that broke off a fight is kept out of it on every tick, not only when it thinks
+			// once a second: the foe's next blow would otherwise pull it straight back in.
+			for ( const auto& f : g_lastHit )
+			{
+				Entity* m = uidToEntity(f.first);
+				if ( !m || !f.second.first || m->monsterTarget != f.second.first || ticks - f.second.second < BREAK_OFF_TICKS ) { continue; }
+				m->monsterReleaseAttackTarget();
+				m->monsterState = MONSTER_STATE_WAIT;   // not "on its way", so think plans the walk to the exit again now
+				think(m, m->getStats());
+			}
+			return;
+		}
 		if ( !g_carried ) { return; }
 		// The members that carried the run are gone and none of them died on the way (a mod
 		// removed them, or they were swept off the floor). Wait a moment in case a floor change is
@@ -1260,8 +1318,17 @@ namespace SAMParty
 	{
 		if ( multiplayer == CLIENT || !memberStanding(monster) ) { return; }
 		const std::uint32_t me = monster->getUID();
-		if ( !partyCarriesOn() ) { g_heading.erase(me); return; }
-		if ( monster->monsterState == MONSTER_STATE_ATTACK ) { return; }   // finish the fight first
+		if ( !partyCarriesOn() ) { g_heading.erase(me); g_lastHit.erase(me); g_noExitSince.erase(me); return; }
+		if ( monster->monsterState == MONSTER_STATE_ATTACK )
+		{
+			// Finish the fight first, unless it has gone BREAK_OFF_TICKS without landing a hit
+			// (landedHit restarts the clock): a foe it cannot reach or hurt would hold it forever.
+			// Only a new foe starts a new clock: the old one catching up again does not.
+			auto& fight = g_lastHit[me];
+			if ( monster->monsterTarget && monster->monsterTarget != fight.first ) { fight = { monster->monsterTarget, ticks }; }
+			if ( ticks - fight.second < BREAK_OFF_TICKS ) { return; }
+			monster->monsterReleaseAttackTarget();
+		}
 
 		// The exit it is already walking to, while it still is and it is not time to re-plan.
 		auto it = g_heading.find(me);
@@ -1303,6 +1370,7 @@ namespace SAMParty
 			if ( std::sqrt(std::pow(e->x - monster->x, 2) + std::pow(e->y - monster->y, 2)) <= TOUCHRANGE / 2 )
 			{
 				g_heading[me] = e->getUID();
+				g_noExitSince.erase(me);
 				return;
 			}
 			if ( monster->monsterSetPathToLocation((int)(e->x / 16), (int)(e->y / 16), 1,
@@ -1312,10 +1380,33 @@ namespace SAMParty
 				monster->monsterAllyState = ALLY_STATE_MOVETO;
 				serverUpdateEntitySkill(monster, 0);
 				g_heading[me] = e->getUID();
+				g_noExitSince.erase(me);
 				return;
 			}
 		}
 		g_heading.erase(me);   // no exit it can reach from here: try again next second
+		// After NO_EXIT_TICKS of that (a locked door, a sealed room), rather than stall the run for
+		// good, it is placed at the nearest exit by straight distance, unless its mod said no.
+		const Uint32 since = g_noExitSince.emplace(me, ticks).first->second;
+		if ( ticks - since < NO_EXIT_TICKS || (flags(s) & FLAG_NO_MOVE_TO_EXIT) ) { return; }
+		Entity* nearest = nullptr;
+		for ( const auto& ex : exits )
+		{
+			if ( !nearest || std::pow(ex.second->x - monster->x, 2) + std::pow(ex.second->y - monster->y, 2)
+				< std::pow(nearest->x - monster->x, 2) + std::pow(nearest->y - monster->y, 2) ) { nearest = ex.second; }
+		}
+		if ( !nearest ) { return; }
+		// On the exit's tile, else a free one beside it (the engine's teleport, which refuses a blocked tile).
+		if ( !monster->teleport((int)(nearest->x / 16), (int)(nearest->y / 16)) && !monster->teleportAroundEntity(nearest, 1) ) { return; }
+		g_noExitSince.erase(me);
+		g_heading[me] = nearest->getUID();
+		tell(std::string(s->name) + " finds another way to the exit.");
+	}
+
+	void landedHit(std::uint32_t attacker)
+	{
+		auto it = g_lastHit.find(attacker);   // only members fighting while the run is carried are in it
+		if ( it != g_lastHit.end() ) { it->second.second = ticks; }
 	}
 
 	bool levelUpLikePlayer(Entity* monster, Stat* s, int increasestat[3])

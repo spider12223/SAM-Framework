@@ -96,11 +96,13 @@ extern "C" {
 #	include "sam_net.hpp"     // multiplayer contracts + the channel that carries a call to its player
 #	include "sam_value.hpp"   // P_PARTY: a table argument read once, in C++, for both runtimes
 #	include "sam_party.hpp"   // party members: sam_party_*
+#	include "sam_nametags.hpp"   // sam_set_monster_nametag
 #	include "sam_ally_items.hpp"   // gear on allies: sam_monster_*, sam_give_item_to_ally
 #	include "sam_lobby.hpp"   // lobby cards: sam_lobby_*
 #	include "sam_mp_inventory.hpp" // remote players' backpacks and spells, as the host mirrors them
 #	include "sam_mp_entities.hpp" // multiplayer: script-made entities, pinned props, terrain, gibs
 #	include "sam_mp_input.hpp" // keys, bound actions and client-raised events in multiplayer
+#	include "sam_colors.hpp"  // sam_set_entity_color
 #	include "magic/magic.hpp" // addSpell (grant a spell to a player)
 #	include <cctype>
 #endif
@@ -294,8 +296,8 @@ namespace
 		return JS_UNDEFINED;
 	}
 
-	// See samLuaEncodeArgs.
-	bool samJsEncodeArgs(JSContext* ctx, int argc, JSValueConst* argv, int dropFrom, int replaceArg, long long replaceValue, std::string& out, std::string& err)
+	// See samLuaEncodeArgs; `itemRowArg` is written as SAMUi::itemRowWire builds it, the same bytes.
+	bool samJsEncodeArgs(JSContext* ctx, int argc, JSValueConst* argv, int dropFrom, int replaceArg, long long replaceValue, std::string& out, std::string& err, int itemRowArg = 0)
 	{
 		SAMNet::Writer w;
 		int top = argc;
@@ -305,6 +307,13 @@ namespace
 		for ( int i = 1; i <= top; ++i )
 		{
 			if ( i == replaceArg ) { w.u8(SAMNet::Tag::Int); w.i64(replaceValue); continue; }
+			if ( i == itemRowArg && JS_IsNumber(argv[i - 1]) )
+			{
+				double u = 0.0;
+				JS_ToFloat64(ctx, &u, argv[i - 1]);
+				w.buf += SAMUi::itemRowWire(u);
+				continue;
+			}
 			std::string why;
 			if ( !samJsEncode(ctx, argv[i - 1], w, 0, why) ) { err = "argument " + std::to_string(i) + " is " + why; return false; }
 		}
@@ -486,7 +495,7 @@ namespace
 			case SAMNet::Route::Forward:
 			{
 				std::string args, err;
-				if ( !samJsEncodeArgs(ctx, argc, argv, opt ? (int)c->arg : 0, remoteItem ? (int)c->arg : 0, (long long)ownerUid, args, err) )
+				if ( !samJsEncodeArgs(ctx, argc, argv, opt ? (int)c->arg : 0, remoteItem ? (int)c->arg : 0, (long long)ownerUid, args, err, SAMUi::itemRowArgOf(name)) )
 				{
 					SAMNet::warnOnce(name + "|encode", name + ": cannot be sent to player " + std::to_string(d.player) + "'s machine: " + err + ".");
 					return samJsRefusal(ctx, c->refusal, false);
@@ -514,7 +523,7 @@ namespace
 							continue;
 						}
 						std::string args, err;
-						if ( samJsEncodeArgs(ctx, argc, argv, 0, (int)c->arg, p, args, err) ) { SAMNet::forwardCall(p, 'J', g_currentNs, name, args); }
+						if ( samJsEncodeArgs(ctx, argc, argv, 0, (int)c->arg, p, args, err, SAMUi::itemRowArgOf(name)) ) { SAMNet::forwardCall(p, 'J', g_currentNs, name, args); }
 					}
 					// This machine runs it for its own player: the same arguments with the
 					// player swapped for ours.
@@ -523,7 +532,7 @@ namespace
 					return fn(ctx, this_val, argc, mine.data());
 				}
 				std::string args, err;
-				if ( samJsEncodeArgs(ctx, argc, argv, opt ? (int)c->arg : 0, 0, 0, args, err) )
+				if ( samJsEncodeArgs(ctx, argc, argv, opt ? (int)c->arg : 0, 0, 0, args, err, SAMUi::itemRowArgOf(name)) )
 				{
 					SAMNet::forwardCallToAll('J', g_currentNs, name, args, c->kind == SAMNet::Kind::All);
 				}
@@ -3970,6 +3979,7 @@ namespace
 			JS_SetPropertyStr(ctx, o, "status", JS_NewInt32(ctx, (int32_t)row.status));
 			JS_SetPropertyStr(ctx, o, "identified", JS_NewBool(ctx, row.identified ? 1 : 0));
 			JS_SetPropertyStr(ctx, o, "equipped", JS_NewBool(ctx, row.equipped ? 1 : 0));
+			JS_SetPropertyStr(ctx, o, "appearance", JS_NewInt64(ctx, (int64_t)row.appearance));
 			JS_SetPropertyUint32(ctx, arr, idx++, o);
 		}
 		return arr;
@@ -4377,6 +4387,27 @@ namespace
 		return SAMImages::hide(player) ? JS_TRUE : JS_FALSE;
 	}
 
+	// sam_hud_follower_image(id, uid, dx, dy, w, h, image [, 0xRRGGBBAA]) -> boolean. See the Lua twin.
+	JSValue js_sam_hud_follower_image(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		if ( argc < 7 ) { return JS_FALSE; }
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &uid, "sam_hud_follower_image") ) { return JS_FALSE; }
+		if ( uid <= 0 || uid > 0x7FFFFFFFLL ) { SAM_WARN("JS", "sam_hud_follower_image: uid " + std::to_string((long long)uid) + " is not a creature's uid."); return JS_FALSE; }
+		const char* id = JS_ToCString(ctx, argv[0]);
+		int32_t dx = 0, dy = 0, w = 0, h = 0;
+		JS_ToInt32(ctx, &dx, argv[2]); JS_ToInt32(ctx, &dy, argv[3]);
+		JS_ToInt32(ctx, &w, argv[4]); JS_ToInt32(ctx, &h, argv[5]);
+		const char* img = JS_ToCString(ctx, argv[6]);
+		const Uint32 col = samHudColorJS(ctx, argc, argv, 7, makeColor(255, 255, 255, 255));
+		const std::string path = SAMImages::resolve(g_currentNs, img ? img : "");
+		const bool ok = !path.empty() && SAMHud::followerImage(g_currentNs, id ? id : "", (unsigned int)uid, dx, dy, w, h, path, col);
+		if ( id ) { JS_FreeCString(ctx, id); }
+		if ( img ) { JS_FreeCString(ctx, img); }
+		return ok ? JS_TRUE : JS_FALSE;
+	}
+
 	// sam_hud_image(id, x, y, w, h, image [, 0xRRGGBBAA]) -> boolean
 	JSValue js_sam_hud_image(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -4501,6 +4532,69 @@ namespace
 		if ( id ) { JS_FreeCString(ctx, id); }
 		if ( img ) { JS_FreeCString(ctx, img); }
 		return ok ? JS_TRUE : JS_FALSE;
+	}
+
+	// sam_ui_item_button(panel, id, x, y, w, h, item): the Lua twin's rules. `item` is a uid, an
+	// inventory row, or undefined/null (an empty slot).
+	JSValue js_sam_ui_item_button(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		if ( argc < 6 ) { return JS_FALSE; }
+		std::string panel, id;
+		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_ui_item_button", &panel) ) { return JS_FALSE; }
+		if ( !samJsReqStr(ctx, argc, argv, 1, "sam_ui_item_button", &id) ) { return JS_FALSE; }
+		int32_t x = 0, y = 0, w = 0, h = 0;
+		JS_ToInt32(ctx, &x, argv[2]); JS_ToInt32(ctx, &y, argv[3]);
+		JS_ToInt32(ctx, &w, argv[4]); JS_ToInt32(ctx, &h, argv[5]);
+		SAMUi::ItemLook look;
+		if ( samHasArg(argc, argv, 6) )
+		{
+			if ( JS_IsObject(argv[6]) )
+			{
+				auto num = [&](const char* k, int dflt)
+				{
+					JSValue v = JS_GetPropertyStr(ctx, argv[6], k);
+					double d = 0.0;
+					const int r = samJsNum(ctx, v, &d) ? (int)(long long)d : dflt;
+					JS_FreeValue(ctx, v);
+					return r;
+				};
+				look.type = num("type", -1);
+				look.appearance = num("appearance", 0);
+				look.beatitude = num("beatitude", 0);
+				look.status = num("status", 0);
+				look.count = num("count", 0);
+				JSValue idf = JS_GetPropertyStr(ctx, argv[6], "identified");
+				look.identified = JS_ToBool(ctx, idf) > 0;
+				JS_FreeValue(ctx, idf);
+			}
+			else
+			{
+				double u = 0.0;
+				if ( !samJsNum(ctx, argv[6], &u) ) { return JS_FALSE; }
+				if ( u >= 1 && u <= 4294967295.0 ) { SAMUi::itemLookOfUid((std::uint32_t)u, look); }
+			}
+		}
+		return SAMUi::itemButton(g_currentNs, panel, id, x, y, w, h, look) ? JS_TRUE : JS_FALSE;
+	}
+
+	// sam_ui_item_button_style(panel, id, outline_rgba, corner_image): undefined/null clears either.
+	JSValue js_sam_ui_item_button_style(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		std::string panel, id;
+		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_ui_item_button_style", &panel) ) { return JS_FALSE; }
+		if ( !samJsReqStr(ctx, argc, argv, 1, "sam_ui_item_button_style", &id) ) { return JS_FALSE; }
+		const Uint32 outline = samHudColorJS(ctx, argc, argv, 2, 0);
+		std::string corner;
+		if ( samHasArg(argc, argv, 3) )
+		{
+			const char* img = JS_ToCString(ctx, argv[3]);
+			corner = SAMImages::resolve(g_currentNs, img ? img : "");
+			if ( img ) { JS_FreeCString(ctx, img); }
+			if ( corner.empty() ) { return JS_FALSE; }
+		}
+		return SAMUi::itemButtonStyle(g_currentNs, panel, id, outline, corner) ? JS_TRUE : JS_FALSE;
 	}
 
 	JSValue js_sam_ui_list(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
@@ -6599,6 +6693,20 @@ namespace
 		return out;
 	}
 
+	// sam_claim_use(target, modifier) -> bool. Lua twin.
+	JSValue js_sam_claim_use(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		std::string target, modifier;
+		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_claim_use", &target) ) { return JS_FALSE; }
+		if ( !samJsReqStr(ctx, argc, argv, 1, "sam_claim_use", &modifier) ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		return JS_NewBool(ctx, SAMMpInput::claimUse(target, modifier));
+#else
+		return JS_FALSE;
+#endif
+	}
+
 	// sam_register_action(id, label, default_key [, default_pad]) -> bool. JS twin.
 	JSValue js_sam_register_action(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -6742,6 +6850,57 @@ namespace
 	}
 #endif
 
+	// sam_set_entity_color(uid, 0xRRGGBBAA [, opts]) -> boolean. See the Lua twin.
+	JSValue js_sam_set_entity_color(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		double rgba = 0.0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_entity_color") ) { return JS_FALSE; }
+		if ( !samJsReqF64(ctx, argc, argv, 1, &rgba, "sam_set_entity_color") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( samHasArg(argc, argv, 2) && !samJsToValue(ctx, argv[2], opts, why) ) { SAM_WARN("JS", "sam_set_entity_color: the options hold " + why + "."); return JS_FALSE; }
+		const bool ok = SAMColors::set((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, (std::uint32_t)((int64_t)rgba & 0xFFFFFFFFLL), opts, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_set_entity_color refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
+	// sam_clear_entity_color(uid) -> boolean. See the Lua twin.
+	JSValue js_sam_clear_entity_color(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_clear_entity_color") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMColors::clear((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_clear_entity_color refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
+	// sam_get_entity_color(uid) -> 0xRRGGBBAA, or null when it has none. See the Lua twin.
+	JSValue js_sam_get_entity_color(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_get_entity_color") ) { return JS_NULL; }
+#ifdef SAM_JS_HAVE_BARONY
+		std::uint32_t rgba = 0;
+		if ( SAMColors::get((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, rgba) ) { return JS_NewInt64(ctx, (int64_t)rgba); }
+		return JS_NULL;
+#else
+		return JS_NULL;
+#endif
+	}
+
 	// sam_party_spawn(leader, spec) -> uid | undefined.
 	JSValue js_sam_party_spawn(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -6758,6 +6917,60 @@ namespace
 		return JS_NewInt64(ctx, (int64_t)uid);
 #else
 		return JS_UNDEFINED;
+#endif
+	}
+
+	// sam_set_monster_nametag(uid [, opts]) -> boolean. See the Lua twin.
+	JSValue js_sam_set_monster_nametag(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_monster_nametag") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( samHasArg(argc, argv, 1) && !samJsToValue(ctx, argv[1], opts, why) ) { SAM_WARN("JS", "sam_set_monster_nametag: the options hold " + why + "."); return JS_FALSE; }
+		const bool ok = SAMNametags::set((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, opts, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_set_monster_nametag refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
+	// sam_clear_monster_nametag(uid) -> boolean. See the Lua twin.
+	JSValue js_sam_clear_monster_nametag(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_clear_monster_nametag") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMNametags::clear((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_clear_monster_nametag refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
+	// sam_show_speech_bubble(player, uid, text) -> boolean. See the Lua twin.
+	JSValue js_sam_show_speech_bubble(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int32_t player = -1;
+		int64_t uid = 0;
+		if ( !samJsReqI32(ctx, argc, argv, 0, &player, "sam_show_speech_bubble") ) { return JS_FALSE; }
+		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &uid, "sam_show_speech_bubble") ) { return JS_FALSE; }
+		std::string text;
+		if ( !samJsReqStr(ctx, argc, argv, 2, "sam_show_speech_bubble", &text) ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		std::string why;
+		const bool ok = SAMNametags::speak(player, (uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, text, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_show_speech_bubble refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
 #endif
 	}
 
@@ -6862,6 +7075,24 @@ namespace
 #endif
 	}
 
+	// sam_monster_use_item(uid, item_uid, [slot]) -> { ok, reason, text } | undefined.
+	JSValue js_sam_monster_use_item(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0, itemUid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_monster_use_item") ) { return JS_UNDEFINED; }
+		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &itemUid, "sam_monster_use_item") ) { return JS_UNDEFINED; }
+		std::string slot;
+		if ( samHasArg(argc, argv, 2) && !samJsReqStr(ctx, argc, argv, 2, "sam_monster_use_item", &slot) ) { return JS_UNDEFINED; }
+#ifdef SAM_JS_HAVE_BARONY
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::useItem(id, item, slot)));
+#else
+		return JS_UNDEFINED;
+#endif
+	}
+
 	// sam_monster_unequip_to_inventory(uid, slot) -> { ok, reason, text } | undefined.
 	JSValue js_sam_monster_unequip_to_inventory(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
@@ -6873,6 +7104,69 @@ namespace
 #ifdef SAM_JS_HAVE_BARONY
 		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
 		return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::unequipToInventory(id, slot)));
+#else
+		return JS_UNDEFINED;
+#endif
+	}
+
+	// sam_monster_lock_slot(uid, slot, locked) -> { ok, reason, text } | undefined without the flag.
+	JSValue js_sam_monster_lock_slot(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		std::string slot;
+		bool locked = false;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_monster_lock_slot") ) { return JS_UNDEFINED; }
+		if ( !samJsReqStr(ctx, argc, argv, 1, "sam_monster_lock_slot", &slot) ) { return JS_UNDEFINED; }
+		if ( !samBoolReqJs(ctx, argc, argv, 2, "sam_monster_lock_slot", &locked) ) { return JS_UNDEFINED; }
+#ifdef SAM_JS_HAVE_BARONY
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::lockSlot(id, slot, locked)));
+#else
+		return JS_UNDEFINED;
+#endif
+	}
+
+	// sam_monster_keep_item(uid, item_uid, keep) -> { ok, reason, text } | undefined without the flag.
+	JSValue js_sam_monster_keep_item(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0, itemUid = 0;
+		bool keep = false;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_monster_keep_item") ) { return JS_UNDEFINED; }
+		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &itemUid, "sam_monster_keep_item") ) { return JS_UNDEFINED; }
+		if ( !samBoolReqJs(ctx, argc, argv, 2, "sam_monster_keep_item", &keep) ) { return JS_UNDEFINED; }
+#ifdef SAM_JS_HAVE_BARONY
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::keepItem(id, item, keep)));
+#else
+		return JS_UNDEFINED;
+#endif
+	}
+
+	// sam_move_ally_item(uid, to_uid, item_uid, [count]) -> { ok, reason, text, item_uid } | undefined.
+	JSValue js_sam_move_ally_item(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0, toUid = 0, itemUid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_move_ally_item") ) { return JS_UNDEFINED; }
+		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &toUid, "sam_move_ally_item") ) { return JS_UNDEFINED; }
+		if ( !samJsReqI32Wide(ctx, argc, argv, 2, &itemUid, "sam_move_ally_item") ) { return JS_UNDEFINED; }
+#ifdef SAM_JS_HAVE_BARONY
+		// undefined and null mean "the whole stack", like a missing count in Lua. A count that is
+		// there but is not a number is refused rather than read as the whole stack.
+		int64_t count = 0;
+		if ( samHasArg(argc, argv, 3) )
+		{
+			double d = 0.0;
+			if ( !samJsNum(ctx, argv[3], &d) ) { return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::Result{false, "bad_count", "That is not a number.", 0})); }
+			count = (d == 0.0 || d >= 1.0) ? (int64_t)d : -1;   // below 0 is bad_count, never a part that rounds to the whole stack
+		}
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t to = (toUid > 0 && toUid <= 0xFFFFFFFFLL) ? (std::uint32_t)toUid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::moveItem(id, to, item, (count < -1 || count > 0x7FFF) ? -1 : (int)count)));
 #else
 		return JS_UNDEFINED;
 #endif
@@ -6894,7 +7188,7 @@ namespace
 		{
 			double d = 0.0;
 			if ( !samJsNum(ctx, argv[3], &d) ) { return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::Result{false, "bad_count", "That is not a number.", 0})); }
-			count = d >= 0.0 ? (int64_t)d : -1;   // below 0 is bad_count, never a part that rounds to the whole stack
+			count = (d == 0.0 || d >= 1.0) ? (int64_t)d : -1;   // below 0 is bad_count, never a part that rounds to the whole stack
 		}
 		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
 		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
@@ -6920,7 +7214,7 @@ namespace
 		{
 			double d = 0.0;
 			if ( !samJsNum(ctx, argv[3], &d) ) { return samJsFromValue(ctx, SAMAllyItems::toValue(SAMAllyItems::Result{false, "bad_count", "That is not a number.", 0})); }
-			count = d >= 0.0 ? (int64_t)d : -1;   // below 0 is bad_count, never a part that rounds to the whole stack
+			count = (d == 0.0 || d >= 1.0) ? (int64_t)d : -1;   // below 0 is bad_count, never a part that rounds to the whole stack
 		}
 		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
 		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
@@ -6944,7 +7238,7 @@ namespace
 #endif
 	}
 
-	// sam_party_set_options(uid, { wait_at_exit, respawn, grow_like_class, carry_on, tag }) -> bool.
+	// sam_party_set_options(uid, { wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit, tag }) -> bool.
 	JSValue js_sam_party_set_options(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
 	{
 		SAMLogger::noteApiCall();
@@ -8009,6 +8303,7 @@ namespace
 		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_monster_target_uid") ) { return JS_FALSE; }
 		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &tgt, "sam_set_monster_target_uid") ) { return JS_FALSE; }
 		const bool wasHit = samBoolArgJs(ctx, argc, argv, 2, false);
+		const bool attackNow = samBoolArgJs(ctx, argc, argv, 3, false);
 #ifdef SAM_JS_HAVE_BARONY
 		if ( multiplayer == CLIENT )
 		{
@@ -8030,10 +8325,28 @@ namespace
 			SAM_WARN("JS", "sam_set_monster_target_uid: a monster cannot hunt itself.");
 			return JS_FALSE;
 		}
-		e->monsterAcquireAttackTarget(*t, MONSTER_STATE_PATH, wasHit);
+		e->monsterAcquireAttackTarget(*t, attackNow ? MONSTER_STATE_ATTACK : MONSTER_STATE_PATH, wasHit);
 		return JS_TRUE;
 #else
-		(void)uid; (void)tgt; (void)wasHit; return JS_FALSE;
+		(void)uid; (void)tgt; (void)wasHit; (void)attackNow; return JS_FALSE;
+#endif
+	}
+
+	// sam_set_monster_tactics(uid, { keep_distance, approach_to, retreat_below } | null) -> boolean.
+	JSValue js_sam_set_monster_tactics(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_monster_tactics") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( samHasArg(argc, argv, 1) && !samJsToValue(ctx, argv[1], opts, why) ) { SAM_WARN("JS", "sam_set_monster_tactics: the options hold " + why + "."); return JS_FALSE; }
+		const bool ok = SAMMonsters::setTactics((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, opts, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_set_monster_tactics refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
 #endif
 	}
 
@@ -9212,7 +9525,8 @@ namespace
 		samJsRegister(ctx, g, "sam_is_parrying", js_sam_is_parrying, 1);
 		samJsRegister(ctx, g, "sam_set_parry", js_sam_set_parry, 2);
 		samJsRegister(ctx, g, "sam_get_monster_target_uid", js_sam_get_monster_target_uid, 1);
-		samJsRegister(ctx, g, "sam_set_monster_target_uid", js_sam_set_monster_target_uid, 3);
+		samJsRegister(ctx, g, "sam_set_monster_target_uid", js_sam_set_monster_target_uid, 4);
+		samJsRegister(ctx, g, "sam_set_monster_tactics", js_sam_set_monster_tactics, 2);
 		samJsRegister(ctx, g, "sam_clear_monster_target", js_sam_clear_monster_target, 2);
 		samJsRegister(ctx, g, "sam_alert_allies", js_sam_alert_allies, 2);
 		samJsRegister(ctx, g, "sam_break_armor", js_sam_break_armor, 2);
@@ -9283,6 +9597,7 @@ namespace
 		samJsRegister(ctx, g, "sam_show_image_at", js_sam_show_image_at, 8);
 		samJsRegister(ctx, g, "sam_hide_image", js_sam_hide_image, 1);
 		samJsRegister(ctx, g, "sam_hud_image", js_sam_hud_image, 7);
+		samJsRegister(ctx, g, "sam_hud_follower_image", js_sam_hud_follower_image, 8);
 		samJsRegister(ctx, g, "sam_get_image_size", js_sam_get_image_size, 1);
 		// v1.11.0 -- interactive panels.
 		samJsRegister(ctx, g, "sam_ui_open", js_sam_ui_open, 7);
@@ -9291,6 +9606,8 @@ namespace
 		samJsRegister(ctx, g, "sam_ui_clear", js_sam_ui_clear, 1);
 		samJsRegister(ctx, g, "sam_ui_label", js_sam_ui_label, 7);
 		samJsRegister(ctx, g, "sam_ui_button", js_sam_ui_button, 7);
+		samJsRegister(ctx, g, "sam_ui_item_button", js_sam_ui_item_button, 7);
+		samJsRegister(ctx, g, "sam_ui_item_button_style", js_sam_ui_item_button_style, 4);
 		samJsRegister(ctx, g, "sam_ui_image", js_sam_ui_image, 8);
 		samJsRegister(ctx, g, "sam_ui_list", js_sam_ui_list, 6);
 		samJsRegister(ctx, g, "sam_ui_list_add", js_sam_ui_list_add, 5);
@@ -9332,6 +9649,9 @@ namespace
 		samJsRegister(ctx, g, "sam_set_on_fire", js_sam_set_on_fire, 2);
 		samJsRegister(ctx, g, "sam_get_entity_flag", js_sam_get_entity_flag, 2);
 		samJsRegister(ctx, g, "sam_set_entity_flag", js_sam_set_entity_flag, 3);
+		samJsRegister(ctx, g, "sam_set_entity_color", js_sam_set_entity_color, 3);
+		samJsRegister(ctx, g, "sam_clear_entity_color", js_sam_clear_entity_color, 1);
+		samJsRegister(ctx, g, "sam_get_entity_color", js_sam_get_entity_color, 1);
 		samJsRegister(ctx, g, "sam_set_elevation", js_sam_set_elevation, 2);
 		samJsRegister(ctx, g, "sam_set_visible", js_sam_set_visible, 2);
 		samJsRegister(ctx, g, "sam_monster_equip", js_sam_monster_equip, 6);
@@ -9403,18 +9723,26 @@ namespace
 		samJsRegister(ctx, g, "sam_get_action_binding", js_sam_get_action_binding, 2);
 		// P_SETTINGS: a mod's own rows in the Bindings page and the General tab (sam_settings.cpp).
 		samJsRegister(ctx, g, "sam_register_action", js_sam_register_action, 4);
+		samJsRegister(ctx, g, "sam_claim_use", js_sam_claim_use, 2);
 		samJsRegister(ctx, g, "sam_register_setting", js_sam_register_setting, 2);
 		samJsRegister(ctx, g, "sam_get_setting", js_sam_get_setting, 1);
 		samJsRegister(ctx, g, "sam_set_setting", js_sam_set_setting, 2);
 		samJsRegister(ctx, g, "sam_list_settings", js_sam_list_settings, 0);
 		// P_PARTY: party members and lobby cards (sam_party.cpp, sam_lobby.cpp).
 		samJsRegister(ctx, g, "sam_party_spawn", js_sam_party_spawn, 2);
+		samJsRegister(ctx, g, "sam_set_monster_nametag", js_sam_set_monster_nametag, 2);
+		samJsRegister(ctx, g, "sam_clear_monster_nametag", js_sam_clear_monster_nametag, 1);
+		samJsRegister(ctx, g, "sam_show_speech_bubble", js_sam_show_speech_bubble, 3);
 		samJsRegister(ctx, g, "sam_party_is_member", js_sam_party_is_member, 1);
 		samJsRegister(ctx, g, "sam_get_follower_leader", js_sam_get_follower_leader, 1);
 		samJsRegister(ctx, g, "sam_monster_get_inventory", js_sam_monster_get_inventory, 1);
 		samJsRegister(ctx, g, "sam_monster_can_equip", js_sam_monster_can_equip, 3);
 		samJsRegister(ctx, g, "sam_monster_equip_item", js_sam_monster_equip_item, 3);
+		samJsRegister(ctx, g, "sam_monster_use_item", js_sam_monster_use_item, 3);
 		samJsRegister(ctx, g, "sam_monster_unequip_to_inventory", js_sam_monster_unequip_to_inventory, 2);
+		samJsRegister(ctx, g, "sam_monster_lock_slot", js_sam_monster_lock_slot, 3);
+		samJsRegister(ctx, g, "sam_monster_keep_item", js_sam_monster_keep_item, 3);
+		samJsRegister(ctx, g, "sam_move_ally_item", js_sam_move_ally_item, 4);
 		samJsRegister(ctx, g, "sam_give_item_to_ally", js_sam_give_item_to_ally, 4);
 		samJsRegister(ctx, g, "sam_take_item_from_ally", js_sam_take_item_from_ally, 4);
 		samJsRegister(ctx, g, "sam_party_get_info", js_sam_party_get_info, 1);

@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **365 functions** and **97 events**.
+Every script function the framework exposes: **380 functions** and **102 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,13 +15,13 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (167) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (177) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
-| `screen` (29) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
+| `screen` (32) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (50) | Reads a player. The host can read everyone; a client can read only its own player. |
-| `all` (16) | Changes a table every machine keeps (class and item patches, species resists). A host call runs everywhere and reaches players who join later. |
+| `all` (17) | Changes a table every machine keeps (class and item patches, species resists). A host call runs everywhere and reaches players who join later. |
 | `local` (31) | Answers for the machine running it: its clock, its files, its music. |
-| `any` (57) | The same answer on every machine. Safe anywhere. |
+| `any` (58) | The same answer on every machine. Safe anywhere. |
 
 Every event ends with a **Multiplayer:** line that says which machine it fires on and for
 whom. The whole model, with examples, and how to test co-op on one computer:
@@ -40,20 +40,20 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Game content](#game-content) (5)
 - [HUD](#hud) (3)
 - [Hooks](#hooks) (2)
-- [Input](#input) (9)
+- [Input](#input) (10)
 - [Inventory](#inventory) (30)
 - [Live patching](#live-patching) (6)
 - [Lobby](#lobby) (4)
 - [Logging](#logging) (3)
 - [Loot](#loot) (12)
 - [Mechanisms](#mechanisms) (4)
-- [Monsters](#monsters) (27)
+- [Monsters](#monsters) (31)
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
-- [Panels](#panels) (16)
-- [Party](#party) (17)
+- [Panels](#panels) (18)
+- [Party](#party) (21)
 - [Persistence](#persistence) (13)
-- [Pictures](#pictures) (16)
+- [Pictures](#pictures) (20)
 - [Player state](#player-state) (13)
 - [Presentation](#presentation) (9)
 - [Rewards](#rewards) (5)
@@ -67,7 +67,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Truth](#truth) (17)
 - [World](#world) (23)
 - [Your own logic](#your-own-logic) (7)
-- [Events](#events) (97)
+- [Events](#events) (102)
 
 
 ## Camera
@@ -1046,6 +1046,21 @@ Rewrite the number the engine is about to use, from inside any hook that offers 
 
 ## Input
 
+### `sam_claim_use(target, modifier)`
+
+Take over Use with a modifier key held on a creature: with this claim, Use with Shift (or Ctrl, or Alt) on a monster that follows the player who pressed it no longer opens Barony's companion menu, and player.on_use_entity fires instead. "own_follower" is the only target so far. Claiming the same pair twice is fine. Every loaded mod gets every claimed use, not only the mod that claimed that key, so a handler checks e.shift / e.ctrl / e.alt for the key it claimed. Call it at top level: a claim lasts until the mods are loaded again. (unreleased)
+
+The keys are read from the keyboard, so only the player with the keyboard can make a claimed use; a controller's Use is never claimed. Anything else you need (not in a fight, close enough) goes in your handler, after the fact: the companion menu has already been skipped.
+
+| argument | type |
+|---|---|
+| `target` | string — one of: `own_follower` |
+| `modifier` | string — one of: `shift`, `ctrl`, `alt` |
+
+**Returns:** true if the claim is in place (boolean); false, with a warning in the log, for an unknown target or modifier
+
+**Multiplayer:** `all`. Changes a table every machine keeps its own copy of: a host call runs on the host and on every S.A.M client, and is replayed to a client that joins later. A client's call is refused with a one-time warning and returns false. Top-level code runs on every machine, and each one records its own claim and decides on its own player's Use at once, with no wait. A call on the host during a game reaches every S.A.M player too, and one who joins later; a joiner's own call during a game is refused. A joiner's game tells the host, which checks that the player still leads that monster and fires the event there. A machine without S.A.M, or a host without it, opens the menu as before.
+
 ### `sam_get_action_binding(player, action)`
 
 What the player actually has an action bound to — use it to print a correct prompt instead of guessing a key.
@@ -1687,11 +1702,11 @@ Only while a lobby is open: from lobby.on_lobby_opened, lobby.on_slot_action, lo
 | argument | type |
 |---|---|
 | `slot` | int (1-3) |
-| `card` | table — one of: `title: string (up to 31 bytes)`, `edit_title: boolean (the host can type over the title; sent as control "title", input "text")`, `rows: array of up to 5 rows, each one of { text = "..." } | { cycle = "control", text = "..." } | { buttons = { "control", ... }, labels = { "...", ... } } (1 to 3 buttons; text and labels up to 40 bytes, and a letter outside plain English takes 2 to 4; a control id is letters, digits, _ . -, up to 32)` |
+| `card` | table — one of: `title: string (up to 31 bytes)`, `edit_title: boolean (the host can type over the title; sent as control "title", input "text")`, `rows: array of up to 5 rows, each one of { text = "..." } | { cycle = "control", text = "..." } | { buttons = { "control", ... }, labels = { "...", ... } } (1 to 3 buttons; text and labels up to 40 bytes, and a letter outside plain English takes 2 to 4; a control id is letters, digits, _ . -, up to 32)`, `preview: { race = "human", class = "warrior", sex = "male" | "female", appearance = 0-17 } ((unreleased) the slot shows this character above the card, the way a player's slot shows theirs: ids from sam_party_choices, the class's starting gear; left out = no character)`, `note: { "...", ... } ((unreleased) up to 3 lines of up to 40 bytes, drawn in a strip under the card: what the card's choices mean; left out = no strip)` |
 
 **Returns:** true when the card is shown (boolean); false, with the reason in the log, for a slot with a player in it, a slot the lobby has closed, a slot another mod holds, a card that breaks a limit or is too long in all to send (about 430 bytes of text), no lobby open, a saved game's lobby, or a call on a client
 
-**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A S.A.M player in the lobby sees the card read-only and follows every change; a player on a stock game sees a locked slot.
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A S.A.M player in the lobby sees the card read-only and follows every change; a player on a stock game sees a locked slot. (unreleased) The preview is drawn on every S.A.M machine that has that race and class; one that does not shows the card without a character.
 
 
 ## Logging
@@ -2017,6 +2032,18 @@ Apply a status effect to a monster by UID for N ticks.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
 
+### `sam_clear_monster_nametag(uid)`
+
+Put Barony's own nametag back on a creature styled with sam_set_monster_nametag: its leader sees it in the player colour again, and a creature that had no tag before has none. True for a monster that was not styled. (unreleased)
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+
+**Returns:** true (boolean); false, with the reason in the log, for a uid that is not a monster
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The vanilla tag comes back on every player's machine that runs S.A.M; a stock game never saw the style.
+
 ### `sam_clear_monster_target(uid, [force])`
 
 Make a monster forget its current target.
@@ -2302,6 +2329,21 @@ Rename a living monster. The name is what the player sees when targeting it and 
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A follower's new name reaches its owner's ally panel and nametag, if the owner's game runs S.A.M.
 
+### `sam_set_monster_nametag(uid, [opts])`
+
+Give one creature a styled nametag: its own colour, font, glow and range, shown to every player. The tag shows the creature's current name, so a rename (sam_set_monster_name) shows at once. It replaces Barony's own tag for that creature (one is made when it has none), so there is never a second name over it, and it keeps that tag's hide rules: a wall between hides it, and so does each player's "show player nametags" setting. Calling it again restyles the same tag. (unreleased)
+
+A style is not kept in the save file: set it again after a load. A follower that changes floor with its leader keeps its style on its own (it has a new uid there; sam_party_list gives it); any other creature's style is dropped at a floor change. A style is dropped when its creature dies or is removed. The font is the size it says, 8 to 128: "#32" matches Barony's own tag; a bigger number draws a bigger tag.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `opts` *(optional)* | table — one of: `color: int (0xRRGGBBAA; default the vanilla colour)`, `font: string (a font path inside your mod, the form sam_ui_font takes, e.g. "fonts/myfont.ttf#32#2"; default Barony's own)`, `glow: boolean (a soft pulse and a few sparkle motes; default false)`, `glow_size: number (the sparkle motes' size, times the default; 0.5 to 4, default 1)`, `glow_image: string (a picture inside your mod drawn as each sparkle mote, up to 64 x 64, e.g. "images/spark.png"; default a + in the tag's font)`, `range: number (tiles from the viewing player; 1 to 64, default 8)`, `height: number (how far above Barony's own height the tag sits, in world units, 16 to a tile; negative is lower; past -6 or 6 counts as that; default 0)`, `everyone: boolean (every player sees it; false: only its leader's machine; default true)` |
+
+**Returns:** true when the style is set (boolean); false, with the reason in the log, for a uid that is not a living monster, a range outside 1..64, a value of the wrong kind, or a font that does not load on the host or whose size is outside 8..128
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers.
+
 ### `sam_set_monster_stat(uid, stat, value)`
 
 Set a monster's stat by UID (bounded). MAXHP is capped at 32767, the enemy HP bar's wire size.
@@ -2316,6 +2358,21 @@ Set a monster's stat by UID (bounded). MAXHP is capped at 32767, the enemy HP ba
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A remote player's follower shows its new MAX HP and level on its owner's ally panel.
 
+### `sam_set_monster_tactics(uid, [tactics])`
+
+(unreleased) Tell one creature how to fight, a follower or an enemy. With keep_distance it steps back from a target closer than that, facing it, at Barony's own backing-up speed, round an obstacle when it can; with no way out it stands and fights. It never steps back farther than it can see its target in the dark. With approach_to it walks closer to a target farther than that, and stays put in between; without it, it walks closer when its weapon does not reach (10 tiles for one that holds no ranged weapon). With retreat_below it backs away while its health is under that part of the maximum, also when it follows a player, which Barony otherwise never allows. Each call replaces what was set, and nil (or an empty table) puts the creature back to normal.
+
+It only changes how the creature moves in a fight. It still attacks with what it holds when a target is in reach, so give a melee creature a reason to stand back: a ranged weapon, or spells your mod casts for it. Barony's own rules win: a rooted, frightened or knocked back creature ignores its tactics, and so does a follower told to wait (and not ordered to attack since). Gone when the creature dies or the floor changes, and not saved: set it again after either.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `tactics` *(optional)* | table, or nil/null for none — one of: `keep_distance: number (0 to 20 tiles)`, `approach_to: number (0 to 20 tiles, not below keep_distance)`, `retreat_below: number (0 to 1, a part of its health)` |
+
+**Returns:** true when the tactics are set or cleared (boolean); false, with the reason in the log, for a uid that is not a living monster, an unknown key or a value out of range (nothing changes then)
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The host's, like all monster AI. Every player sees the creature move as usual, with or without S.A.M.
+
 ### `sam_set_monster_target(uid, player)`
 
 Make a monster acquire a player as its attack target.
@@ -2329,9 +2386,9 @@ Make a monster acquire a player as its attack target.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
 
-### `sam_set_monster_target_uid(uid, target_uid, [was_hit])`
+### `sam_set_monster_target_uid(uid, target_uid, [was_hit], [attack_now])`
 
-Point a monster at ANY entity, not just a player: another monster, a companion, anything with a body.
+Point a monster at ANY entity, not just a player: another monster, a companion, anything with a body. With attack_now (unreleased) it starts fighting that target at once, the way an attack order to a follower does; without it the monster goes looking first and may settle on someone nearer.
 
 sam_set_monster_target takes a player INDEX and can only ever aim at a player, so monster-versus-monster aggro was unreachable even though the engine method itself accepts any entity.
 
@@ -2340,10 +2397,27 @@ sam_set_monster_target takes a player INDEX and can only ever aim at a player, s
 | `uid` | uid |
 | `target_uid` | uid |
 | `was_hit` *(optional)* | boolean |
+| `attack_now` *(optional)* | boolean (unreleased) |
 
-**Returns:** true if the monster took the target (boolean)
+**Returns:** true if the call ran (boolean); a monster may still refuse, so read it back with sam_get_monster_target_uid when it matters
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+
+### `sam_show_speech_bubble(player, uid, text)`
+
+A creature says a line in Barony's own speech bubble, the one a follower answers an order with. Only that player sees it, and the line goes in their message log too (in splitscreen, only the first player's: Barony's own rule). It types itself out, follows the creature, fades out beyond 8 tiles and stays 3 seconds, plus 2 for each extra line of text. (unreleased)
+
+A creature has one bubble at a time: a new line replaces the one that is up, and so does Barony's own answer to an order. Text past 255 bytes is cut. A percent sign is safe, but Barony draws it doubled in the bubble.
+
+| argument | type |
+|---|---|
+| `player` | int (0-3, who sees it) |
+| `uid` | uid |
+| `text` | string |
+
+**Returns:** true when the bubble is up, or was sent to that player's machine (boolean); false, with the reason in the log, for a player who is not here, a uid that is not a monster, or an empty text
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A joining player sees it with a stock game too: it is Barony's own message.
 
 ### `sam_spawn_monsters(near_uid, monster_type, count)`
 
@@ -2472,7 +2546,7 @@ Change the font of one widget, or of an entire panel by passing an empty id -- w
 
 ### `sam_ui_image(panel, id, x, y, w, h, image, [color], [player])`
 
-Put one of your mod's pictures in a panel, scaled to w by h. Resolves the same way sam_show_image does. The colour argument tints the picture and its alpha fades it, so the same file can be reused greyed-out for a locked entry.
+Put one of your mod's pictures in a panel, scaled to w by h. Resolves the same way sam_show_image does; "game:" and a path draws one of Barony's own pictures ("game:images/ui/HUD/..."), read where it is so your mod never ships a copy ("game:" is unreleased). The colour argument tints the picture and its alpha fades it, so the same file can be reused greyed-out for a locked entry.
 
 | argument | type |
 |---|---|
@@ -2535,6 +2609,41 @@ Ask whether one of your panels is on screen. Useful to make a key or an item tog
 **Returns:** true if that panel is currently open (boolean)
 
 **Multiplayer:** `read`. The host can read every player; a client can read only its own player (`player`), and asking about another is refused with a one-time warning and returns nothing at all -- no value in Lua, `undefined` in JavaScript. Left out, `player` is the player the current event is about, else this machine's own. On the host, a player on another machine is answered from what their game last reported, so right after sam_ui_open it can still say closed for a moment.
+
+### `sam_ui_item_button(panel, id, x, y, w, h, item, [player])`
+
+Put a button in a panel that shows an item with Barony's own icon (right for unidentified items and appearances), and its stack count bottom-right when more than 1. Clicks fire "ui.on_click" and "ui.on_right_click" exactly as sam_ui_button's do. A uid is looked up when you call: any player's backpack or worn items and any monster's pockets or worn slots. A uid that names nothing, or a row with no type, draws an empty slot that is still clickable. The button does not follow the item: call it again when the item changes. Re-declaring the same id keeps its style. A row's beatitude, status and identified are carried, but the button draws only the icon and the count: no identified label, no curse colouring. In a modal panel, Barony's own item box appears beside the button while the mouse is over it, with the numbers of the player who looks, as in their own inventory; an unidentified item stays unidentified. A player with a controller does not get the box. (unreleased)
+
+| argument | type |
+|---|---|
+| `panel` | string |
+| `id` | string |
+| `x` | int |
+| `y` | int |
+| `w` | int |
+| `h` | int |
+| `item` | int or table (an item uid, or a row from sam_get_inventory / sam_monster_get_inventory: type, appearance, identified, beatitude, status, count; nil: an empty slot) |
+| `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
+
+**Returns:** true, or false if that panel is not open (boolean)
+
+**Multiplayer:** `screen`. Shows on one player's own screen, picked by the optional last argument `player`: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+
+### `sam_ui_item_button_style(panel, id, [outline], [corner_image], [player])`
+
+Mark an item button: an outline around it (selected, say) and a small picture in its corner (a lock, say). While a corner picture is set the count moves to the bottom-left. nil clears either one. (unreleased)
+
+| argument | type |
+|---|---|
+| `panel` | string |
+| `id` | string (an item button's id) |
+| `outline` *(optional)* | colour (0xRRGGBBAA; nil: no outline) |
+| `corner_image` *(optional)* | string (one of your mod's pictures, resolved like sam_ui_image, drawn in the bottom-right corner; nil: none) |
+| `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
+
+**Returns:** true, or false if that panel is not open, the id is not an item button, or the picture could not be resolved (boolean)
+
+**Multiplayer:** `screen`. Shows on one player's own screen, picked by the optional last argument `player`: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
 
 ### `sam_ui_label(panel, id, x, y, w, text, [color], [player])`
 
@@ -2737,7 +2846,39 @@ What a monster carries in its pockets and what it wears, with the uid of each it
 |---|---|
 | `uid` | uid |
 
-**Returns:** a table { pockets, worn }, or nil/undefined for a creature that is not a monster. pockets is an array of items; worn is a table keyed by slot (helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask) holding only the slots that are filled. An item is { uid, type, name, count, beatitude, status, identified, equipped, appearance }: the same fields sam_get_inventory gives, plus appearance.
+**Returns:** a table { pockets, worn }, or nil/undefined for a creature that is not a monster. pockets is an array of items; worn is a table keyed by slot (helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask) holding only the slots that are filled. An item is { uid, type, name, count, beatitude, status, identified, equipped, appearance }: the same fields sam_get_inventory gives (appearance included). A worn item also has locked (see sam_monster_lock_slot). (unreleased) What goes in the weapon slot also has attack, what goes in another slot ac: the numbers Barony's own AI compares, blessing and condition included. A pocket item also has keep (see sam_monster_keep_item).
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+
+### `sam_monster_keep_item(uid, item_uid, keep)`
+
+Marks an item in an ally's pockets as only carried, or takes the mark off. Barony's own creatures leave a kept item alone: an automaton does not melt it, a goatman does not throw it, and nobody takes it in hand or casts from it. The pocket rows of sam_monster_get_inventory say keep, so a mod can leave it alone too. The mark is the item's: it stays across floor changes and is saved with the game, a whole stack keeps it when it goes to another ally, and putting the item on or taking it back clears it. (unreleased)
+
+Your own calls still work on a kept item: sam_monster_equip_item, sam_monster_use_item and the rest do not look at the mark. An ally that dies drops kept items like the others.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `item_uid` | uid (an item in the ally's pockets) |
+| `keep` | boolean |
+
+**Returns:** a table { ok, reason, text }: ok is true when the item is now marked or unmarked as asked; otherwise reason is one of no_monster, no_ally, not_in_pockets. nil/undefined when keep is left out.
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+
+### `sam_monster_lock_slot(uid, slot, locked)`
+
+Locks or unlocks an ally's slot. Barony's ally AI picks up gear it rates higher and throws what it wore on the floor; it does not do that with what a locked slot holds, the same rule it applies to cursed gear and to an item a player handed over by hand (a player's own pickup order through Barony's follower menu still overrides it). The lock belongs to the slot: it stays across floor changes (run in game) and is meant to survive a save and load (read in the code, not yet run in game), an item put on with sam_monster_equip_item into a locked slot is kept too, and an item that leaves the slot comes out unlocked. Emptying the slot drops the lock, and an empty slot cannot be locked. The worn rows of sam_monster_get_inventory say locked for a locked slot. (unreleased)
+
+The lock is kept in the ally's attributes under the key samlk; that key is reserved.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+| `locked` | boolean |
+
+**Returns:** a table { ok, reason, text }: ok is true when the slot is now locked or unlocked as asked; otherwise reason is one of no_monster, no_ally, bad_slot, empty_slot. nil/undefined when locked is left out.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 
@@ -2753,6 +2894,39 @@ item.on_before_monster_equip does not fire here: taking something off is not wea
 | `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 
 **Returns:** a table { ok, reason, text }: ok is true when the item is now in the pockets; otherwise reason is one of no_monster, no_ally, bad_slot, empty_slot, cursed, pockets_full.
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+
+### `sam_monster_use_item(uid, item_uid, [slot])`
+
+A monster drinks one potion from its pockets, any monster, ally or not. The engine's own potion code runs with the monster as the drinker, so the effect and the sound are the ones a player gets; one is used up and the rest of the stack stays. Bad potions work too: what to drink is the mod's choice. It also reads four scrolls on what it wears in slot, with the result a player gets: SCROLL_REPAIR, SCROLL_REMOVECURSE, SCROLL_ENCHANTARMOR and SCROLL_ENCHANTWEAPON (the last also on knuckles and spiked gauntlets). (unreleased)
+
+Anything else is unsupported, and so are polymorph, an empty bottle and the storm potions. Worn items are not_in_pockets. refused means the game would not let it drink (it is vomiting, or a strangulation amulet chokes it), and nothing was used up. A scroll needs slot and says wrong_target when it would do nothing for that item; a cursed one is never read; whether the worn item is identified does not matter, because creatures identify nothing. A refusal uses nothing up. There is no message: no player drank or read. The item uid is gone once the last one is drunk.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `item_uid` | uid (an item in the monster's pockets) |
+| `slot` *(optional)* | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+
+**Returns:** a table { ok, reason, text }: ok is true when it drank or read; otherwise reason is one of no_monster, not_in_pockets, unsupported, refused, and for a scroll bad_slot, empty_slot, cursed_scroll, wrong_target. text is a sentence for the log.
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+
+### `sam_move_ally_item(uid, to_uid, item_uid, [count])`
+
+Moves an item from one ally's pockets to another's. Both must follow the same player. It is done when the call returns, with no ticket and no event. A whole stack is the same item: it keeps its uid and its keep mark. A part of a stack becomes a new item without the mark. (unreleased)
+
+Only pocket items: take worn gear off first with sam_monster_unequip_to_inventory. busy means a give or take between a player and an ally is still out on that item.
+
+| argument | type |
+|---|---|
+| `uid` | uid (the ally that has it) |
+| `to_uid` | uid (the ally that gets it) |
+| `item_uid` | uid (an item in the first one's pockets) |
+| `count` *(optional)* | int (default 0: the whole stack) |
+
+**Returns:** a table { ok, reason, text, item_uid }: ok is true when the item is now in the other ally's pockets, and item_uid is the uid it has there; otherwise reason is one of no_ally, same_ally, not_owner, equipped, not_in_pockets, busy, bad_count, pockets_full, and nothing changed.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 
@@ -2781,7 +2955,7 @@ The classes and races this game can give a party member, vanilla first and then 
 
 The party members who died with respawn on and will rejoin beside their leaders when the party reaches the next floor. One that has nowhere to stand there waits another floor.
 
-Not kept in a save: a member who died and has not come back yet when the game is saved is gone after a reload. Living members are saved as followers, as usual.
+(unreleased) Kept in a save: the game saves at the start of a floor, after the waiting members have rejoined, and one that had nowhere to stand is saved with its leader's followers. A reload brings it back beside its leader, or, if there is no room there or its leader is not in the loaded game, it waits for the next floor. Living members are saved as followers, as usual.
 
 **Returns:** array of { name, class, race, tag, mod, leader } tables, one per party member waiting to come back on the next floor (array)
 
@@ -2789,13 +2963,13 @@ Not kept in a save: a member who died and has not come back yet when the game is
 
 ### `sam_party_get_info(uid)`
 
-Everything about one party member: class and race as the ids sam_party_spawn takes (and their numbers), the player it follows (still that player while they are down; -1 only for a member that has lost its leader entirely), the tag you gave it, the mod that made it, and its options.
+Everything about one party member: class and race as the ids sam_party_spawn takes (and their numbers), the player it follows (still that player while they are down; -1 only for a member that has lost its leader entirely), the tag you gave it, the mod that made it, and its options. order is what its player last told it: follow, wait or move. ordered_target is the creature its player told it to attack, while that is still its target, else 0.
 
 | argument | type |
 |---|---|
 | `uid` | uid |
 
-**Returns:** a table { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on }, or nil/undefined for a creature that is not a party member
+**Returns:** a table { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit (unreleased), order (unreleased), ordered_target (unreleased) }, or nil/undefined for a creature that is not a party member
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript).
 
@@ -2852,7 +3026,7 @@ Change a party member's options after it exists. Only the keys you give change. 
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `options` | table — one of: `wait_at_exit: boolean`, `respawn: boolean`, `grow_like_class: boolean`, `carry_on: boolean`, `tag: string (up to 31 characters)` |
+| `options` | table — one of: `wait_at_exit: boolean`, `respawn: boolean`, `grow_like_class: boolean`, `carry_on: boolean`, `move_to_exit: boolean (unreleased)`, `tag: string (up to 31 characters)` |
 
 **Returns:** true when the options are set (boolean); false, with the reason in the log, for a creature that is not a party member, a value of the wrong kind, a tag over 31 characters, carry_on turned on once every player is down, or a call that does not run on the host (nothing changes then)
 
@@ -2867,7 +3041,7 @@ Spawn from game.on_game_start or later (a timer of a tick is safest): before the
 | argument | type |
 |---|---|
 | `leader` | int (the player it follows, 0-3) |
-| `spec` | table — one of: `name: string (up to 31 characters; a random player name when left out)`, `race: string | int (an id from sam_party_choices, e.g. "human", "goblin", "mymod:lizardfolk"; default "human")`, `class: string | int (an id from sam_party_choices, e.g. "warrior", "mymod:knight"; default "warrior")`, `sex: "male" | "female" (random when left out)`, `appearance: int (0-17, humans only; default 0)`, `tag: string (up to 31 characters; yours to read back, e.g. "mymod:2"; default your namespace)`, `wait_at_exit: boolean (default true)`, `respawn: boolean (default true)`, `grow_like_class: boolean (default true)`, `carry_on: boolean (default false: when every player is down and a member with this on still stands, the run goes on instead of ending)`, `pickup: "unowned" | "all" | "none" (what it picks up off the floor; default "unowned")` |
+| `spec` | table — one of: `name: string (up to 31 characters; a random player name when left out)`, `race: string | int (an id from sam_party_choices, e.g. "human", "goblin", "mymod:lizardfolk"; default "human")`, `class: string | int (an id from sam_party_choices, e.g. "warrior", "mymod:knight"; default "warrior")`, `sex: "male" | "female" (random when left out)`, `appearance: int (0-17, humans only; default 0)`, `tag: string (up to 31 characters; yours to read back, e.g. "mymod:2"; default your namespace)`, `wait_at_exit: boolean (default true)`, `respawn: boolean (default true)`, `grow_like_class: boolean (default true)`, `carry_on: boolean (default false: when every player is down and a member with this on still stands, the run goes on instead of ending)`, `move_to_exit: boolean ((unreleased) default true: while it carries the run, 20 s with no exit it can reach places it at the nearest exit)`, `pickup: "unowned" | "all" | "none" (what it picks up off the floor; default "unowned")` |
 
 **Returns:** the new party member's uid (int), or nil/undefined when refused (the reason is in the log)
 
@@ -3041,6 +3215,18 @@ Save a value inside the CURRENT character's savegame. A brand new character star
 
 ## Pictures
 
+### `sam_clear_entity_color(uid)`
+
+Put an entity's own look back after sam_set_entity_color: its model and its flames. (unreleased)
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+
+**Returns:** true (boolean), also for an entity that had no colour; false, with the reason in the log, for a uid that names nothing
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every S.A.M player sees the old look again.
+
 ### `sam_clear_model(uid)`
 
 Drop a script-set model and go back to whatever the entity would otherwise draw. Clients are told too, so a transformation can end cleanly.
@@ -3052,6 +3238,18 @@ Drop a script-set model and go back to whatever the entity would otherwise draw.
 **Returns:** true on success (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Reaches every S.A.M player in order, so the entity goes back to its original look on their screens too.
+
+### `sam_get_entity_color(uid)`
+
+Read back the colour a mod set on an entity with sam_set_entity_color. (unreleased)
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+
+**Returns:** the colour set with sam_set_entity_color (0xRRGGBBAA), or nil/null when it has none or the uid names nothing
+
+**Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler. Reads this machine's copy: the host sends every colour to every S.A.M player, including one who joins later, so a client can lag the host by a moment.
 
 ### `sam_get_entity_flag(uid, flag)`
 
@@ -3114,9 +3312,29 @@ Take the overlay away early. With no player it hides the overlay of the player t
 
 **Multiplayer:** `screen`. Shows on the screen of the player `player` names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
 
+### `sam_hud_follower_image(id, uid, dx, dy, w, h, image, [color], [player])`
+
+A PERSISTENT picture that rides on one follower's bar in Barony's own ally list (top right of the screen): dx and dy are from that bar's top-left corner, in virtual screen pixels, so a negative dx puts it just left of the bar. It moves with the list as it scrolls and animates, fades with it, and is hidden while that follower's bar is not shown (scrolled away, the list closed, the follower gone), then comes back on its own. The image takes the same names as sam_hud_image, "game:" paths included. Cleared with sam_hud_clear(id), like any HUD element. Use it for anything about one follower that belongs beside its health bar: a rank, a mood, a marker. (unreleased)
+
+| argument | type |
+|---|---|
+| `id` | string |
+| `uid` | uid |
+| `dx` | int |
+| `dy` | int |
+| `w` | int |
+| `h` | int |
+| `image` | string |
+| `color` *(optional)* | int (0xRRGGBBAA) |
+| `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
+
+**Returns:** true when the picture is set (boolean); false for a uid that is not a creature's, or a picture that does not resolve
+
+**Multiplayer:** `screen`. Shows on one player's own screen, picked by the optional last argument `player`: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. The bar is looked for in the lists of the players on the machine it is shown on, so show it on the screen of the follower's leader.
+
 ### `sam_hud_image(id, x, y, w, h, image, [color], [player])`
 
-A PERSISTENT picture in the script HUD — a portrait, a custom gauge, a marker. Stays until sam_hud_clear(id) or the mod unloads, unlike the overlay. w/h of 0 means the picture's own pixel size. The colour is MIXED into the art, so white (the default) leaves it untouched and the alpha byte fades it.
+The image is a name from your mod.json "images" list, a path inside your mod folder, or "game:" and a path to one of Barony's own pictures ("game:images/ui/HUD/..."), which is read where it is so your mod never ships a copy ("game:" is unreleased). A PERSISTENT picture in the script HUD — a portrait, a custom gauge, a marker. Stays until sam_hud_clear(id) or the mod unloads, unlike the overlay. w/h of 0 means the picture's own pixel size. The colour is MIXED into the art, so white (the default) leaves it untouched and the alpha byte fades it.
 
 | argument | type |
 |---|---|
@@ -3157,6 +3375,22 @@ Set how high an entity floats. This is the engine's raw z, the third value sam_g
 **Returns:** true on success (boolean); false for a player, a monster or a companion
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A ground item's height reaches S.A.M players. On a ground item this sets the height WITHOUT waking it, so an item you have already placed stays at the height you give it and it no longer matters whether you call this before or after sam_set_position. An item that is still falling or sliding is under the engine's physics and pulls itself back down, so lift items that are at rest.
+
+### `sam_set_entity_color(uid, color, [opts])`
+
+Colour one entity (0xRRGGBBAA; the last byte, AA, is the strength: FF the full colour, 80 half-way): its model (and a creature's limbs and gear) and the flames it gives off while it burns. "tint" keeps the model's shading, so a light model takes the colour best; "fill" repaints it, so a brown model becomes a clean blue one. Flames are washed toward the colour, so a prop set BURNABLE and lit with sam_set_on_fire burns in your colour; a dark colour gives a dark, smoky flame rather than true black. The entity itself does not change: sam_clear_entity_color puts its own look back exactly. Calling it again replaces the colour, so a script can pulse or fade one. (unreleased)
+
+Not kept in the save file and dropped at a floor change (uids are not kept across floors): set it again after a load or on the new floor. Dropped when the entity is removed.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `color` | int (0xRRGGBBAA) |
+| `opts` *(optional)* | table — one of: `model: boolean (the entity's model, and for a creature its limbs and gear; default true)`, `fire: boolean (the sprites it gives off, its flames while it burns; default true)`, `mode: string ("tint" multiplies and keeps the model's own shading; "fill" repaints every voxel in the colour, keeping only its brightness; default "tint")` |
+
+**Returns:** true when the colour is set (boolean); false, with the reason in the log, for a uid that names nothing, an unknown mode, or model and fire both false
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the colour, including one who joins later; a stock game sees the entity's own look.
 
 ### `sam_set_entity_flag(uid, flag, on)`
 
@@ -4673,7 +4907,7 @@ List a player's inventory. Use each item's uid with the item functions and sam_r
 |---|---|
 | `player` | int |
 
-**Returns:** a list of items, each { uid, type, name, count, beatitude, status, identified, equipped }; empty for an invalid player; nil if this machine cannot see that player's backpack
+**Returns:** a list of items, each { uid, type, name, count, beatitude, status, identified, equipped, appearance (unreleased) }; empty for an invalid player; nil if this machine cannot see that player's backpack
 
 **Multiplayer:** `read`. The host can read every player; a client can read only its own player (`player`), and asking about another is refused with a one-time warning and returns nil (undefined in JavaScript). On the host, a player on another machine is answered from a copy their own game sends a moment after joining and whenever it changes (at most five times a second). nil means this machine cannot see that player's things: the host before their game has reported, or a player whose game does not run S.A.M. That 'not reported yet' moment comes at the start of EVERY run, not only after a join: the host drops the last character's copy when a new run starts and that player's game sends the new one a moment later, so read another player's backpack or spells from a timer or a later event, never from game.on_game_start. A removal is no more visible than any other change until that next report, so never write 'if they still have it, give the reward' without a flag of your own. The uids a remote player's list gives you work with every item function: readers answer from the host's copy, writers are carried to that player's machine. A remote player's item crosses as a type NUMBER, and a mod's item numbers follow the order that machine's mods loaded, so the host names it from its own table: right when both machines load the same mods in the same order, wrong otherwise. An item whose type this host has no definition for is left out of that player's list entirely rather than guessed at.
 
@@ -6075,6 +6309,23 @@ Fires a player unequips an item.
 
 **Multiplayer:** Fires on the host, for every player (a joiner's unequip arrives there as the game's own echo).
 
+### `player.on_use_entity`
+
+Fires a player uses a creature with a modifier key held, and a mod claimed that with sam_claim_use (unreleased).
+
+| field | type |
+|---|---|
+| `player` | int |
+| `uid` | uid (the creature) |
+| `target` | string (own_follower) |
+| `shift` | int (1 if a Shift key was held, else 0) |
+| `ctrl` | int (1 if a Ctrl key was held, else 0) |
+| `alt` | int (1 if an Alt key was held, else 0) |
+
+Fires only for a use some mod claimed; a use nobody claimed does what it always did. Barony's companion menu did not open, so do what the press is for here (open your own panel, for example). Every mod sees every claimed use (including one that claimed nothing): check e.shift / e.ctrl / e.alt for the key you claimed. Distance and any other rule are yours to check.
+
+**Multiplayer:** Fires on the host. The host's own player fires it at once; a joiner's game sends it and the host checks that the player still leads that monster first. A joiner whose game does not run S.A.M never claims a use.
+
 ### `player.on_xp_gained`
 
 Fires a player gains XP from a kill.
@@ -6090,9 +6341,25 @@ The engine's one value-rewrite hook: set event.amount (or use sam_modify_value) 
 
 **Multiplayer:** Fires on the host, for every player.
 
+### `ui.on_cancel`
+
+Fires the player presses Escape while a panel you opened with modal = true is on their screen (unreleased). It fires once for each modal panel open there, to that panel's owner. With no modal panel open, or while the inventory, a chest or a shop is open, Escape is left to the game.
+
+| field | type |
+|---|---|
+| `player` | int (who pressed Escape) |
+| `mod` | string (owning namespace) |
+| `panel` | string |
+| `widget` | string (always empty) |
+| `value` | string (always empty) |
+
+S.A.M does not close the panel: call sam_ui_close from your handler, or the press does nothing at all (the pause menu does not open either). Only the player with the keyboard can press it. A controller's back button does not fire it yet.
+
+**Multiplayer:** Fires on the host (in singleplayer, locally), with player = who pressed. A client's press is sent to the host and does not fire in the client's own scripts.
+
 ### `ui.on_click`
 
-Fires the player clicks a button you placed with sam_ui_button.
+Fires the player clicks a button you placed with sam_ui_button or sam_ui_item_button (unreleased).
 
 | field | type |
 |---|---|
@@ -6101,10 +6368,28 @@ Fires the player clicks a button you placed with sam_ui_button.
 | `panel` | string |
 | `widget` | string (the button id) |
 | `value` | string (empty for a button) |
+| `shift` | int (1 if a Shift key was held, else 0; nil/undefined from a game older than this field; unreleased) |
 
 only reachable while the panel is open with modal = true: a non-modal panel gives the player no cursor to click with. Answer the clicking player by passing .player to the panel calls (or leave the player out: inside this event it defaults to the clicker).
 
 **Multiplayer:** Fires on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts.
+
+### `ui.on_right_click`
+
+Fires the player right-clicks a button you placed with sam_ui_button or sam_ui_item_button, in a panel opened with modal = true (unreleased). A controller's alternate action button on the button it has focused counts too (read in the code, not tested). A right-click anywhere else is left to the game..
+
+| field | type |
+|---|---|
+| `player` | int (who clicked) |
+| `mod` | string (owning namespace) |
+| `panel` | string |
+| `widget` | string (the button id) |
+| `value` | string (always empty) |
+| `shift` | int (1 if a Shift key was held, else 0) |
+
+its own event, so a mod that only handles ui.on_click is unaffected by right-clicks. Only the player with the keyboard and mouse can right-click.
+
+**Multiplayer:** Fires on the host (in singleplayer, locally), with player = who clicked. A client's right-click is sent to the host and does not fire in the client's own scripts.
 
 ### `ui.on_select`
 
@@ -6392,6 +6677,21 @@ For the floor items placed while a level is generated this event does not fire (
 
 **Multiplayer:** Fires on the host, on the main thread only, for every rolled item during play.
 
+### `world.on_monster_healed`
+
+Fires a creature that is not a player gets HP back from a healing spell or a thrown healing potion (unreleased).
+
+| field | type |
+|---|---|
+| `uid` | uid (the creature healed) |
+| `amount` | int (the HP actually restored) |
+| `healer_uid` | uid (0 when unknown) |
+| `source` | string ("spell" or "potion") |
+
+amount is what landed, after the clamp to maximum health, so it is never 0: a heal on a creature already at full HP fires nothing. An area heal fires once per creature it healed, so check e.uid. Players are not reported (a player's own heal is not a creature here). It covers healing spells (an area heal, a single-target heal, a heal pulse, the holy beam and a creature casting a heal on itself) and a thrown healing potion's hit. A potion a creature drinks, regeneration, food and sam_heal do not fire it. healer_uid is 0 when the engine has no healer to name. Before this, player.on_spell_cast reported target_uid 0 for a healing spell and no event named a potion's thrower.
+
+**Multiplayer:** Fires on the host.
+
 ### `world.on_monster_inventory`
 
 Fires a creature's species init has finished making its starting gear (worn slots and pockets alike), on its first tick.
@@ -6426,6 +6726,22 @@ Fires a monster is summoned at runtime.
 | `floor` | int |
 
 **Multiplayer:** Fires on the host.
+
+### `world.on_monster_spell_cast`
+
+Fires a monster casts a spell (unreleased).
+
+| field | type |
+|---|---|
+| `uid` | uid (the caster) |
+| `spell_id` | int |
+| `spell_name` | string |
+| `target_uid` | uid (0 when none) |
+| `leader` | int (the player it follows, -1 when none) |
+
+spell_name is in the same form as player.on_spell_cast. A zap from a magic staff the monster holds is not a cast and does not fire it. A player's cast fires player.on_spell_cast, not this. It fires once per projectile (some bosses fire volleys). Do not make the caster cast from inside the handler: that fires it again. target_uid is the monster's current target, not necessarily what the spell hits.
+
+**Multiplayer:** Fires on the host, for every monster's cast, allies and enemies alike: check e.uid.
 
 ### `world.on_orb_placed`
 

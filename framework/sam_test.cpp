@@ -31,6 +31,9 @@
 #include "items.hpp"       // newItem, uidToItem
 #include "sam_spells.hpp"  // -samtestprobe=select:<spell>: the spell to put in player 1's hands
 #include "magic/magic.hpp" // getSpellFromID
+#include "sam_party.hpp"   // -samtestorders: the party members an order goes to
+#include "monster.hpp"     // ALLY_CMD_*
+#include "collision.hpp"   // entityDist
 #include <algorithm>       // std::max
 
 #include <cstdio>
@@ -55,10 +58,19 @@ namespace
 	bool s_seedGiven = true;
 	int s_timeout = 180;
 	int s_floor = 0;
+	// -samtestmodifiers: one HELD_* mask per claimed-use decision, taken in order.
+	bool s_modifiersGiven = false;
+	std::vector<unsigned> s_modifiers;
+	std::size_t s_modifierNext = 0;
 	Uint32 s_lastDescend = 0;
 	// (from 3.14.0) -samtestprobe=<name>: one engine-level check run once the game has begun.
 	std::string s_probe;
 	bool s_probed = false;
+	// -samtestescape: the game ticks on which Escape is pressed (see onGameTick).
+	std::vector<long long> s_escapeTicks;
+	// -samtestorders: the order given to every party member on a game tick (see onGameTick).
+	std::vector<std::pair<long long, std::string>> s_orders;
+	long long s_gameTicks = 0;
 
 	// 0 every check passed, 1 something failed, 2 nothing ever finished, 3 the mods would
 	// not load. Starts at 2: a run that dies without reaching done() has not passed, and
@@ -352,6 +364,59 @@ bool parseArg(const char* arg)
 		s_probe = v;
 		return true;
 	}
+	if ( const char* v = valueOf(arg, "-samtestescape=") )
+	{
+		const std::string list = v;
+		std::size_t start = 0;
+		while ( start <= list.size() )
+		{
+			std::size_t end = list.find(',', start);
+			if ( end == std::string::npos ) { end = list.size(); }
+			const long long n = std::atoll(list.substr(start, end - start).c_str());
+			if ( n > 0 ) { s_escapeTicks.push_back(n); }
+			else { SAM_WARN(MOD, "-samtestescape: '" + list.substr(start, end - start) + "' is not a tick number; ignored."); }
+			start = end + 1;
+		}
+		return true;
+	}
+	if ( const char* v = valueOf(arg, "-samtestorders=") )
+	{
+		const std::string list = v;
+		std::size_t start = 0;
+		while ( start <= list.size() )
+		{
+			std::size_t end = list.find(',', start);
+			if ( end == std::string::npos ) { end = list.size(); }
+			const std::string one = list.substr(start, end - start);
+			const std::size_t colon = one.find(':');
+			const long long n = std::atoll(one.c_str());
+			const std::string order = colon == std::string::npos ? "" : one.substr(colon + 1);
+			if ( n > 0 && (order == "wait" || order == "move" || order == "attack" || order == "follow") ) { s_orders.push_back({ n, order }); }
+			else { SAM_WARN(MOD, "-samtestorders: '" + one + "' is not <tick>:wait, move, attack or follow; ignored."); }
+			start = end + 1;
+		}
+		return true;
+	}
+	if ( const char* v = valueOf(arg, "-samtestmodifiers=") )
+	{
+		s_modifiersGiven = true;
+		std::string list = v;
+		std::size_t start = 0;
+		while ( start <= list.size() )
+		{
+			std::size_t end = list.find(',', start);
+			if ( end == std::string::npos ) { end = list.size(); }
+			const std::string name = list.substr(start, end - start);
+			unsigned m = 0;
+			if ( name == "shift" ) { m = HELD_SHIFT; }
+			else if ( name == "ctrl" ) { m = HELD_CTRL; }
+			else if ( name == "alt" ) { m = HELD_ALT; }
+			else if ( name != "none" ) { SAM_WARN(MOD, "-samtestmodifiers: '" + name + "' is not shift, ctrl, alt or none; read as none."); }
+			s_modifiers.push_back(m);
+			start = end + 1;
+		}
+		return true;
+	}
 	return false;
 }
 
@@ -521,5 +586,69 @@ int overrideExitCode(int engineCode)
 	// and that is a worse answer than anything the test found: report it instead.
 	if ( engineCode != 0 ) { return engineCode; }
 	return s_exitCode;
+}
+
+// An order to every party member, through the call the follower menu ends in. "move" is to a tile
+// beside it, "attack" the nearest creature that is not in the party.
+static void giveOrder(const std::string& order)
+{
+	SAM_INFO(MOD, "Test run: order '" + order + "' on tick " + std::to_string(s_gameTicks) + ".");
+	for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node; node = node->next )
+	{
+		Entity* ally = (Entity*)node->element;
+		if ( !SAMParty::isMember(ally) ) { continue; }
+		if ( order == "wait" ) { ally->monsterAllySendCommand(ALLY_CMD_DEFEND, 0, 0); }
+		if ( order == "follow" ) { ally->monsterAllySendCommand(ALLY_CMD_FOLLOW, 0, 0); }
+		if ( order == "move" )
+		{
+			const int tx = (int)(ally->x / 16), ty = (int)(ally->y / 16);
+			for ( const auto& d : { std::pair<int, int>{ 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } )
+			{
+				ally->monsterAllySendCommand(ALLY_CMD_MOVETO_CONFIRM, tx + d.first, ty + d.second);
+				if ( ally->monsterAllyState == ALLY_STATE_MOVETO ) { break; }
+			}
+		}
+		if ( order == "attack" )
+		{
+			Entity* nearest = nullptr;
+			for ( node_t* n2 = map.creatures->first; n2; n2 = n2->next )
+			{
+				Entity* e = (Entity*)n2->element;
+				if ( !e || e->behavior != &actMonster || SAMParty::isMember(e) ) { continue; }
+				if ( !nearest || entityDist(ally, e) < entityDist(ally, nearest) ) { nearest = e; }
+			}
+			if ( nearest ) { ally->monsterAllySendCommand(ALLY_CMD_ATTACK_CONFIRM, 0, 0, nearest->getUID()); }
+		}
+	}
+}
+
+void onGameTick()
+{
+	if ( !s_active ) { return; }
+	++s_gameTicks;
+	for ( const auto& o : s_orders )
+	{
+		if ( o.first == s_gameTicks ) { giveOrder(o.second); }
+	}
+	if ( std::find(s_escapeTicks.begin(), s_escapeTicks.end(), s_gameTicks) == s_escapeTicks.end() ) { return; }
+	SAM_INFO(MOD, "Test run: Escape pressed on tick " + std::to_string(s_gameTicks) + ".");
+	keystatus[SDLK_ESCAPE] = true;   // read, and cleared, by the engine's own Escape check
+}
+
+unsigned heldModifiers()
+{
+	if ( s_active && s_modifiersGiven )
+	{
+		const unsigned m = ( s_modifierNext < s_modifiers.size() ) ? s_modifiers[s_modifierNext] : 0u;
+		SAM_INFO(MOD, "Test run: modifier entry " + std::to_string(s_modifierNext + 1) + " -> " + std::to_string(m) + ".");
+		++s_modifierNext;
+		return m;
+	}
+	auto down = [](SDL_Keycode k) { const auto it = keystatus.find(k); return it != keystatus.end() && it->second; };
+	unsigned m = 0;
+	if ( down(SDLK_LSHIFT) || down(SDLK_RSHIFT) ) { m |= HELD_SHIFT; }
+	if ( down(SDLK_LCTRL) || down(SDLK_RCTRL) ) { m |= HELD_CTRL; }
+	if ( down(SDLK_LALT) || down(SDLK_RALT) ) { m |= HELD_ALT; }
+	return m;
 }
 }

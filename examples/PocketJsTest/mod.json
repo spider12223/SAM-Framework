@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "pocketjstest",
+  "name": "Pocket JS Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.15.0",
+  "description": "Checks attack, ac and keep in the inventory rows, sam_monster_keep_item, scrolls in sam_monster_use_item and sam_move_ally_item from JavaScript. Run it with tools/run_mod_test.sh PocketJsTest."
+}

@@ -25,6 +25,8 @@
 	  "ns:name"   an id from another mod's (or this mod's) manifest "images" list
 	  "name"      shorthand for "<calling mod's namespace>:name"
 	  "art/x.png" a path relative to the calling mod's own folder
+	  "game:images/ui/x.png"  one of Barony's own pictures, read in place: nothing is copied
+	              into the mod, so a mod can show or tint the game's art without shipping it
 	The manifest form is worth preferring: it is checked when the mod loads, so a typo
 	is a line in the log at load time rather than a picture that silently never appears.
 

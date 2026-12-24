@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "partycarrytest",
+  "name": "Party Carry Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.15.0",
+  "description": "An unattended test of party members carrying the run on after every player falls. Part 1: a member in a fight it cannot win breaks off after 10 s without landing a hit, and one that is landing hits stays. Run it with tools/run_mod_test.sh PartyCarryTest."
+}

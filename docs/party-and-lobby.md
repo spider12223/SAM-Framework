@@ -33,7 +33,8 @@ end
 
 That is a whole companion. She starts from a player's baseline stats with the warrior's stats
 and kit (spear, shield, helm, breastpiece, boots, the food), follows player 0, fights what player
-0 fights, levels up like a warrior, and the stairs wait for her.
+0 fights, levels up like a warrior, and the stairs wait for her. (unreleased) She is drawn in her own
+colours, like a player: the colour swap Barony gives recruited monsters skips party members.
 
 Spawn a tick after `game.on_game_start` rather than inside it: the leader has to be standing in
 the world for her to stand beside.
@@ -52,6 +53,7 @@ the world for her to stand beside.
 | `respawn` | true | after it dies, it comes back beside its leader on the next floor |
 | `grow_like_class` | true | level-ups raise stats the way its class does for a player |
 | `carry_on` | false | when every player is down and it still stands, the run goes on (see below) |
+| `move_to_exit` | true | (unreleased) while it carries the run, 20 seconds with no exit it can reach places it at the nearest one (see below) |
 | `pickup` | `"unowned"` | what it picks up off the floor: `"unowned"`, `"all"` or `"none"` |
 
 A custom class works the way it does for a player: its stats, passives and overrides come
@@ -64,7 +66,8 @@ and take the race-specific extras some vanilla kits add for one race.
 ```lua
 local info = sam_party_get_info(uid)
 -- { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod,
---   level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on }
+--   level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on,
+--   move_to_exit (unreleased) }
 
 sam_party_set_options(uid, { respawn = false })   -- its next death is final
 sam_party_list()                                  -- every living member on this floor
@@ -138,6 +141,9 @@ does for a creature it cannot take. (Read in the code, not run.)
   one another member is already making for if there is one, otherwise the nearest it has a
   path to, never a secret ladder or portal (a member does not take the party to a secret level
   on its own).
+- (unreleased) A member that goes 10 seconds without landing a hit on its foe, as against one
+  it cannot reach or hurt, breaks off that fight and makes for the exit. The same foe catching
+  up with it again does not restart the 10 seconds; a new foe does.
 - A member at an exit takes the party through, as a player would. The exit waits up to 20
   seconds for members still on their way; it says nothing and fires no
   `party.on_waiting_at_exit` meanwhile (nobody clicked).
@@ -157,8 +163,14 @@ does for a creature it cannot take. (Read in the code, not run.)
   own player the final game over and could not follow the run, the run ends with the last player,
   as in vanilla, and the host's log says why.
 
-Turning `carry_on` off on the last member that carries ends the run after the same two seconds. A floor whose every exit is out
-of reach (locked, or past a boss) leaves the members waiting; the pause menu can still end the run.
+Turning `carry_on` off on the last member that carries ends the run after the same two seconds.
+
+(unreleased) A member carrying the run that has no exit it can reach (a locked door, a sealed
+room) for 20 seconds is placed on the nearest exit by straight distance, or a free tile beside
+it, and every player reads "`<name>` finds another way to the exit." The 20 seconds start again
+whenever it can reach an exit. Give it `move_to_exit = false` (in `sam_party_spawn` or
+`sam_party_set_options`) to leave it waiting instead; the pause menu can still end the run. It
+never moves a member while a player stands.
 
 ---
 
@@ -219,6 +231,19 @@ Lua and JavaScript.
 
 **Every mod receives every lobby event.** Check `e.mod` against your namespace first.
 
+**A character above the card (unreleased).** Add `preview = { race = "human", class = "warrior",
+sex = "female", appearance = 3 }` to the card and the slot shows that character above it, the way a
+player's slot shows theirs: the race, sex and look, in the class's starting gear. The ids are the ones
+`sam_party_choices` hands out, and the pair must be one the character screen allows. Send the card
+again with a new preview and the figure changes; leave `preview` out, or clear the card, and it goes
+(the slot's own character is put back). A S.A.M machine without that race or class shows the card
+with no character.
+
+**A note under the card (unreleased).** Add `note = { "Quick and quiet", "Best in the dark" }` and up
+to three short lines (40 bytes each, like a row) are drawn in a strip just under the card, the first
+a little brighter. Use it for what the card's current choices mean; send the card again with new
+lines and the strip changes, or leave `note` out and it goes. S.A.M players in the lobby see it too.
+
 **Who sees what.** The host sees the card with its controls. A player whose game runs S.A.M sees
 the same card read-only and follows every change. A player on a stock game sees a locked slot.
 While you hold a slot it is locked, so nobody can join into it, and the player-count setting
@@ -258,8 +283,11 @@ from; over Steam or EOS a client's slot is its own word, as it is in every vanil
 
 ## Known limits
 
-- A party member that died and has not come back yet when the game is **saved** is not in the
-  save; living members are saved as followers, as usual.
+- (unreleased) A party member that died and has not come back yet is kept when the game is
+  **saved**: the save at the start of a floor is made after the waiting members rejoin, and one that
+  had nowhere to stand is saved with its leader's followers. A reload brings it back beside its
+  leader, or, if there is no room there or its leader is not in the loaded game, it waits for the
+  next floor.
 - A saved member keeps its class and race by number, and a mod's numbers follow the order the
   mods load in. Add or remove a mod with classes or races between saving and loading, and a
   member of a mod's class or race can come back as another one (a player's race is put right on

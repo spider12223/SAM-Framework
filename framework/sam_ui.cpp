@@ -18,10 +18,20 @@
 #	include "ui/Field.hpp"
 #	include "ui/Button.hpp"
 #	include "ui/Font.hpp"     // sizeText: measure before you place
+#	include "ui/GameUI.hpp"   // createInventoryTooltipFrame: Barony's own item box
+#	include "sam_test.hpp"    // an unattended run cannot see the screen, so it is told what is on it
 #	include "player.hpp"    // players[]->shootmode: frees the cursor for a GUI
+#	include "input.hpp"     // a right-click on a mod's button
 #	include "sam_lua_runtime.hpp"
 #	include "sam_event.hpp"   // SamEvent: a click reaches Lua and JS alike
 #	include "sam_net.hpp"     // a client's clicks go to the host; the host's copy of its panels
+#	include "items.hpp"       // Item: a temporary one built from a look, only to ask for its icon
+#	include "stat.hpp"
+#	include "entity.hpp"
+#	include "monster.hpp"     // actMonster: whose pockets an item uid may be in
+#	include "interface/interface.hpp"   // getItemSpritePath: Barony's own icon for an item
+#	include "sam_items.hpp"   // a mod item's type is valid only while it is registered
+#	include "sam_mp_inventory.hpp"   // listFor: a player's backpack as this machine holds it
 #	define SAM_UI_HAVE_ENGINE 1
 #endif
 
@@ -41,7 +51,7 @@ namespace
 
 	struct UiWidget
 	{
-		enum Kind { LABEL, BUTTON, IMAGE, LIST, INPUT } kind = LABEL;
+		enum Kind { LABEL, BUTTON, IMAGE, LIST, INPUT, ITEM } kind = LABEL;
 		std::string id;
 		int x = 0, y = 0, w = 0, h = 0;
 		std::string text;      // LABEL / BUTTON / INPUT (current text)
@@ -50,6 +60,9 @@ namespace
 		std::string font;            // empty = inherit the panel's
 		int rowHeight = 0;           // LIST; 0 = derive from the font
 		std::vector<ListRow> rows;   // LIST
+		SAMUi::ItemLook look;        // ITEM
+		unsigned int outline = 0;    // ITEM; 0 = none
+		std::string corner;          // ITEM (already resolved); empty = none
 	};
 
 	struct Panel
@@ -313,8 +326,10 @@ namespace
 	SAMNet::HelloHook s_uiHello(&uiHello);
 	SAMNet::ClearHook s_uiClear(&uiClear);
 	SAMNet::AllowEvent s_allowClick("ui.on_click");
+	SAMNet::AllowEvent s_allowRightClick("ui.on_right_click");
 	SAMNet::AllowEvent s_allowSelect("ui.on_select");
 	SAMNet::AllowEvent s_allowSubmit("ui.on_submit");
+	SAMNet::AllowEvent s_allowCancel("ui.on_cancel");
 
 	// The player on THIS machine who has the mouse and keyboard. In multiplayer each machine has
 	// exactly one local player, clientnum -- but the engine's getPlayerIDAllowedKeyboard() answers 0
@@ -334,6 +349,28 @@ namespace
 		return clientnum;
 	}
 
+	// A temporary on the stack that looks like this, never a game item.
+	Item itemFromLook(const SAMUi::ItemLook& l)
+	{
+		Item item = Item();
+		item.type = (ItemType)l.type;
+		item.status = (Status)std::max(0, std::min(l.status, (int)EXCELLENT));
+		item.beatitude = (Sint16)l.beatitude;
+		item.count = (Sint16)l.count;
+		item.appearance = (Uint32)l.appearance;
+		item.identified = l.identified;
+		return item;
+	}
+
+	// Barony's own icon for an item that looks like this, or "" for an empty slot or a type that is
+	// not an item here.
+	std::string itemIconPath(const SAMUi::ItemLook& l)
+	{
+		if ( l.type < 0 || (l.type >= NUMITEMS && !SAMItems::getItem(l.type)) ) { return ""; }
+		Item item = itemFromLook(l);
+		return getItemSpritePath(localClicker(), item);
+	}
+
 	// Fire ui.on_click / on_select / on_submit for a click on THIS machine.
 	//
 	// On a client the mod's handlers belong to the HOST, where its events, timers and state live;
@@ -341,8 +378,10 @@ namespace
 	// the host, which fires it with player = this client -- after the panel report, so the host's copy
 	// of what is open and typed is already current when a handler reads it. Everywhere else it fires
 	// here, carrying the clicking player like every other player event.
+	// `shift` (1 / 0) goes only into the two click events; the others pass -1 and carry the fields
+	// they always did.
 	void fireUi(const char* name, const std::string& ns, const std::string& panel,
-		const std::string& widget, const std::string& value)
+		const std::string& widget, const std::string& value, int shift = -1)
 	{
 		if ( multiplayer == CLIENT )
 		{
@@ -352,13 +391,20 @@ namespace
 			f.addStr("panel", panel);
 			f.addStr("widget", widget);
 			f.addStr("value", value);
+			if ( shift >= 0 ) { f.addInt("shift", shift); }
 			if ( SAMNet::sendEventToHost(name, f) ) { return; }
 		}
 		DispatchGuard g;
 		SamEvent ev(name);
 		ev.i("player", (long long)localClicker());
 		ev.s("mod", ns).s("panel", panel).s("widget", widget).s("value", value);
+		if ( shift >= 0 ) { ev.i("shift", shift); }
 		ev.fire();
+	}
+
+	int shiftHeld()
+	{
+		return ( keystatus[SDLK_LSHIFT] || keystatus[SDLK_RSHIFT] ) ? 1 : 0;
 	}
 
 	// THE ONE C CALLBACK every S.A.M button shares. It recovers the route from the button's
@@ -367,7 +413,117 @@ namespace
 	{
 		std::string ns, panel, id;
 		if ( !parseWidgetName(b.getName() ? b.getName() : "", ns, panel, id) ) { return; }
-		fireUi("ui.on_click", ns, panel, id, "");
+		fireUi("ui.on_click", ns, panel, id, "", shiftHeld());
+	}
+
+	// Barony's Button answers only the left mouse button, so a right-click on a mod's button (or a
+	// controller's alternate action on the one it has focused) is caught here, once a frame. It is
+	// its own event, ui.on_right_click: a mod that never asked for it sees nothing new. Only over a
+	// S.A.M button: anywhere else the input is left alone and reaches the game as it always did.
+	void rightClickSamButtons(Frame* r)
+	{
+		Input& in = Input::inputs[localClicker()];
+		for ( const auto& kv : s_panels )
+		{
+			const Panel& p = kv.second;
+			if ( !p.modal ) { continue; }
+			Frame* f = r->findFrame(panelFrameName(p.ns, p.id).c_str());
+			if ( !f ) { continue; }
+			for ( const UiWidget& w : p.widgets )
+			{
+				if ( w.kind != UiWidget::BUTTON && w.kind != UiWidget::ITEM ) { continue; }
+				Button* b = f->findButton(widgetName(p.ns, p.id, w.id).c_str());
+				if ( !b ) { continue; }
+				const bool mouse = b->isHighlighted() && in.consumeBinaryToggle("MenuRightClick");
+				const bool pad = !mouse && b->isSelected() && in.consumeBinaryToggle("MenuAlt1");
+				if ( mouse || pad )
+				{
+					fireUi("ui.on_right_click", p.ns, p.id, w.id, "", shiftHeld());
+					return;
+				}
+			}
+		}
+	}
+
+	// Barony's own item box beside the item button under the mouse. The numbers are the viewing player's,
+	// as for an item in their own backpack. It has frames of its own in our root, as the compendium
+	// has, so that it lies over the panel.
+	bool s_tipShown = false;
+
+	void showItemTip(Frame* r, bool mayShow)
+	{
+		if ( !r || (!mayShow && !s_tipShown) ) { return; }
+		const int player = localClicker();
+		const char* const kTip = "player tooltip container 0";   // the name updateFrameTooltip looks for
+		Frame* box = r->findFrame(kTip);
+		static std::string s_said;
+		// The inventory clears its own box's state every frame while it is closed, so ours is kept apart:
+		// which item it shows, and whether the player opened the longer text.
+		static Player::Inventory_t::ItemTooltipDisplay_t s_display;
+		if ( !mayShow ) { s_display.expanded = false; }
+		auto say = [](const std::string& s) { if ( SAMTest::active() && s != s_said ) { s_said = s; SAM_INFO(MOD, s); } };
+
+		const Panel* on = nullptr;
+		const UiWidget* slot = nullptr;
+		if ( mayShow && !gamePaused && players[player]->gui_mode == GUI_MODE_NONE )
+		{
+			for ( const auto& kv : s_panels )
+			{
+				const Panel& p = kv.second;
+				Frame* f = p.modal ? r->findFrame(panelFrameName(p.ns, p.id).c_str()) : nullptr;
+				if ( !f ) { continue; }
+				for ( const UiWidget& w : p.widgets )
+				{
+					if ( w.kind != UiWidget::ITEM || itemIconPath(w.look).empty() ) { continue; }
+					Button* b = f->findButton(widgetName(p.ns, p.id, w.id).c_str());
+					if ( b && b->isHighlighted() ) { on = &p; slot = &w; }
+				}
+			}
+		}
+		if ( !slot )
+		{
+			if ( box ) { box->setDisabled(true); }
+			if ( s_tipShown ) { say("ITEMTIP hidden"); }
+			s_tipShown = false;
+			return;
+		}
+
+		if ( !box )
+		{
+			Frame *title = nullptr, *tip = nullptr, *interact = nullptr, *prompt = nullptr;
+			createInventoryTooltipFrame(0, r, box, title, tip, interact, prompt);
+			if ( !box ) { return; }
+			s_display.reset();   // new frames are empty: fill them
+			s_display.expanded = false;
+		}
+		Frame* tip = box->findFrame("player tooltip 0");
+		if ( !tip ) { return; }
+		box->setDisabled(false);
+		box->bringToTop();
+		s_tipShown = true;
+
+		Item item = itemFromLook(slot->look);
+		const int x = on->x + slot->x - players[player]->camera_virtualx1();
+		const int y = on->y + slot->y - players[player]->camera_virtualy1();
+		auto& hud = players[player]->hud;
+		auto& display = players[player]->inventoryUI.itemTooltipDisplay;
+		s_display.expandCurrent = s_display.expanded ? 1.0 : 0.0;   // open at once: only the inventory's box unfolds slowly
+		std::swap(display, s_display);
+		hud.updateFrameTooltip(&item, x + slot->w + 8, y, Player::PANEL_JUSTIFY_LEFT, r);
+		if ( tip->getSize().x + tip->getSize().w > players[player]->camera_virtualWidth() )
+		{
+			hud.updateFrameTooltip(&item, x - 8, y, Player::PANEL_JUSTIFY_RIGHT, r);   // no room: the other side
+		}
+		std::swap(display, s_display);
+		if ( SAMTest::active() )
+		{
+			auto text = [](Frame* f, const char* n) { Field* t = f ? f->findField(n) : nullptr; return std::string(t && !t->isDisabled() && t->getText() ? t->getText() : ""); };
+			auto rect = [](const SDL_Rect& q) { return std::to_string(q.x) + "," + std::to_string(q.y) + "," + std::to_string(q.w) + "," + std::to_string(q.h); };
+			say("ITEMTIP " + slot->id + " \"" + text(tip, "inventory mouse tooltip header") + "\" \""
+				+ text(tip->findFrame("inventory mouse tooltip value frame"), "inventory mouse tooltip identified value")
+				+ "\" tip " + rect(tip->getSize()) + " slot " + rect(SDL_Rect{ x, y, slot->w, slot->h })
+				+ " screen " + std::to_string(players[player]->camera_virtualWidth()) + "," + std::to_string(players[player]->camera_virtualHeight()));
+		}
 	}
 
 	// A row in a mod list was clicked.
@@ -429,6 +585,68 @@ namespace
 			b->setText(v.text.c_str());
 			b->setTextColor(v.color);
 			b->setTextHighlightColor(makeColor(255, 255, 255, 255));
+			return;
+		}
+
+		if ( v.kind == UiWidget::ITEM )
+		{
+			// A S.A.M button (same callback, same right-click) with pictures under it. Frame::draw
+			// paints plain images, then fields, then buttons, and only then on-top fields: so the
+			// outline, a dark backing, the icon and the corner picture are plain images (drawn in
+			// this creation order), the Button on top of them is see-through and only tints on
+			// hover, and the count is an on-top Field that lands above the icon. (On-top images
+			// would come after on-top fields and hide the count.) The parts' names end in
+			// kRowSep + a letter, which parseWidgetName never sees: only the Button routes a click.
+			auto picture = [&](const char* suffix, SDL_Rect pos, Uint32 col, const std::string& path, bool ontop)
+			{
+				const std::string n = wn + std::string(1, kRowSep) + suffix;
+				Frame::image_t* im = panelFrame->findImage(n.c_str());
+				if ( !im )
+				{
+					// Always created (hidden when empty) so the draw order stays o, b, i, c.
+					im = panelFrame->addImage(pos, col, path.empty() ? "images/system/white.png" : path.c_str(), n.c_str());
+					if ( !im ) { return; }
+				}
+				im->pos = pos;
+				im->color = col;
+				if ( !path.empty() ) { im->path = path; }
+				im->ontop = ontop;
+				im->disabled = path.empty();
+			};
+			picture("o", SDL_Rect{ v.x - 2, v.y - 2, v.w + 4, v.h + 4 }, v.outline,
+				v.outline ? "images/system/white.png" : "", false);
+			picture("b", SDL_Rect{ v.x, v.y, v.w, v.h }, makeColor(10, 9, 8, 255), "images/system/white.png", false);
+			Button* b = panelFrame->findButton(wn.c_str());
+			if ( !b )
+			{
+				b = panelFrame->addButton(wn.c_str());
+				if ( !b ) { return; }
+				b->setCallback(&onSamButton);
+			}
+			b->setSize(SDL_Rect{ v.x, v.y, v.w, v.h });
+			b->setText("");
+			// See-through: the backing image is the background; the hover tint draws over the icon.
+			b->setColor(makeColor(0, 0, 0, 0));
+			b->setHighlightColor(makeColor(255, 235, 190, 70));
+			const Uint32 white = makeColor(255, 255, 255, 255);
+			picture("i", SDL_Rect{ v.x + 2, v.y + 2, v.w - 4, v.h - 4 }, white, itemIconPath(v.look), false);
+			const int cs = std::max(8, std::min(v.w, v.h) / 3);
+			picture("c", SDL_Rect{ v.x + v.w - cs - 1, v.y + v.h - cs - 1, cs, cs }, white, v.corner, false);
+			// The count: bottom-right, or bottom-left while the corner picture is there.
+			const std::string nn = wn + std::string(1, kRowSep) + "n";
+			Field* f = panelFrame->findField(nn.c_str());
+			if ( !f )
+			{
+				f = panelFrame->addField(nn.c_str(), 16);
+				if ( !f ) { return; }
+				f->setOntop(true);
+				f->setVJustify(Field::justify_t::BOTTOM);
+			}
+			f->setHJustify(v.corner.empty() ? Field::justify_t::RIGHT : Field::justify_t::LEFT);
+			f->setFont((v.font.empty() ? (p.font.empty() ? std::string(kDefaultFont) : p.font) : v.font).c_str());
+			f->setSize(SDL_Rect{ v.x + 3, v.y + 2, std::max(0, v.w - 6), std::max(0, v.h - 3) });
+			f->setColor(white);
+			f->setText(v.look.type >= 0 && v.look.count > 1 ? std::to_string(v.look.count).c_str() : "");
 			return;
 		}
 
@@ -807,6 +1025,123 @@ bool SAMUi::image(const std::string& ns, const std::string& panel, const std::st
 #endif
 }
 
+bool SAMUi::itemButton(const std::string& ns, const std::string& panel, const std::string& id,
+	int x, int y, int w, int h, const ItemLook& look)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)ns; (void)panel; (void)id; (void)x; (void)y; (void)w; (void)h; (void)look;
+	return false;
+#else
+	UiWidget v; v.kind = UiWidget::ITEM; v.id = id;
+	v.x = x; v.y = y; v.w = w; v.h = h; v.look = look;
+	// Keep the style, so a mod that refreshes a selected item does not lose its outline.
+	if ( Panel* p = find(ns, panel) )
+	{
+		for ( const UiWidget& e : p->widgets )
+		{
+			if ( e.id == id && e.kind == UiWidget::ITEM ) { v.outline = e.outline; v.corner = e.corner; v.font = e.font; break; }
+		}
+	}
+	return setWidget(ns, panel, v);
+#endif
+}
+
+bool SAMUi::itemButtonStyle(const std::string& ns, const std::string& panel, const std::string& id,
+	unsigned int outlineRgba, const std::string& cornerPath)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)ns; (void)panel; (void)id; (void)outlineRgba; (void)cornerPath;
+	return false;
+#else
+	Panel* p = find(ns, panel);
+	if ( !p ) { return false; }
+	for ( const UiWidget& e : p->widgets )
+	{
+		if ( e.id != id || e.kind != UiWidget::ITEM ) { continue; }
+		UiWidget v = e;
+		v.outline = outlineRgba;
+		v.corner = cornerPath;
+		return setWidget(ns, panel, v);
+	}
+	return false;
+#endif
+}
+
+bool SAMUi::itemLookOfUid(std::uint32_t uid, ItemLook& out)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)uid; (void)out;
+	return false;
+#else
+	if ( uid == 0 ) { return false; }
+	auto inList = [uid](list_t* l) -> const Item*
+	{
+		for ( node_t* n = l ? l->first : nullptr; n; n = n->next )
+		{
+			const Item* it = (const Item*)n->element;
+			if ( it && it->uid == uid ) { return it; }
+		}
+		return nullptr;
+	};
+	// Equipping takes a monster's item out of its pockets, so the slots are searched too.
+	auto inSlots = [uid](const Stat* s) -> const Item*
+	{
+		if ( !s ) { return nullptr; }
+		for ( const Item* it : { s->helmet, s->breastplate, s->gloves, s->shoes, s->shield,
+			s->weapon, s->cloak, s->amulet, s->ring, s->mask } )
+		{
+			if ( it && it->uid == uid ) { return it; }
+		}
+		return nullptr;
+	};
+	const Item* found = nullptr;
+	for ( int pl = 0; pl < MAXPLAYERS && !found; ++pl )
+	{
+		found = inList(SAMMpInventory::listFor(pl));
+		if ( !found && players[pl] && players[pl]->isLocalPlayer() ) { found = inSlots(stats[pl]); }
+	}
+	for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n && !found; n = n->next )
+	{
+		Entity* e = (Entity*)n->element;
+		if ( !e || e->behavior != &actMonster ) { continue; }
+		Stat* s = e->getStats();
+		if ( !s ) { continue; }
+		found = inList(&s->inventory);
+		if ( !found ) { found = inSlots(s); }
+	}
+	if ( !found ) { return false; }
+	out.type = (int)found->type;
+	out.appearance = (int)found->appearance;
+	out.identified = found->identified;
+	out.beatitude = (int)found->beatitude;
+	out.status = (int)found->status;
+	out.count = (int)found->count;
+	return true;
+#endif
+}
+
+std::string SAMUi::itemRowWire(double uid)
+{
+#ifdef SAM_UI_HAVE_ENGINE
+	ItemLook look;
+	if ( uid >= 1 && uid <= 4294967295.0 ) { itemLookOfUid((std::uint32_t)uid, look); }
+	SAMNet::Writer w;
+	auto key = [&w](const char* k) { w.u8(SAMNet::Tag::Str); w.str16(k); };
+	w.u8(SAMNet::Tag::Map);
+	w.u16(6);
+	key("type");       w.u8(SAMNet::Tag::Int); w.i64(look.type);
+	key("appearance"); w.u8(SAMNet::Tag::Int); w.i64(look.appearance);
+	key("identified"); w.u8(look.identified ? SAMNet::Tag::True : SAMNet::Tag::False);
+	key("beatitude");  w.u8(SAMNet::Tag::Int); w.i64(look.beatitude);
+	key("status");     w.u8(SAMNet::Tag::Int); w.i64(look.status);
+	key("count");      w.u8(SAMNet::Tag::Int); w.i64(look.count);
+	return std::move(w.buf);
+#else
+	(void)uid;
+	return std::string();
+#endif
+}
+
 bool SAMUi::list(const std::string& ns, const std::string& panel, const std::string& id,
 	int x, int y, int w, int h)
 {
@@ -1110,6 +1445,10 @@ void SAMUi::ensure()
 			}
 			s_heldCursor = false;
 		}
+		if ( wantCursor )
+		{
+			if ( Frame* r = root(false) ) { rightClickSamButtons(r); }
+		}
 	}
 
 	// Repaint anything a script changed while we were inside its own event handler. Doing it
@@ -1158,6 +1497,9 @@ void SAMUi::ensure()
 		s_dirty.clear();
 	}
 
+	// After the repaint, which would lay a rebuilt panel over the box.
+	if ( s_heldCursor || s_tipShown ) { showItemTip(root(false), s_heldCursor); }
+
 	// The vanilla path and the common modded one: one empty() test, no engine state touched.
 	if ( s_panels.empty() ) { return; }
 	if ( !gui ) { return; }
@@ -1179,6 +1521,32 @@ bool SAMUi::modalActive()
 	for ( const auto& kv : s_panels ) { if ( kv.second.modal ) { return true; } }
 #endif
 	return false;
+}
+
+bool SAMUi::takeEscape(int player)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)player;
+	return false;
+#else
+	if ( s_panels.empty() ) { return false; }   // the vanilla path: one test
+	if ( intro || player != keyboardPlayer() ) { return false; }
+	// A handler may close panels (its own, or others), so walk the keys of a copy and look each
+	// panel up again before it hears about the press.
+	std::vector<std::pair<std::string, std::string>> modal;
+	for ( const auto& kv : s_panels )
+	{
+		if ( kv.second.modal ) { modal.emplace_back(kv.second.ns, kv.second.id); }
+	}
+	bool fired = false;
+	for ( const auto& nsId : modal )
+	{
+		if ( !s_panels.count(keyOf(nsId.first, nsId.second)) ) { continue; }
+		fireUi("ui.on_cancel", nsId.first, nsId.second, "", "");
+		fired = true;
+	}
+	return fired;
+#endif
 }
 
 int SAMUi::count() { return (int)s_panels.size(); }

@@ -94,6 +94,7 @@ namespace SAMMpInventory
 		int status = 0;
 		bool identified = false;
 		bool equipped = false;     // worn right now: the same answer sam_is_item_equipped gives
+		std::uint32_t appearance = 0;   // what picks an icon variant, a spell, a scepter charge (unreleased)
 	};
 
 	Seen inventoryRows(int player, const char* fn, std::vector<InventoryRow>* out);

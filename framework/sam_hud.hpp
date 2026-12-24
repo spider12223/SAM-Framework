@@ -46,6 +46,18 @@ public:
 	static bool image(const std::string& ns, const std::string& id, int x, int y, int w, int h,
 		const std::string& path, unsigned int rgba);
 
+	// A picture that rides on one follower's bar in Barony's ally list (top right): dx, dy
+	// are from that bar's top-left corner, so it moves with the list as it scrolls, fades
+	// with it, and is hidden while the bar is not shown. The bar is looked for in every
+	// local player's list, so it shows on the machine of the player that leads `uid`.
+	static bool followerImage(const std::string& ns, const std::string& id, unsigned int uid,
+		int dx, int dy, int w, int h, const std::string& path, unsigned int rgba);
+
+	// The engine, while it lays out Barony's ally list (ui/GameUI.cpp): where the bar for
+	// follower `uid` of local player `player` is this frame, in virtual screen pixels, and
+	// how opaque (0..1). A bar not noted for a few frames counts as not shown.
+	static void noteFollowerBar(int player, unsigned int uid, int x, int y, int w, int h, double opacity);
+
 	// Remove one element. Returns false if that id was not showing.
 	//
 	// EVERY call takes the OWNING MOD'S NAMESPACE. Ids are per-mod, not global: two mods can

@@ -31,9 +31,10 @@ namespace SAMAllyItems
 		std::string reason;
 		std::string text;
 		std::uint32_t ticket = 0;
+		std::uint32_t itemUid = 0;   // moveItem: the uid it now has
 	};
 
-	// { ok, reason, text }, plus ticket when it is not 0.
+	// { ok, reason, text }, plus ticket and item_uid when they are not 0.
 	SamValue toValue(const Result& r);
 
 	// The player index (0..3) a creature follows, or -1 for a creature that follows nobody
@@ -45,6 +46,8 @@ namespace SAMAllyItems
 	// ({ uid, type, name, count, beatitude, status, identified, equipped }) plus `appearance`.
 	// The slots are helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask.
 	// An item a slot points to is listed under worn only, even when it also sits in the list.
+	// `attack` (what goes in the weapon slot) and `ac` (what goes in another) are the numbers Barony's
+	// AI compares; a pocket row also has `keep` (see keepItem).
 	SamValue getInventory(std::uint32_t uid);
 
 	// Item::canUnequip's decision without its side effect (it identifies the item): false for a
@@ -67,6 +70,32 @@ namespace SAMAllyItems
 	// Takes what is worn in `slot` back to the pockets (same Item, same uid). Refused: empty_slot,
 	// cursed (the engine's rule), pockets_full.
 	Result unequipToInventory(std::uint32_t uid, const std::string& slot);
+
+	// Locks or unlocks `slot`: Barony's ally AI will not swap what is worn there for a better item it
+	// finds. The lock belongs to the slot (kept in the ally's attributes["samlk"], so it is saved and
+	// crosses floors); emptying the slot drops it. Refused: empty_slot.
+	Result lockSlot(std::uint32_t uid, const std::string& slot, bool locked);
+
+	// Marks an item in the ally's pockets as only carried, or takes the mark off: Barony's own creature
+	// code leaves a kept item alone, and `keep` in its row tells mods to. Saved, and crosses floors.
+	// Putting the item on clears it. Refused: no_monster, no_ally, not_in_pockets (not there, or worn).
+	Result keepItem(std::uint32_t uid, std::uint32_t itemUid, bool keep);
+
+	// A monster drinks one potion from its pockets, through the engine's own potion function with
+	// the monster as drinker, so the effect and sound are a player's drink (there is no message).
+	// One is used up. Host only. Refused: no_monster, not_in_pockets (not there, or worn),
+	// unsupported (not a potion, or polymorph, an empty bottle, a storm potion), refused (the
+	// engine would not let it drink, e.g. vomiting or a strangulation amulet; nothing used up).
+	// Or it reads one of four scrolls on what it wears in `slot`, with a player's result: repair, remove
+	// curse, enchant armour, enchant weapon. Refused as well: bad_slot, empty_slot, cursed_scroll,
+	// wrong_target (that scroll does nothing for that item).
+	Result useItem(std::uint32_t uid, std::uint32_t itemUid, const std::string& slot = "");
+
+	// Moves an item from one ally's pockets to another's, both following the same player, at once.
+	// `count` 0 is the whole stack: the SAME Item is relinked (uid and keep mark stay). A part is a new,
+	// unmarked item. Refused, with nothing changed: no_ally, same_ally, not_owner, equipped,
+	// not_in_pockets, busy (a give or take is out on it), bad_count, pockets_full.
+	Result moveItem(std::uint32_t uid, std::uint32_t toUid, std::uint32_t itemUid, int count);
 
 	// ---- moving between a player and an ally (a player who plays on this machine)
 

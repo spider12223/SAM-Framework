@@ -37,11 +37,14 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 struct SAMModManifest;  // from sam_workshop.hpp (full type only needed in the .cpp)
 class Entity;           // Barony entity.hpp -- the follower helpers take a live monster
+class Stat;
+class SamValue;        // sam_value.hpp
 
 // Nominal id base for logging/count symmetry with classes (5000) and items
 // (5000). The engine keys custom monsters by filename, not a numeric id — this is
@@ -156,4 +159,36 @@ public:
 	// the host's own player (whose screen reads the real Stat), or outside multiplayer.
 	static void syncFollowerSheet(Entity* monster);
 	static void syncFollowerName(Entity* monster);
+
+	// ---- how a creature fights (unreleased) ------------------------------------------------
+	//
+	// sam_set_monster_tactics: a creature keeps a distance, walks closer from too far, or retreats
+	// when hurt, whoever it follows. Barony's attack walk asks tacticalMove once per tick. Kept per
+	// creature on the host, where the AI runs; gone with the creature (~Entity) and not saved.
+	struct Tactics
+	{
+		double keep = 0.0;          // tiles: steps back from a target closer than this (0: never)
+		double approach = 0.0;      // tiles: walks closer to a target farther than this (0: its weapon's reach)
+		double retreatBelow = 0.0;  // part of its health: backs away below this (0: as vanilla)
+		double turn = 0.0;          // the way round an obstacle it took last, and until when it keeps to it
+		std::uint32_t turnUntil = 0;
+	};
+	// opts: nil, or any of { keep_distance, approach_to, retreat_below }; replaces what was set.
+	static bool setTactics(std::uint32_t uid, const SamValue& opts, std::string& why);
+	static void forgetTactics(std::uint32_t uid);
+
+	// What the attack walk does this tick. NONE: vanilla's own rules, which is the answer for every
+	// creature no mod named, for one told to wait, and while Barony's own retreat is on (fear, hurt).
+	enum class Move { NONE, BACK, HOLD, APPROACH };
+	static Move tacticalMove(Entity* my, Stat* myStats, Entity* target, double weaponReach);
+	// One step away from a target in direction `tangent`, round an obstacle if it can; with no way out
+	// it stays and faces the target.
+	static void stepBack(Entity* my, double tangent, double speed);
+	static bool retreatsNow(Entity* my, Stat* myStats);
+
+	// The order a player gave a follower. Wait and move both end in ALLY_STATE_DEFEND, so which one it
+	// was is remembered here; called at the end of Entity::monsterAllySendCommand.
+	static void noteOrder(Entity* ally, int command, std::uint32_t target);
+	static const char* orderOf(Entity* ally);              // "follow", "wait" or "move"
+	static std::uint32_t orderedTarget(Entity* ally);      // what it was told to attack while that is its target, or 0
 };

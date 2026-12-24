@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "monstercasttest",
+  "name": "Monster Cast Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.1.0",
+  "description": "Checks world.on_monster_spell_cast: a party member's cast fires it with the caster, the spell and its leader; a player's cast and a wand zap do not. Run it with tools/run_mod_test.sh MonsterCastTest."
+}

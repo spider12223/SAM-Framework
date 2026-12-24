@@ -27,8 +27,11 @@
 #include "items.hpp"
 #include "mod_tools.hpp"   // ItemTooltips: the vanilla item names
 #include "player.hpp"
+#include "interface/interface.hpp"   // GenericGUIMenu: what each scroll works on
 
+#include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <vector>
@@ -55,6 +58,40 @@ namespace
 		if ( slot == "ring" ) { return &s->ring; }
 		if ( slot == "mask" ) { return &s->mask; }
 		return nullptr;
+	}
+
+	// A slot's lock is a bit in the ally's attributes["samlk"] (lower-case hex), which Barony saves for
+	// followers and carries across floors. Bit order is SLOT_NAMES. No key: nothing locked.
+	int slotBit(const std::string& slot)
+	{
+		for ( int i = 0; i < 10; ++i ) { if ( slot == SLOT_NAMES[i] ) { return i; } }
+		return -1;
+	}
+
+	unsigned lockMask(const Stat* s)
+	{
+		auto it = s->attributes.find("samlk");
+		return it == s->attributes.end() ? 0u : (unsigned)strtoul(it->second.c_str(), nullptr, 16) & 0x3FFu;
+	}
+
+	void setLockMask(Stat* s, unsigned mask)
+	{
+		if ( mask == 0 ) { s->attributes.erase("samlk"); return; }
+		std::string hex;   // lower-case hex, no leading zeros (the mask is at most 10 bits)
+		for ( ; mask; mask >>= 4 ) { hex.insert(hex.begin(), "0123456789abcdef"[mask & 0xFu]); }
+		s->attributes["samlk"] = hex;
+	}
+
+	bool slotLocked(const Stat* s, const std::string& slot)
+	{
+		const int bit = slotBit(slot);
+		return bit >= 0 && (lockMask(s) >> bit & 1u);
+	}
+
+	void setSlotLock(Stat* s, const std::string& slot, bool locked)
+	{
+		const unsigned bit = 1u << slotBit(slot);
+		setLockMask(s, locked ? (lockMask(s) | bit) : (lockMask(s) & ~bit));
 	}
 
 	// Whether a slot of this monster points at the item.
@@ -91,7 +128,10 @@ namespace
 		return e;
 	}
 
-	SamValue itemRow(const Item* it, bool worn)
+	const char* wornSlotOf(int type);
+
+	// `lockedSlot`: for a worn item, whether its slot is locked.
+	SamValue itemRow(const Item* it, bool worn, bool lockedSlot = false)
 	{
 		SamValue row = SamValue::object();
 		row.set("uid", SamValue::integer((long long)it->uid));
@@ -103,6 +143,11 @@ namespace
 		row.set("identified", SamValue::boolean(it->identified));
 		row.set("equipped", SamValue::boolean(worn));
 		row.set("appearance", SamValue::integer((long long)it->appearance));
+		const std::string slot = wornSlotOf((int)it->type);
+		if ( slot == "weapon" ) { row.set("attack", SamValue::integer((long long)it->weaponGetAttack())); }
+		else if ( !slot.empty() ) { row.set("ac", SamValue::integer((long long)it->armorGetAC())); }
+		if ( worn ) { row.set("locked", SamValue::boolean(lockedSlot)); }
+		else { row.set("keep", SamValue::boolean(samItemKept(it))); }
 		return row;
 	}
 
@@ -440,6 +485,7 @@ namespace SAMAllyItems
 		v.set("reason", SamValue::string(r.reason));
 		v.set("text", SamValue::string(r.text));
 		if ( r.ticket ) { v.set("ticket", SamValue::integer((long long)r.ticket)); }
+		if ( r.itemUid ) { v.set("item_uid", SamValue::integer((long long)r.itemUid)); }
 		return v;
 	}
 
@@ -465,7 +511,7 @@ namespace SAMAllyItems
 		for ( const char* name : SLOT_NAMES )
 		{
 			const Item* it = *slotPointer(s, name);
-			if ( it ) { worn.set(name, itemRow(it, true)); }
+			if ( it ) { worn.set(name, itemRow(it, true, slotLocked(s, name))); }
 		}
 		out.set("pockets", pockets);
 		out.set("worn", worn);
@@ -568,8 +614,14 @@ namespace SAMAllyItems
 		// what the slot points to; what was worn comes back to the list.
 		Item* occupant = *slotPtr;
 		removeFromPockets(item);
+		item->forcedPickupByPlayer = slotLocked(s, slot);   // a locked slot keeps what is put in it
+		item->x = item->y = 0;   // worn is not only carried any more
 		*slotPtr = item;
-		if ( occupant && occupant != item && !occupant->node ) { addToPockets(s, occupant); }
+		if ( occupant && occupant != item )
+		{
+			occupant->forcedPickupByPlayer = false;   // the lock is the slot's, not the item's
+			if ( !occupant->node ) { addToPockets(s, occupant); }
+		}
 		return r;
 	}
 
@@ -585,9 +637,157 @@ namespace SAMAllyItems
 		if ( !canUnequipQuiet(item, s) ) { return refuse("cursed", "It is cursed and will not come off."); }
 		if ( !item->node && pocketsFull(s) ) { return refuse("pockets_full", "Its pockets are full."); }
 		*slotPtr = nullptr;
+		item->forcedPickupByPlayer = false;
+		setSlotLock(s, slot, false);   // an emptied slot drops its lock
 		if ( !item->node ) { addToPockets(s, item); }
 		Result ok;
 		ok.ok = true;
+		return ok;
+	}
+
+	// Barony's ally AI never swaps out a worn item marked as handed over by a player (the same rule
+	// it applies to cursed gear). The lock is kept per slot in attributes["samlk"], which the game
+	// saves; the flag on the worn item follows it, and reapplyLocks sets it again every tick.
+	Result lockSlot(std::uint32_t uid, const std::string& slot, bool locked)
+	{
+		Stat* s = nullptr;
+		if ( !monsterOf(uid, &s) ) { return refuse("no_monster", "That is not a monster."); }
+		if ( leaderOf(uid) < 0 ) { return refuse("no_ally", "That monster is not following anyone."); }
+		Item** slotPtr = slotPointer(s, slot);
+		if ( !slotPtr ) { return refuse("bad_slot", "There is no such slot."); }
+		if ( !*slotPtr ) { return refuse("empty_slot", "Nothing is worn there."); }
+		setSlotLock(s, slot, locked);
+		(*slotPtr)->forcedPickupByPlayer = locked;
+		Result ok;
+		ok.ok = true;
+		return ok;
+	}
+
+	Result keepItem(std::uint32_t uid, std::uint32_t itemUid, bool keep)
+	{
+		Stat* s = nullptr;
+		if ( !monsterOf(uid, &s) ) { return refuse("no_monster", "That is not a monster."); }
+		if ( leaderOf(uid) < 0 ) { return refuse("no_ally", "That monster is not following anyone."); }
+		Item* item = findInPockets(s, itemUid);
+		if ( !item || isWorn(s, item) ) { return refuse("not_in_pockets", "That item is not in its pockets."); }
+		item->x = item->y = keep ? SAM_KEEP_COORD : 0;
+		Result ok;
+		ok.ok = true;
+		return ok;
+	}
+
+	// The engine's scroll functions need a player and open a menu, so the result is applied here: the
+	// same numbers as GenericGUIMenu::repairItem, uncurseItem and enchantItem.
+	static Result readScroll(Stat* s, Item* scroll, const std::string& slot)
+	{
+		Item** slotPtr = slotPointer(s, slot);
+		if ( !slotPtr ) { return refuse("bad_slot", "There is no such slot."); }
+		Item* target = *slotPtr;
+		if ( !target ) { return refuse("empty_slot", "Nothing is worn there."); }
+		if ( scroll->beatitude < 0 ) { return refuse("cursed_scroll", "That scroll is cursed."); }
+
+		// The menu's own rules, asked about a copy: they want an identified item, and a creature never identifies any.
+		Item probe = *target;
+		probe.identified = true;
+		GenericGUIMenu& rules = GenericGUI[0];
+		bool fits = false;
+		switch ( scroll->type )
+		{
+			case SCROLL_REPAIR:        fits = rules.isItemRepairable(&probe, SCROLL_REPAIR); break;
+			case SCROLL_REMOVECURSE:   fits = target->beatitude < 0; break;
+			case SCROLL_ENCHANTARMOR:  fits = rules.isItemEnchantArmorable(&probe); break;
+			case SCROLL_ENCHANTWEAPON: fits = rules.isItemEnchantWeaponable(&probe); break;
+			default: break;
+		}
+		if ( !fits ) { return refuse("wrong_target", "That would do nothing."); }
+
+		if ( scroll->type == SCROLL_REPAIR )
+		{
+			int better = target->status + 2 + scroll->beatitude;
+			if ( target->status == BROKEN ) { better = DECREPIT; }
+			else if ( (target->type >= ARTIFACT_SWORD && target->type <= ARTIFACT_GLOVES) || target->type == BOOMERANG ) { better = target->status + 1; }
+			target->status = static_cast<Status>(std::min(better, static_cast<int>(EXCELLENT)));
+		}
+		else if ( scroll->type == SCROLL_REMOVECURSE ) { target->beatitude = 0; }
+		else { target->beatitude += 1 + scroll->beatitude; }
+		consumeItem(scroll, -1);
+		Result ok;
+		ok.ok = true;
+		return ok;
+	}
+
+	Result useItem(std::uint32_t uid, std::uint32_t itemUid, const std::string& slot)
+	{
+		Stat* s = nullptr;
+		Entity* monster = monsterOf(uid, &s);
+		if ( !monster ) { return refuse("no_monster", "That is not a monster."); }
+		Item* item = findInPockets(s, itemUid);
+		if ( !item || isWorn(s, item) ) { return refuse("not_in_pockets", "That item is not in its pockets."); }
+		if ( item->type == SCROLL_REPAIR || item->type == SCROLL_REMOVECURSE || item->type == SCROLL_ENCHANTARMOR || item->type == SCROLL_ENCHANTWEAPON )
+		{
+			return readScroll(s, item, slot);
+		}
+		if ( itemCategory(item) != POTION ) { return refuse("unsupported", "It cannot use that."); }
+		// The potion function may use the item up and free it: it gets its own pointer, and
+		// nothing here reads the item afterwards.
+		Item* drink = item;
+		bool drank = false;
+		switch ( item->type )
+		{
+			case POTION_WATER:        drank = item_PotionWater(drink, monster, monster); break;
+			case POTION_BOOZE:        drank = item_PotionBooze(drink, monster, monster, true); break;
+			case POTION_JUICE:        drank = item_PotionJuice(drink, monster, monster); break;
+			case POTION_SICKNESS:     drank = item_PotionSickness(drink, monster, monster); break;
+			case POTION_CONFUSION:    drank = item_PotionConfusion(drink, monster, monster); break;
+			case POTION_EXTRAHEALING: drank = item_PotionExtraHealing(drink, monster, monster, true); break;
+			case POTION_HEALING:      drank = item_PotionHealing(drink, monster, monster, true); break;
+			case POTION_CUREAILMENT:  drank = item_PotionCureAilment(drink, monster, monster); break;
+			case POTION_BLINDNESS:    drank = item_PotionBlindness(drink, monster, monster); break;
+			case POTION_RESTOREMAGIC: drank = item_PotionRestoreMagic(drink, monster, monster); break;
+			case POTION_INVISIBILITY: drank = item_PotionInvisibility(drink, monster, monster); break;
+			case POTION_LEVITATION:   drank = item_PotionLevitation(drink, monster, monster); break;
+			case POTION_SPEED:        drank = item_PotionSpeed(drink, monster, monster); break;
+			case POTION_STRENGTH:     drank = item_PotionStrength(drink, monster, monster); break;
+			case POTION_ACID:         drank = item_PotionAcid(drink, monster, monster); break;
+			case POTION_PARALYSIS:    drank = item_PotionParalysis(drink, monster, monster); break;
+			default: return refuse("unsupported", "It cannot use that.");
+		}
+		if ( !drank ) { return refuse("refused", "It could not drink that."); }
+		Result ok;
+		ok.ok = true;
+		return ok;
+	}
+
+	Result moveItem(std::uint32_t uid, std::uint32_t toUid, std::uint32_t itemUid, int count)
+	{
+		Stat* from = nullptr;
+		Stat* to = nullptr;
+		if ( !monsterOf(uid, &from) || !monsterOf(toUid, &to) || leaderOf(uid) < 0 || leaderOf(toUid) < 0 ) { return refuse("no_ally", "That is not an ally."); }
+		if ( uid == toUid ) { return refuse("same_ally", "It has that already."); }
+		if ( leaderOf(uid) != leaderOf(toUid) ) { return refuse("not_owner", "That ally follows someone else."); }
+		Item* item = findInPockets(from, itemUid);
+		if ( item ? isWorn(from, item) : findWorn(from, itemUid) != nullptr ) { return refuse("equipped", "It is wearing that."); }
+		if ( !item ) { return refuse("not_in_pockets", "That item is not in its pockets."); }
+		if ( ticketHolds(itemUid) ) { return refuse("busy", "That item is already being moved."); }
+		if ( count < 0 || count > item->count ) { return refuse("bad_count", "There is not that many."); }
+		if ( pocketsFull(to) ) { return refuse("pockets_full", "Its pockets are full."); }
+
+		// Every check is behind us: nothing below can fail half way.
+		Result ok;
+		ok.ok = true;
+		if ( count == 0 || count == item->count )
+		{
+			removeFromPockets(item);
+			addToPockets(to, item);
+			ok.itemUid = item->uid;
+		}
+		else
+		{
+			Item* part = newItem(item->type, item->status, item->beatitude, (Sint16)count, item->appearance, item->identified, &to->inventory);
+			part->ownerUid = item->ownerUid;
+			item->count -= (Sint16)count;
+			ok.itemUid = part->uid;
+		}
 		return ok;
 	}
 
@@ -626,6 +826,7 @@ namespace SAMAllyItems
 			Item* item = findIn(t.give ? &stats[t.player]->inventory : &as->inventory, t.itemUid);
 			if ( !item ) { fail(o, !t.give && findWorn(as, t.itemUid) ? "equipped" : "item_gone"); return; }
 			if ( t.give ? itemIsEquipped(item, t.player) : isWorn(as, item) ) { fail(o, "equipped"); return; }
+			if ( !t.give ) { item->forcedPickupByPlayer = false; }   // a lock never travels to a backpack
 			if ( t.count > item->count || t.count <= 0 ) { fail(o, "bad_count"); return; }
 			const bool whole = t.count == item->count;
 
@@ -689,8 +890,34 @@ namespace SAMAllyItems
 		}
 	}
 
+	// The flag is not saved and a floor change remakes the items, but attributes travel: set the flag
+	// again on every locked slot's item, and drop the lock of a slot that has been emptied.
+	void reapplyLocks()
+	{
+		for ( int p = 0; p < MAXPLAYERS; ++p )
+		{
+			if ( !stats[p] ) { continue; }
+			for ( node_t* node = stats[p]->FOLLOWERS.first; node; node = node->next )
+			{
+				Stat* s = nullptr;
+				if ( !node->element || !monsterOf(*(Uint32*)node->element, &s) ) { continue; }
+				unsigned mask = lockMask(s);
+				if ( mask == 0 ) { continue; }
+				for ( int i = 0; i < 10; ++i )
+				{
+					if ( !(mask >> i & 1u) ) { continue; }
+					Item* it = *slotPointer(s, SLOT_NAMES[i]);
+					if ( it ) { it->forcedPickupByPlayer = true; }
+					else { mask &= ~(1u << i); }
+				}
+				setLockMask(s, mask);
+			}
+		}
+	}
+
 	void tick()
 	{
+		reapplyLocks();
 		if ( g_tickets.empty() ) { return; }
 		// Take the ready tickets out first: a handler may start new transfers while we fire. A give
 		// whose request is out stays until the reply comes, unless its player left.

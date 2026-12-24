@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "ui_cancel_test",
+  "name": "Ui Cancel Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.13.0",
+  "description": "An unattended test of ui.on_cancel: Escape pressed over a modal panel fires the event once per modal panel, and over a non-modal panel or no panel it fires nothing. Run it with tools/run_mod_test.sh UiCancelTest --escape 300,400,500,600."
+}

@@ -35,6 +35,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -101,6 +102,45 @@ namespace SAMUi
 	// A picture, resolved by SAMImages the same way sam_hud_image resolves one.
 	bool image(const std::string& ns, const std::string& panel, const std::string& id,
 		int x, int y, int w, int h, const std::string& path, unsigned int rgba);
+
+	// What an item button shows: the fields Barony's icon and stack count depend on, copied at call
+	// time so the picture can be drawn on a machine that does not hold the item. type < 0 = an empty slot.
+	struct ItemLook
+	{
+		int type = -1;
+		int appearance = 0;
+		bool identified = false;
+		int beatitude = 0;
+		int status = 0;
+		int count = 0;
+	};
+
+	// A button that shows an item with Barony's own icon (getItemSpritePath), and its count bottom-right
+	// when more than 1. Clicks fire ui.on_click / ui.on_right_click exactly as button() does. An unknown
+	// item type draws an empty slot that is still clickable. Re-declaring the same id keeps its style.
+	bool itemButton(const std::string& ns, const std::string& panel, const std::string& id,
+		int x, int y, int w, int h, const ItemLook& look);
+
+	// An item button's outline colour and a corner picture (bottom-right; already resolved like image()).
+	// 0 / "" clears either one. The count moves bottom-left while a corner picture is set.
+	// False if the panel is not open or `id` is not an item button.
+	bool itemButtonStyle(const std::string& ns, const std::string& panel, const std::string& id,
+		unsigned int outlineRgba, const std::string& cornerPath);
+
+	// The look of the item with this uid, as this machine holds it: every player's backpack and worn
+	// items (on the host, a remote player's as last reported), every monster's pockets and worn slots.
+	// False when nothing has that uid.
+	bool itemLookOfUid(std::uint32_t uid, ItemLook& out);
+
+	// The wire form (S.A.M's network encoding, one Map value) of the row for item `uid`: type,
+	// appearance, identified, beatitude, status, count. An unknown uid gives type = -1. The one place
+	// both script runtimes get it from, so Lua and JS clients are sent the same bytes. Empty string
+	// when built without the engine.
+	std::string itemRowWire(double uid);
+
+	// Which argument (1-based) of the named script function is an item that a forwarded call must carry
+	// as a row (see itemRowWire); 0 when none. Only sam_ui_item_button, its 7th.
+	inline int itemRowArgOf(const std::string& fn) { return fn == "sam_ui_item_button" ? 7 : 0; }
 
 	// A scrolling, clickable list. This is the widget a browser is made of: 200 items you can
 	// scroll and pick from. Clicking a row fires ui.on_select with the row's id in .value.
@@ -171,6 +211,14 @@ namespace SAMUi
 	// True while any modal panel is open, so the engine can free the cursor and the game can
 	// decide not to act on clicks that belong to the panel.
 	bool modalActive();
+
+	// Escape pressed with this player's screen showing a mod's modal panel (unreleased): fires
+	// ui.on_cancel {player, mod, panel} once per modal panel to its owner, and returns true if it
+	// fired at least one. S.A.M never closes the panel: the mod does, from the event. False (nothing
+	// happened, the press is the engine's) for any other player than the one with the keyboard, with
+	// no modal panel, or in a menu. game.cpp's in-game Escape check asks this before it closes the
+	// player's GUIs. On a client the event goes to the host, as a click does.
+	bool takeEscape(int player);
 
 	// How many panels are open (0 in vanilla, always).
 	int count();

@@ -90,6 +90,30 @@ local function firstFloor()
 	check("slot 0 reads as a player", s0 and s0.state == "player", s0 and s0.state)
 	check("slot 9 is nothing", sam_lobby_get_slot(9) == nil)
 
+	-- sam_monster_use_item: a monster drinks from its pockets
+	local POT = sam_item_id("POTION_HEALING")
+	local function pocket(uid, type)
+		local inv = sam_monster_get_inventory(uid) or { pockets = {} }
+		for _, it in ipairs(inv.pockets) do if it.type == type then return it end end
+	end
+	sam_add_item_to_container(cedar, "POTION_HEALING", 2)
+	sam_add_item_to_container(cedar, "IRON_DAGGER", 1)
+	local pot, dagger = pocket(cedar, POT), pocket(cedar, sam_item_id("IRON_DAGGER"))
+	local worn = ((sam_monster_get_inventory(cedar) or {}).worn or {}).weapon
+	check("the monster carries two healing potions", pot and pot.count == 2, pot and pot.count)
+	sam_set_monster_stat(cedar, "HP", 1)
+	local r = sam_monster_use_item(cedar, pot and pot.uid or 0) or {}
+	check("it drinks one", r.ok == true, tostring(r.reason))
+	check("and is healed", (sam_get_monster_stat(cedar, "HP") or 0) > 1, sam_get_monster_stat(cedar, "HP"))
+	local left = pocket(cedar, POT)
+	check("one is left", left and left.count == 1, left and left.count)
+	check("a worn item is not in its pockets", worn and (sam_monster_use_item(cedar, worn.uid) or {}).reason == "not_in_pockets", worn and worn.name)
+	check("a dagger is not something it can use", dagger and (sam_monster_use_item(cedar, dagger.uid) or {}).reason == "unsupported")
+	check("a player is not a monster", (sam_monster_use_item(sam_get_player_uid(0), left and left.uid or 0) or {}).reason == "no_monster")
+	r = sam_monster_use_item(cedar, left and left.uid or 0) or {}
+	check("it drinks the last one", r.ok == true, tostring(r.reason))
+	check("and none is left", pocket(cedar, POT) == nil)
+
 	sam_kill_monster(ash)
 	sam_kill_monster(birch)
 	sam_kill_monster(cedar)

@@ -50,6 +50,12 @@ namespace SAMTest
 	//   -samtesttimeout=<seconds>   the watchdog (default 180, 0 disables it)
 	//   -samtestfloor=<n>           descend to this floor before leaving the mod to it
 	//                               (default 0, stay where the game starts)
+	//   -samtestmodifiers=<list>    stand-in for held modifier keys (unreleased): shift, ctrl, alt or
+	//                               none per entry, e.g. shift,none,shift; see heldModifiers
+	//   -samtestescape=<list>       the game ticks on which Escape is pressed (unreleased), e.g.
+	//                               300,400,500,600; see onGameTick
+	//   -samtestorders=<list>       orders to every party member (unreleased), <tick>:wait, move,
+	//                               attack or follow, e.g. 100:wait,300:follow; see onGameTick
 	bool parseArg(const char* arg);
 
 	// Hand the test's class to the engine's own quickstart, which is the path that starts a
@@ -90,4 +96,20 @@ namespace SAMTest
 	// Wraps the value main() was going to return. Outside test mode it hands `engineCode`
 	// straight back, so a normal run still reports whatever the engine reported.
 	int overrideExitCode(int engineCode);
+
+	// Called once per game tick from the Lua on_tick dispatch, so the count matches a mod's own
+	// on_tick calls from game start. On a tick listed by -samtestescape it holds Escape down, and
+	// the engine's own Escape check takes it from there (the real path, no shortcut). On a tick
+	// listed by -samtestorders it gives every party member that order, as the follower menu would.
+	// No-op outside test mode.
+	void onGameTick();
+
+	// ---- held modifier keys (unreleased) ----------------------------------------------
+	//
+	// The modifiers a claimed use reads (SAMMpInput::takeClaimedUse), as HELD_* bits. During a test
+	// run with -samtestmodifiers each call takes the next entry of the list (none = nothing held;
+	// past the end, nothing held), so a test can press Use with and without Shift. Otherwise it
+	// reads this machine's keyboard: either Shift, Ctrl or Alt key.
+	enum : unsigned { HELD_SHIFT = 1, HELD_CTRL = 2, HELD_ALT = 4 };
+	unsigned heldModifiers();
 }

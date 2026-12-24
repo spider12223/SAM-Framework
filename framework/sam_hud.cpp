@@ -8,6 +8,7 @@
 #include <functional>   // std::hash -- child frame names
 #include <map>
 #include <string>
+#include <utility>
 
 #ifndef EDITOR
 #	include "main.hpp"
@@ -44,7 +45,17 @@ namespace
 		std::string path;      // IMAGE (already resolved by SAMImages)
 		double frac = 0.0;     // BAR
 		unsigned int color = 0;
+		unsigned int anchor = 0;   // IMAGE on a follower's ally bar: that follower's uid (x, y are offsets)
 	};
+
+	// Where each local player's ally bars were last laid out (noteFollowerBar), by follower uid.
+	struct BarSpot
+	{
+		int x = 0, y = 0, w = 0, h = 0;
+		double opacity = 0.0;
+		unsigned int ms = 0;   // when it was noted
+	};
+	std::map<std::pair<int, unsigned int>, BarSpot> s_bars;
 
 	// Empty in vanilla, always. Everything in this file keys off that.
 	// Keyed by "namespace\0id" so ids are scoped to the mod that set them: two mods may both
@@ -161,6 +172,11 @@ namespace
 		// so fall back to the full HUD in that case and let the image sit inside it.
 		const int cw = ( v.w > 0 ) ? v.w : Frame::virtualScreenX;
 		const int ch = ( v.h > 0 ) ? v.h : Frame::virtualScreenY;
+		if ( v.anchor )
+		{
+			// placed (and shown) by placeAnchored once the bar is known; hidden until then
+			cell->setInvisible(true);
+		}
 		cell->setSize(SDL_Rect{ v.x, v.y, cw, ch });
 		cell->setActualSize(SDL_Rect{ 0, 0, cw, ch });
 		cell->setColor(0);
@@ -176,15 +192,55 @@ namespace
 		return true;
 	}
 
+	// A follower's bar is "shown" when the engine laid it out within the last 100 ms.
+	const BarSpot* barFor(unsigned int uid)
+	{
+		const unsigned int now = SDL_GetTicks();
+		for ( auto& kv : s_bars )
+		{
+			if ( kv.first.second != uid ) { continue; }
+			if ( now - kv.second.ms > 100 || kv.second.opacity <= 0.0 ) { continue; }
+			return &kv.second;
+		}
+		return nullptr;
+	}
+
+	// Move the anchored pictures onto their bars, once a frame.
+	void placeAnchored(Frame* root)
+	{
+		for ( const auto& kv : s_widgets )
+		{
+			const HudWidget& v = kv.second;
+			if ( v.kind != HudWidget::IMAGE || !v.anchor ) { continue; }
+			Frame* cell = root->findFrame(childName(kv.first).c_str());
+			if ( !cell ) { continue; }
+			const BarSpot* b = barFor(v.anchor);
+			if ( !b ) { cell->setInvisible(true); continue; }
+			const int cw = ( v.w > 0 ) ? v.w : Frame::virtualScreenX;
+			const int ch = ( v.h > 0 ) ? v.h : Frame::virtualScreenY;
+			cell->setSize(SDL_Rect{ b->x + v.x, b->y + v.y, cw, ch });
+			cell->setOpacity(100.0 * b->opacity);
+			cell->setInvisible(false);
+		}
+	}
+
 	// Record the widget, then draw it. A false return means the UI was not up to draw into;
 	// the widget is recorded either way and ensure() paints it once the root exists.
 	bool set(const std::string& ns, const std::string& id, const HudWidget& v)
 	{
 		if ( id.empty() ) { return false; }
 		const std::string k = keyOf(ns, id);
+		const auto old = s_widgets.find(k);
+		const bool rebuild = old != s_widgets.end() && (old->second.kind != v.kind || !old->second.anchor != !v.anchor);
 		s_widgets[k] = v;
 		Frame* root = container(true);
 		if ( !root ) { return false; }
+		if ( rebuild )
+		{
+			// Another kind under the same id starts from a new cell: the old one may be hidden or
+			// faded with a follower's bar, and still holds the old kind's picture or text.
+			if ( Frame* cell = root->findFrame(childName(k).c_str()) ) { cell->removeSelf(); }
+		}
 		return paint(root, k, v);
 	}
 #endif
@@ -240,6 +296,48 @@ bool SAMHud::image(const std::string& ns, const std::string& id, int x, int y, i
 	v.path = path;
 	v.color = rgba;
 	return set(ns, id, v);
+#endif
+}
+
+bool SAMHud::followerImage(const std::string& ns, const std::string& id, unsigned int uid,
+	int dx, int dy, int w, int h, const std::string& path, unsigned int rgba)
+{
+#ifndef SAM_HUD_HAVE_UI
+	(void)ns; (void)id; (void)uid; (void)dx; (void)dy; (void)w; (void)h; (void)path; (void)rgba;
+	return false;
+#else
+	if ( path.empty() || uid == 0 ) { return false; }
+	if ( w < 0 ) { w = 0; }
+	if ( h < 0 ) { h = 0; }
+	HudWidget v;
+	v.kind = HudWidget::IMAGE;
+	v.x = dx; v.y = dy; v.w = w; v.h = h;
+	v.path = path;
+	v.color = rgba;
+	v.anchor = uid;
+	return set(ns, id, v);
+#endif
+}
+
+void SAMHud::noteFollowerBar(int player, unsigned int uid, int x, int y, int w, int h, double opacity)
+{
+#ifdef SAM_HUD_HAVE_UI
+	if ( s_widgets.empty() ) { return; }   // vanilla, and any game with no mod HUD: nothing kept
+	BarSpot& b = s_bars[std::make_pair(player, uid)];
+	b.x = x; b.y = y; b.w = w; b.h = h;
+	b.opacity = opacity;
+	b.ms = SDL_GetTicks();
+	if ( s_bars.size() > 64 )
+	{
+		// followers come and go; forget bars not seen for a few seconds
+		const unsigned int now = b.ms;
+		for ( auto it = s_bars.begin(); it != s_bars.end(); )
+		{
+			if ( now - it->second.ms > 5000 ) { it = s_bars.erase(it); } else { ++it; }
+		}
+	}
+#else
+	(void)player; (void)uid; (void)x; (void)y; (void)w; (void)h; (void)opacity;
 #endif
 }
 
@@ -300,13 +398,14 @@ void SAMHud::ensure()
 	// single empty() test per frame and touches no engine state.
 	if ( s_widgets.empty() ) { return; }
 	if ( !gui ) { return; }
-	// Still there? Nothing to do -- one lookup on a frame that already exists.
-	if ( gui->findFrame(kContainer) ) { return; }
+	// Still there? Only the pictures riding on ally bars need moving -- one lookup.
+	if ( Frame* live = gui->findFrame(kContainer) ) { placeAnchored(live); return; }
 	// The engine rebuilt the gui tree underneath us (a floor change, or anything else calling
 	// Frame::guiDestroy). Put the HUD back exactly as the script left it.
 	Frame* root = container(true);
 	if ( !root ) { return; }
 	for ( const auto& kv : s_widgets ) { paint(root, kv.first, kv.second); }
+	placeAnchored(root);
 	SAM_DEBUG(MOD, "Rebuilt the script HUD after the engine reset the UI ("
 		+ std::to_string(s_widgets.size()) + " widget(s)).");
 #endif

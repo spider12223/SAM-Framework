@@ -14,6 +14,8 @@
 #include "sam_mp_inventory.hpp"  // listFor: the host's mirror of a remote player's backpack
 #include "sam_settings.hpp"      // the actions mods registered (sam_register_action), polled by name
 #include "sam_spells.hpp"        // scriptName: a custom spell reports its declared "ns:spell" id
+#include "sam_ally_items.hpp"    // leaderOf: the host re-checks a claimed use's follower
+#include "sam_test.hpp"          // heldModifiers: the keys a claimed use needs (or the test's stand-in)
 
 #include <algorithm>
 #include <cmath>
@@ -49,6 +51,7 @@ namespace
 	constexpr std::uint8_t OP_USE     = (std::uint8_t)(SAMNet::Op::EventFirst + 0);   // client -> host
 	constexpr std::uint8_t OP_VERDICT = (std::uint8_t)(SAMNet::Op::EventFirst + 0);   // host -> client
 	constexpr std::uint8_t OP_UNPING  = (std::uint8_t)(SAMNet::Op::EventFirst + 1);   // host -> client
+	constexpr std::uint8_t OP_CLAIMED = (std::uint8_t)(SAMNet::Op::EventFirst + 1);   // client -> host
 
 	constexpr std::uint16_t READY_VERSION = 1;
 	constexpr std::size_t MAX_PENDING_EVENTS = 64;     // raised on a client before the host said READY
@@ -760,6 +763,37 @@ namespace
 		SAMNet::sendToClient(from, OP_VERDICT, w.buf);
 	}
 
+	// ---------------------------------------------------------------- claimed use
+
+	// The modifiers (SAMTest::HELD_*) any mod claimed Use on the player's own follower with.
+	// 0 = nothing claimed, which is what keeps takeClaimedUse free for a game without a claim.
+	unsigned s_ownFollowerClaims = 0;
+
+	void fireUseEntity(int player, std::uint32_t uid, unsigned mods)
+	{
+		SamEvent ev("player.on_use_entity");
+		ev.i("player", (long long)player)
+			.i("uid", (long long)uid)
+			.s("target", "own_follower")
+			.i("shift", ( mods & SAMTest::HELD_SHIFT ) ? 1 : 0)
+			.i("ctrl", ( mods & SAMTest::HELD_CTRL ) ? 1 : 0)
+			.i("alt", ( mods & SAMTest::HELD_ALT ) ? 1 : 0);
+		ev.fire();
+	}
+
+	// A joiner's claimed use on their own follower. Their machine already dropped the use; the host
+	// checks the claim and the leadership again before firing, as the sender is not trusted.
+	void onClaimedUse(int from, const std::string& body)
+	{
+		if ( from <= 0 || from >= MAXPLAYERS || client_disconnected[from] ) { return; }
+		SAMNet::Reader r(body);
+		const std::uint32_t uid = r.u32();
+		const unsigned mods = r.u8() & ( SAMTest::HELD_SHIFT | SAMTest::HELD_CTRL | SAMTest::HELD_ALT );
+		if ( !r.ok || !( mods & s_ownFollowerClaims ) ) { return; }
+		if ( SAMAllyItems::leaderOf(uid) != from ) { return; }
+		fireUseEntity(from, uid, mods);
+	}
+
 	void onHello(int player)
 	{
 		if ( player <= 0 || player >= MAXPLAYERS ) { return; }
@@ -832,6 +866,7 @@ namespace
 			SAMNet::onHostOp(OP_EDGES, &onEdges);
 			SAMNet::onHostOp(OP_STATE, &onState);
 			SAMNet::onHostOp(OP_USE, &onUseRequest);
+			SAMNet::onHostOp(OP_CLAIMED, &onClaimedUse);
 			SAMNet::onClientOp(OP_READY, &onReady);
 			SAMNet::onClientOp(OP_VERDICT, &onUseVerdict);
 			SAMNet::onClientOp(OP_UNPING, &onUnping);
@@ -1168,6 +1203,68 @@ void dropVetoedUseCopy(int player, Item* item)
 		return;
 	}
 	list_RemoveNode(item->node);
+}
+
+// -------------------------------------------------------------------- claimed use
+
+bool claimUse(const std::string& target, const std::string& modifier)
+{
+	if ( target != "own_follower" )
+	{
+		SAM_WARN("MPINPUT", "sam_claim_use: unknown target '" + target + "' (only \"own_follower\").");
+		return false;
+	}
+	const unsigned bit = modifier == "shift" ? SAMTest::HELD_SHIFT
+		: modifier == "ctrl" ? SAMTest::HELD_CTRL
+		: modifier == "alt" ? SAMTest::HELD_ALT : 0u;
+	if ( !bit )
+	{
+		SAM_WARN("MPINPUT", "sam_claim_use: unknown modifier '" + modifier + "' (\"shift\", \"ctrl\" or \"alt\").");
+		return false;
+	}
+	s_ownFollowerClaims |= bit;
+	return true;
+}
+
+void clearClaims()
+{
+	s_ownFollowerClaims = 0;
+}
+
+bool takeClaimedUse(int player, Entity* used)
+{
+	if ( !s_ownFollowerClaims ) { return false; }   // no claim: vanilla, nothing read and nothing sent
+	if ( !used || player < 0 || player >= MAXPLAYERS || !players[player] || !players[player]->isLocalPlayer() ) { return false; }
+	if ( player != keyboardPlayer() ) { return false; }   // the modifiers are read from the keyboard
+
+	// A gamepad's Use is never claimed (no modifier keys on a pad in this version).
+	{
+		const auto& b = Input::inputs[( multiplayer == SINGLE ) ? player : 0].getBindings();
+		const auto it = b.find("Use");
+		if ( it == b.end() || it->second.isBindingUsingGamepad() ) { return false; }
+	}
+
+	// The follower, the way actplayer.cpp resolves it for the companion menu: a limb names its body.
+	Entity* parent = uidToEntity(used->skill[2]);
+	Entity* follower = nullptr;
+	if ( parent && parent->behavior == &actMonster && parent->monsterAllyIndex == player ) { follower = parent; }
+	else if ( used->behavior == &actMonster && used->monsterAllyIndex == player ) { follower = used; }
+	if ( !follower ) { return false; }
+
+	const unsigned mods = SAMTest::heldModifiers();
+	if ( !( mods & s_ownFollowerClaims ) ) { return false; }
+
+	if ( multiplayer != CLIENT )
+	{
+		fireUseEntity(player, (std::uint32_t)follower->getUID(), mods);
+		return true;
+	}
+	// A host without S.A.M would never hear of it: leave the use to Barony.
+	if ( !s_client.hostReady ) { return false; }
+	SAMNet::Writer w;
+	w.u32((std::uint32_t)follower->getUID());
+	w.u8((std::uint8_t)mods);
+	return SAMNet::sendToHost(OP_CLAIMED, w.buf);
 }
 
 bool playerMayEquip(int player, const Item* item)

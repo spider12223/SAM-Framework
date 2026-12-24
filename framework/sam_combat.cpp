@@ -34,6 +34,8 @@
 #include "sam_items.hpp"    // the item's declared on_hit_effect
 #include "sam_effects.hpp"  // an effect's own default duration
 #include "sam_spells.hpp"   // queuePolymorph: a weapon's EFF_POLYMORPH is the real polymorph
+#include "sam_lua_runtime.hpp" // isDamageImmune: a hit on an immune target lands nothing
+#include "sam_party.hpp"    // landedHit: a member landing hits stays in its fight
 
 namespace SAMCombat
 {
@@ -151,7 +153,7 @@ namespace SAMCombat
 		s_multContributions.push_back(fraction);
 	}
 
-	bool fireDamageMultiplierHook(long long targetUid, long long attackerUid,
+	static bool runDamageMultiplierHook(long long targetUid, long long attackerUid,
 		double& mult, int damageType, long long projectileUid, int spellID)
 	{
 		// Nothing loaded: one bool test and out. This runs inside damage resolution, several
@@ -217,6 +219,16 @@ namespace SAMCombat
 		if ( after == before ) { return false; }
 		mult = after;
 		return true;
+	}
+
+	bool fireDamageMultiplierHook(long long targetUid, long long attackerUid,
+		double& mult, int damageType, long long projectileUid, int spellID)
+	{
+		const bool changed = runDamageMultiplierHook(targetUid, attackerUid, mult, damageType, projectileUid, spellID);
+		// A party member's hit that can hurt restarts its break-off clock (SAMParty::think).
+		// shortcut: a hit that armour or stasis cuts to 0 still counts; upgrade by hooking the engine's post-armour damage with the attacker.
+		if ( mult > 0.0 && !SAMLua::isDamageImmune((unsigned int)targetUid) ) { SAMParty::landedHit((std::uint32_t)attackerUid); }
+		return changed;
 	}
 
 	// ---- multiplayer: the species-resist table -------------------------------------------

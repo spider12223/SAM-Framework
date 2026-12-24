@@ -510,6 +510,7 @@ Fields vary per event; `sam_log(e.name)` inside your handler and read the log if
 `player.on_xp_gained` `player.on_gold_collected` `player.on_hunger_change`
 `player.on_floor_change` `player.on_player_joined` `player.on_player_left`
 `player.on_player_revived` `player.on_proficiency_increased`
+`player.on_use_entity` (unreleased: only for a use a mod claimed with `sam_claim_use`)
 
 ### Items
 
@@ -648,7 +649,8 @@ end
 ### Monsters
 
 `on_monster_damaged` `on_monster_died` `on_before_monster_damage`
-`world.on_monster_spawned`
+`world.on_monster_spawned` `world.on_monster_spell_cast` (unreleased)
+`world.on_monster_healed` (unreleased)
 
 ### World
 

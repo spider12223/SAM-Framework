@@ -394,6 +394,8 @@ fires once, on the host, when the spell is actually learned.
 - `ui.on_click`, `ui.on_select` and `ui.on_submit` now carry `player` (who clicked). In
   multiplayer they fire **on the host** for every player's click, and a client's own scripts no
   longer see its clicks.
+- `ui.on_cancel` (Escape over a modal panel, unreleased) fires on the host with `player` = whoever pressed
+  it, like a click; a client's press is sent to the host. Only the seat with the keyboard can press it.
 - **In splitscreen there is one shared set of panels**, and only the seat holding the keyboard can
   interact with them: `ui.on_click`, `ui.on_select` and `ui.on_submit` report *that* seat as
   `player`, never the seat the panel was opened "for". A shop panel opened for seat 2 charges
@@ -512,6 +514,18 @@ gives a slightly different answer on each machine; decide it on the host and sen
 - `sam_get_entity_facing` always returns a value in [0, 2*pi), and now returns one for entities
   whose raw yaw was negative (it used to return nil for them).
 
+**Styled nametags (unreleased).** `sam_set_monster_nametag` runs on the host, which sends the style
+to every player whose game runs S.A.M (with `everyone = false`, only to the machine of the player
+the creature follows). Each machine restyles its own tag sprite, or makes one for a creature it
+has no tag for, and draws the creature's name with its own "show player nametags" setting and its
+own line of sight. A client gets the name with the style, because it has no copy of a creature it
+does not lead, and the host sends it again when `sam_set_monster_name` renames the creature. A
+machine without the mod's font draws Barony's own. A player who joins later gets every style when
+its game says HELLO. A stock game keeps Barony's own tag, on its own followers only. Styles are not
+kept in the save file. A follower that changes floor with its leader keeps its style: the host
+moves it to the follower's new uid and sends it again. Any other creature's style is dropped at a
+floor change, and a style is dropped when its creature dies.
+
 ## Stats, effects, classes and stored data
 
 **Reading players on a client.** `sam_get_stat`, `sam_get_effect_strength`, `sam_has_effect`,
@@ -629,6 +643,15 @@ for whom. The rules that matter most:
   handler it is works in the host's game and in a joiner's alike, because it draws on the machine
   the handler is running on; `sam_message` is a **host** function and is refused in a joiner's
   game, so it is the wrong tool here even though it reads like the right one.
+- `player.on_use_entity` (unreleased) fires on the host, only for a use some mod claimed with
+  `sam_claim_use` (Shift, Ctrl or Alt plus Use on the player's own follower). Call `sam_claim_use` at
+  top level: that code runs on every machine, so each game skips Barony's companion menu for its own
+  player at once, with no wait. A call on the host during a game reaches every S.A.M player and is
+  replayed to one who joins later; a joiner's own call during a game is refused. A joiner's game sends
+  the use to the host, which checks that the player still leads that monster before firing. The keys
+  come from the keyboard, so only the player with the keyboard can make a claimed use, and a
+  controller's Use never is one. A game where no mod claimed anything sends nothing and opens the
+  menu as before.
 - `player.on_item_identified`, `player.on_spell_learned` and `player.on_spell_failed` (reason
   `not_enough_mana`) fire on the host for every player, as reported by each joiner's game. A
   joiner without S.A.M reports nothing.

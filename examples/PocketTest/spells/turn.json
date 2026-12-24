@@ -1,0 +1,14 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "pockettest:turn",
+  "name": "Turn",
+  "description": "Turns what it hits into something else.",
+  "mana_cost": 0,
+  "difficulty": 0,
+  "projectile_type": "missile",
+  "payload": "force",
+  "damage_min": 1,
+  "damage_max": 1,
+  "on_hit_effect": "EFF_POLYMORPH",
+  "on_hit_chance": 100
+}
