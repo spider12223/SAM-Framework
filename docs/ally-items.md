@@ -244,7 +244,7 @@ game (56 checks), and fails on the shipped 3.12.1 exe, which has none of these c
 half of a remote give (the item off the player at once, whole or in part) is played on player 0 by
 a test probe in the framework's own test suite, whose log check fails on the build that queued the
 destroy.
-The no-answer timeout and the matching answer are read in the code, not run. `examples/GearLockTest` (35
+The no-answer timeout and the matching answer are read in the code, not run. `examples/GearLockTest` (36
 checks) also passes on a Windows build: the lock, a locked slot refusing a swap that an unlocked one allows, and the
 lock after a floor change.
 
