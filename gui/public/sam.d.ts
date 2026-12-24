@@ -396,7 +396,7 @@ declare global {
   /**
    * Read back the colour a mod set on an entity with sam_set_entity_color. (unreleased)
    *
-   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nothing at all -- no value in Lua, undefined in JavaScript.
+   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler. Reads this machine's copy: the host sends every colour to every S.A.M player, including one who joins later, so a client can lag the host by a moment.
    */
   function sam_get_entity_color(uid: number): any;
 
