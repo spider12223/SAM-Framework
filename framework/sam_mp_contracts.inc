@@ -119,7 +119,7 @@ SAM_MP(sam_stop_momentum,                 Owner,  Player,    1, False)
 SAM_MP(sam_is_key_held,                   Read,   Player,    2, None)
 SAM_MP(sam_register_action,               All,    None,      0, False)
 // (unreleased) Called at top level, which runs on every machine: each records its own claim.
-SAM_MP(sam_claim_use,                     Local,  None,      0, False)
+SAM_MP(sam_claim_use,                     All,    None,      0, False)
 
 // ---- Inventory
 SAM_MP(sam_can_items_stack,               Read,   Player,    1, Nil)

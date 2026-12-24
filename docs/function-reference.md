@@ -19,8 +19,8 @@ the kind, so the line is always what really happens:
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
 | `screen` (32) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (50) | Reads a player. The host can read everyone; a client can read only its own player. |
-| `all` (16) | Changes a table every machine keeps (class and item patches, species resists). A host call runs everywhere and reaches players who join later. |
-| `local` (32) | Answers for the machine running it: its clock, its files, its music. |
+| `all` (17) | Changes a table every machine keeps (class and item patches, species resists). A host call runs everywhere and reaches players who join later. |
+| `local` (31) | Answers for the machine running it: its clock, its files, its music. |
 | `any` (57) | The same answer on every machine. Safe anywhere. |
 
 Every event ends with a **Multiplayer:** line that says which machine it fires on and for
@@ -1059,7 +1059,7 @@ The keys are read from the keyboard, so only the player with the keyboard can ma
 
 **Returns:** true if the claim is in place (boolean); false, with a warning in the log, for an unknown target or modifier
 
-**Multiplayer:** `local`. Answers for the machine running the script. Top-level code runs on every machine, and each one records its own claim and decides on its own player's Use at once, with no wait. A joiner's game tells the host, which checks that the player still leads that monster and fires the event there. A machine without S.A.M, or a host without it, opens the menu as before.
+**Multiplayer:** `all`. Changes a table every machine keeps its own copy of: a host call runs on the host and on every S.A.M client, and is replayed to a client that joins later. A client's call is refused with a one-time warning and returns false. Top-level code runs on every machine, and each one records its own claim and decides on its own player's Use at once, with no wait. A call on the host during a game reaches every S.A.M player too, and one who joins later; a joiner's own call during a game is refused. A joiner's game tells the host, which checks that the player still leads that monster and fires the event there. A machine without S.A.M, or a host without it, opens the menu as before.
 
 ### `sam_get_action_binding(player, action)`
 
