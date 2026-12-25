@@ -1,121 +1,104 @@
 [h1]S.A.M Framework (Support All Mods)[/h1]
+[b]S.A.M lets Barony run much bigger mods: new classes, races, monsters, items, spells, companions and more.[/b]
 
-Barony was never built to be modded. S.A.M is the layer that makes it modded anyway: a patched game that reads plain JSON and runs Lua, JavaScript or TypeScript, so a mod can be made in an afternoon by someone who has never opened C++.
+Some Workshop mods need S.A.M to work. Install it once and you can play all of them. S.A.M adds nothing by itself, so with no mods loaded the game plays like normal Barony.
 
-[b]S.A.M is a dependency, not a playable mod.[/b] On its own it adds nothing. It is what other mods are built on. Install it once and every S.A.M mod works.
-
-[b]Subscribing here does NOT install it.[/b] S.A.M is a modified barony.exe, and Steam cannot replace a game's program file by itself. Run the installer once. The steps are below.
-
-[hr][/hr]
-
-[h1]NEW: TOOLS FOR COMPANION MODS[/h1]
-
-By RumpleIVSkin. Lock an ally's gear, move items between allies, have one drink or read. Nametags, colours, speech bubbles and item buttons.
-
-[h1]GAME SPEED, MOD SETTINGS, THE LOOT POOL[/h1]
-
-Game Speed Control and Item Randomizer, rebuilt as tools any S.A.M mod can use. Unlike the originals, they replace no game file, so they clash with no other mod.
-
-[b]Game speed.[/b] 0.1x to 8x in singleplayer, or bullet time on a kill.
-
-[b]Your mod in the game's own Settings.[/b] Rebindable keys, and sliders, toggles and dropdowns under General. Saved, with Restore Defaults, and no UI code.
-
-[b]The loot pool.[/b] Make any rolled item rarer, commoner or never, choose its floors, keep it out of shops, and pick what an empty pool gives instead of a rock. Nine events rewrite a shop, a creature's gear, or any roll made during play.
-
-[b]Test a mod without playing it.[/b] One command runs your mod's own checks and answers pass or fail.
-
-[h1]MULTIPLAYER[/h1]
-
-Every function has a defined co-op behaviour, enforced by the game. Write one script and S.A.M carries each call to the machine it has to run on. A late joiner is caught up, and a player on plain Barony can still join and play.
-
-[b]The complete reference[/b], every function and event with arguments, types, return values and what it does in co-op:
-https://github.com/spider12223/SAM-Framework/blob/main/docs/function-reference.md
-
-[b]How multiplayer works, and how to test co-op alone on one computer:[/b]
-https://github.com/spider12223/SAM-Framework/blob/main/docs/multiplayer.md
-
-[b]Writing in TypeScript?[/b] [b]sam.d.ts[/b] ships in this folder and with every release. Point your editor at it for autocomplete and type checking across the whole API.
-
-[hr][/hr]
-
-[h1]YOUR MOD CAN THINK[/h1]
-
-A mod here is not a guest that can only react. It can be told a player was hit and stop it. It can give a creature different numbers, or a different mind.
-
-[b]Creatures that think for themselves.[/b] Barony runs everything in the world through a function once per frame, and until now that function was always ours. Now your script can BE it. A turret that tracks and leads a moving target. A boss that changes the rules at half health. None of it picked from a list somebody else wrote.
-
-[b]Mods that change what happens.[/b] Most events used to be announcements after the fact. Now a mod can halve incoming damage, rewrite what a chest holds, or refuse a hit outright. And two mods that both reduce damage BOTH apply, because each sees what the last one left. That is the difference between mods that stack and mods that fight.
-
-[b]It also closes eleven memory safety holes[/b] in the base game, reachable with no mods at all.
-
-[hr][/hr]
-
-[h1]WHAT YOU CAN MAKE[/h1]
-[list]
-[*][b]Creatures with their own logic.[/b] Not a reskin. Your script runs once per frame and decides what the thing does.
-[*][b]Rules that really change.[/b] Armour that reduces a hit. A curse that rewrites a chest as it opens. A class that cannot be poisoned. Loot tables, and the speed of the world.
-[*][b]Your own windows.[/b] Panels with buttons, pictures, scrolling lists and text boxes, for a shop, a quest log or a bestiary.
-[*][b]A home you can go back to.[/b] Send the party to any floor, including back UP, which the game never does, plus a chest that survives every floor and save.
-[*][b]Classes.[/b] Attributes, skills, starting gear, spells, level up growth, and a character select portrait with real stat bars.
-[*][b]Items and weapons.[/b] Real entries in Barony's item table, with your own model and icon.
-[*][b]Monsters.[/b] Variants of any creature with your own stats, gear, followers and spawn floors, and your own animated model.
-[*][b]Spells and projectiles.[/b] Custom spells that really cast, and projectiles with their own speed, model, damage and range.
-[*][b]Sounds, music, status effects, races, models, recipes.[/b] Replace any sound in the game, give a floor or a boss its own track, plus your own buffs, bodies, models and tinkering recipes.
-[*][b]Vanilla patches.[/b] Edit the game's data in layers, so two mods stack instead of overwriting each other.
-[/list]
-
-[hr][/hr]
-
-[h1]MAKE A MOD IN YOUR BROWSER[/h1]
-
-Nothing to download: [b][url=https://spider12223.github.io/SAM-Framework/]S.A.M Mod Builder[/url][/b]
-
-Build a class, item, monster, spell or effect with dropdowns and sliders, watch the JSON update live, then export a ready to use .zip. It checks every JSON file against the S.A.M schemas, so typos and bad values are caught before you play.
-
-[hr][/hr]
-
-[h1]SCRIPTING (Lua, JavaScript, TypeScript)[/h1]
-
-JSON says what your content [i]is[/i]. A script says what it [i]does[/i]. Drop a .lua, .js or .ts file next to any JSON and it loads automatically. TypeScript is compiled for you.
-
-[b]102 events[/b] to react to, and now to change. [b]380 functions[/b] to act with: grant items and gold, read and set stats, apply effects, cast spells, deal or change damage, teleport, spawn monsters, run your own per frame logic, open windows, timers, saved data, screen effects, and live patching that reverts when your mod unloads.
-
-S.A.M looks for just two function names in your script: [b]on_event(event)[/b] and [b]on_tick(event)[/b].
-
-[b]Safe by design.[/b] Scripts run sandboxed with a memory cap and a time limit. If a handler fails, that script stops getting events and logs why.
-
-[hr][/hr]
-
+[quote][b]Clicking Subscribe does not install S.A.M.[/b] Steam can't replace a game's main program, so you also need to run the installer. The steps are right below.[/quote]
 [h1]HOW TO INSTALL[/h1]
+[olist]
+[*]Start Barony once, then close it.
+[*]Open the [b][url=https://github.com/spider12223/SAM-Framework/releases/latest]download page[/url][/b], scroll down to [b]Assets[/b] and click [b]SAM_Framework_Installer.exe[/b].
+[*]Open the file you downloaded. If Windows says "Windows protected your PC", click [b]More info[/b], then [b]Run anyway[/b]. Windows says this because the installer is not code signed.
+[*]Check that it found your Barony folder, then click [b]Install S.A.M Framework[/b].
+[*]Start Barony. If you see a shield icon and [b]S.A.M Framework[/b] at the bottom of the main menu, it worked.
+[/olist]
+[b]To update:[/b] run the same installer again. It always gets the newest version.
 
-[b]1.[/b] Launch Barony once so its files exist, then close it.
+[b]To remove it:[/b] in Steam, right click Barony, then [b]Properties[/b], [b]Installed Files[/b], [b]Verify integrity of game files[/b]. Your saves are not touched.
 
-[b]2.[/b] Open [b][url=https://github.com/spider12223/SAM-Framework/releases/latest]github.com/spider12223/SAM-Framework/releases/latest[/url][/b], scroll to [b]Assets[/b], and download [b]SAM_Framework_Installer.exe[/b].
+[h2]Read this before you install[/h2]
+While S.A.M is installed, these do not work:
+[list]
+[*]Crossplay with Epic Games players
+[*]Online leaderboards
+[*]The intro video and animated signs
+[/list]
+Steam multiplayer still works. Your original game is kept as [b]barony_vanilla.exe[/b], so you can always go back.
 
-[b]3.[/b] Run it. If Windows says "Windows protected your PC", click [b]More info[/b] then [b]Run anyway[/b]. It is not code signed, which is the only reason Windows warns.
+[table]
+[tr][th]Your system[/th][th]Does it work?[/th][/tr]
+[tr][td]Windows[/td][td]Yes, with the Steam version of Barony (v5.0.2)[/td][/tr]
+[tr][td]Linux and Steam Deck[/td][td]Not official, but some players run it with Proton[/td][/tr]
+[tr][td]Mac[/td][td]No[/td][/tr]
+[/table]
+[h1]HOW TO PLAY A MOD[/h1]
+[olist]
+[*]Subscribe to a mod and let Steam finish downloading it.
+[*]Start Barony and click [b]Play Modded Game[/b].
+[*]Open the [b]Steam Workshop[/b] tab, find the mod and click [b]Load Mod[/b]. You can load more than one.
+[*]Click [b]Start Modded Game[/b].
+[/olist]
+[b]Is your mod a .zip file?[/b] Unzip it into the [b]mods[/b] folder inside your Barony folder, then use the [b]Local Mods[/b] tab.
 
-[b]4.[/b] It finds your Barony folder on its own. Check the path, click [b]Install[/b]. Your original is kept as [b]barony_vanilla.exe[/b].
+[b]Achievements:[/b] some mods turn them off. The Mods screen shows if they are on or off.
 
-[b]5.[/b] Launch Barony. A shield icon and [b]S.A.M Framework[/b] at the bottom of the main menu means you are done.
+[h1]PLAYING WITH FRIENDS[/h1]
+[list]
+[*][b]Best way:[/b] everyone installs S.A.M and loads the same mods.
+[*][b]Different mods?[/b] You can still play, but nobody can see content from a mod they don't have.
+[*][b]Friend without S.A.M?[/b] They can still join. They just won't see things like custom models and mod windows.
+[/list]
+[h1]SOMETHING NOT WORKING?[/h1]
+[table]
+[tr][th]Problem[/th][th]What to do[/th][/tr]
+[tr][td]The installer says barony.exe is open[/td][td]Close Barony and Steam, then try again.[/td][/tr]
+[tr][td]Windows blocks the installer from writing[/td][td]Right click the installer and choose Run as administrator.[/td][/tr]
+[tr][td]The installer can't download[/td][td]Your network may be blocking GitHub. Try another network, or install by hand (see below).[/td][/tr]
+[tr][td]Load Mod does nothing[/td][td]The mod is still downloading. Close Steam fully, open it again and wait.[/td][/tr]
+[tr][td]S.A.M disappeared[/td][td]A Barony update or file check put the normal game back. Run the installer again.[/td][/tr]
+[tr][td]A mod is broken[/td][td]Open [b]sam_log.txt[/b] in your Barony folder. It says what went wrong.[/td][/tr]
+[/table]
+[b]Install by hand:[/b] download [b]barony.exe[/b] from the same download page. In your Barony folder, rename the old barony.exe to [b]barony_vanilla.exe[/b], then put the new one there.
 
-[b]You only do this once.[/b] To update later, run the same installer again. It always fetches the newest version.
+[b]Find your Barony folder:[/b] in Steam, right click Barony, then [b]Manage[/b], [b]Browse local files[/b].
 
-[b]To go back to vanilla:[/b] delete barony.exe and rename barony_vanilla.exe back, or use Steam's [b]Verify integrity of game files[/b]. Your saves are untouched either way.
+[b]Still stuck?[/b] Leave a comment with the exact error text.
 
 [hr][/hr]
 
-[h1]HOW TO USE A MOD[/h1]
+[h1]WHAT MODS CAN DO[/h1]
+[list]
+[*][b]Classes and races[/b] with their own stats, skills, starting gear and looks.
+[*][b]Monsters and bosses[/b] with new models and their own way of fighting.
+[*][b]Items, weapons and spells[/b] that work like the ones in the game.
+[*][b]Companions[/b] with name tags, colours, speech bubbles and locked gear.
+[*][b]Loot and shops:[/b] make items rare, common or gone.
+[*][b]Windows and settings:[/b] quest logs, shops, custom keys and sliders.
+[*][b]Sounds, music, status effects and recipes.[/b]
+[*][b]Bigger ideas:[/b] slow motion, going back up to old floors, or a chest that keeps its items for the whole run.
+[/list]
+[h1]MAKE YOUR OWN MOD[/h1]
+[b]You don't need to know how to code.[/b] The free [b][url=https://spider12223.github.io/SAM-Framework/]S.A.M Mod Builder[/url][/b] runs in your browser.
 
-Put the mod folder in [b]...\steamapps\common\Barony\mods\[/b], launch, click [b]Mods[/b], [b]Local Mods[/b], [b]Load Mod[/b], then [b]Start Modded Game[/b].
-
-[b]Workshop mod?[/b] Subscribe and let Steam finish downloading first. If [b]Load Mod[/b] does nothing, it has not: close Steam fully, reopen, wait, launch.
+[olist]
+[*]Pick what to make: a class, race, monster, item, spell, effect, sound and more.
+[*]Fill it in with menus and sliders. It points out mistakes for you.
+[*]Want it to do something special? Build the action from blocks.
+[*]Export the .zip, unzip it into your [b]mods[/b] folder and play.
+[/olist]
+[h2]If you do code[/h2]
+Write scripts in Lua, JavaScript or TypeScript, with [b]380 functions[/b] and [b]102 events[/b]. S.A.M handles most of the multiplayer work for you.
+[list]
+[*][url=https://github.com/spider12223/SAM-Framework/blob/main/docs/getting-started.md]Getting started[/url]
+[*][url=https://github.com/spider12223/SAM-Framework/blob/main/docs/function-reference.md]Every function and event[/url]
+[*][url=https://github.com/spider12223/SAM-Framework/blob/main/docs/multiplayer.md]How multiplayer works[/url]
+[*][url=https://github.com/spider12223/SAM-Framework/tree/main/examples]Example mods[/url]
+[/list]
+[h1]NEW IN 3.16.0[/h1]
+Tools for companion mods, made by RumpleIVSkin. Mods can now lock an ally's gear, move items between allies, make an ally drink a potion or read a scroll, and add name tags, colours and speech bubbles.
 
 [hr][/hr]
 
-[h1]SOURCE AND DOCS[/h1]
-
-S.A.M is open source. Framework, Mod Builder, schemas, docs, and a guide to publishing your own mod:
-
-[b][url=https://github.com/spider12223/SAM-Framework]github.com/spider12223/SAM-Framework[/url][/b]
+S.A.M is free and open source: [url=https://github.com/spider12223/SAM-Framework]github.com/spider12223/SAM-Framework[/url]
 
 [i]Barony (c) Turning Wheel LLC. S.A.M is an unofficial community framework, not affiliated with or endorsed by Turning Wheel LLC.[/i]
