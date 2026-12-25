@@ -84,6 +84,7 @@ static const int SAM_DIV_WIDTH = 56;  // total columns of a section divider
 	Static member storage.
 -------------------------------------------------------------------------------*/
 std::ofstream SAMLogger::logFile;
+std::vector<std::string> SAMLogger::loadErrors;
 std::string SAMLogger::repeatModule;
 std::string SAMLogger::repeatMessage;
 SAMLogLevel SAMLogger::repeatLevel = SAMLogLevel::Info;
@@ -694,7 +695,11 @@ void SAMLogger::log(SAMLogLevel level, const std::string& module, const std::str
 	repeatCount   = 0;
 
 	if ( level == SAMLogLevel::Warn )  { ++warnCount; }
-	if ( level == SAMLogLevel::Error ) { ++errorCount; }
+	if ( level == SAMLogLevel::Error )
+	{
+		++errorCount;
+		if ( phase == Phase::ModLoad ) { loadErrors.push_back(message); }
+	}
 
 	// Timestamp field — add a session-relative stamp during gameplay.
 	std::string tsField = "[" + getTimestamp();
@@ -723,6 +728,7 @@ void SAMLogger::beginModLoad()
 {
 	std::lock_guard<std::mutex> lock(logMutex);
 	phase = Phase::ModLoad;
+	loadErrors.clear();
 	modLoadStart = std::chrono::steady_clock::now();
 	samEmitPlain(logFile, "");
 	samEmitPlain(logFile, samDivider("MOD LOAD"));

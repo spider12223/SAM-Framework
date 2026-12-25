@@ -108,13 +108,6 @@ namespace
 		return true;
 	}
 
-	bool fontLoads(const std::string& f)
-	{
-		if ( !fontNameValid(f) ) { return false; }
-		Font* font = Font::get(f.c_str());
-		int w = 0, h = 0;
-		return font && font->sizeText("A", &w, &h) == 0;
-	}
 
 	// A glow_image: a picture inside the mod, small enough to be a mote (64 x 64 at most).
 	constexpr std::size_t GLOW_IMAGE_PATH_MAX = 128;
@@ -294,7 +287,7 @@ namespace
 		if ( st.range < 1.0 || st.range > 64.0 ) { st.range = 8.0; }
 		if ( st.glowSize < 0.5 || st.glowSize > 4.0 ) { st.glowSize = 1.0; }
 		// A machine without the mod's font draws Barony's own, with no message.
-		if ( !st.font.empty() && !fontLoads(st.font) ) { st.font.clear(); }
+		if ( !st.font.empty() && !SAMNametags::fontLoads(st.font) ) { st.font.clear(); }
 		// and one without the mod's picture, the "+" mote
 		if ( !st.glowImage.empty() && !glowImageLoads(st.glowImage) ) { st.glowImage.clear(); }
 		applyLocal(uid, st);
@@ -348,6 +341,15 @@ namespace
 	SAMNet::TickHook s_tickHook(&tick);
 	SAMNet::ClearHook s_clearHook(&clearAll);
 	SAMNet::HelloHook s_helloHook(&hello);
+	SAMNet::ForgetHook s_forgetHook([]() { while ( !s_styles.empty() ) { clearLocal(s_styles.begin()->first); } });
+}
+
+bool SAMNametags::fontLoads(const std::string& f)
+{
+	if ( !fontNameValid(f) ) { return false; }
+	Font* font = Font::get(f.c_str());
+	int w = 0, h = 0;
+	return font && font->sizeText("A", &w, &h) == 0;
 }
 
 const SAMNametags::Style* SAMNametags::styleFor(std::uint32_t uid)

@@ -30,7 +30,7 @@ export const EDITOR_KEYS = {
   class: [
     'id', 'name', 'stats', 'description', 'skills', 'starting_items', 'starting_spells',
     'stat_growth', 'hp_mp_growth', 'mp_regen', 'appearance', 'gold', 'portrait',
-    'portrait_selected', 'ratings',
+    'portrait_selected', 'ratings', 'default_race',
   ],
   // ItemEditor.jsx buildDef(). `model_states` / `model_fp_states` have no control.
   item: [
@@ -59,7 +59,7 @@ export const EDITOR_KEYS = {
   // RaceEditor.jsx buildDef(). `first_person` and `extra_limbs` have no control.
   race: [
     'id', 'name', 'host_body', 'description', 'lore', 'icon', 'stat_modifiers', 'blood_diet', 'vision', 'sneak_vision',
-    'can_open_tins', 'emote_sounds', 'starting_spells', 'starting_items', 'limb_models', 'allies', 'enemies', 'neutral', 'recruits',
+    'can_open_tins', 'can_push_boulders', 'emote_sounds', 'starting_spells', 'starting_items', 'limb_models', 'allies', 'enemies', 'neutral', 'recruits',
   ],
   // RecipeEditor.jsx buildDef() -- complete against recipe.schema.json today.
   recipe: ['id', 'item', 'kit', 'skill_level', 'materials', 'metal_cost', 'magic_cost', 'status'],

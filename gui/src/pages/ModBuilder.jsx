@@ -116,7 +116,7 @@ export default function ModBuilder() {
       const r = await parseModZip(file);
       dispatch({ type: 'loadMod', ...r });
       dispatch({ type: 'setBaseline' });
-      setNotice(`Imported ${r.meta.name || r.meta.namespace || 'mod'}: ${r.classes.length} class(es), ${r.items.length} item(s), ${r.monsters.length} monster(s), ${r.spells.length} spell(s), ${r.effects.length} effect(s), ${r.races.length} race(s), ${r.sounds.length} sound(s), ${r.music.length} music track(s), ${r.patches.length} patch(es), ${Object.keys(r.scripts).length} script(s).`);
+      setNotice(`Imported ${r.meta.name || r.meta.namespace || 'mod'}: ${r.classes.length} class(es), ${r.items.length} item(s), ${r.monsters.length} monster(s), ${r.spells.length} spell(s), ${r.effects.length} effect(s), ${r.races.length} race(s), ${r.sounds.length} sound(s), ${r.music.length} music track(s), ${r.patches.length} patch(es), ${Object.keys(r.scripts).length} class or race script(s), ${Object.keys(r.assets).length} other file(s) kept as they are.`);
       setImportReport(r.report);
     } catch (err) {
       setErrors([{ path: 'import', message: err.message }]);
@@ -525,6 +525,7 @@ function raceSub(def, scripts) {
   if (def.enemies?.length) bits.push(`hostile: ${def.enemies.join('/')}`);
   if (def.neutral?.length) bits.push(`neutral: ${def.neutral.join('/')}`);
   if (def.can_open_tins) bits.push('opens tins');
+  if (def.can_push_boulders) bits.push('pushes boulders');
   if (scripts && scripts[def.id]) bits.push(`${scripts[def.id].lang} script`);
   return `${def.id} · ${bits.join(', ')}`;
 }

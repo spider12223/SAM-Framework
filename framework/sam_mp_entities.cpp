@@ -25,7 +25,9 @@
 	                        cleared a moment later can never arrive cleared-then-set.
 	  EntityFirst+4  NAMETAG  a styled nametag; registered, sent and documented by sam_nametags.
 	  EntityFirst+5  COLOR  an entity's colour; registered, sent and documented by sam_colors.
-	  EntityFirst+6..15     free.
+	  EntityFirst+6  EXIT   a spawned exit's label; registered, sent and documented by sam_travel.
+	  EntityFirst+7, +8  SCALE, PLAYER  registered, sent and documented by sam_tuning.
+	  EntityFirst+9..15     free.
 
 	THE ENTU TAIL. net.cpp already appends one byte to ENTU at ENTITY_PACKET_LENGTH (the
 	race-head marker). A S.A.M-owned entity gets two more after it: [kind][param]. A stock
@@ -42,7 +44,11 @@
 #include "sam_bodies.hpp"     // setBodyById: a spawned mod model crosses by NAME; resetSession
 #include "sam_models.hpp"     // idForModelIndex
 #include "sam_colors.hpp"     // an entity colour's uid is stale on the next floor
-#include "sam_nametags.hpp"   // a styled nametag's uid is stale on the next floor
+#include "sam_tuning.hpp"     // and so is a creature's size
+#include "sam_nametags.hpp"
+#include "sam_mp_input.hpp"
+#include "sam_travel.hpp"   // a styled nametag's uid is stale on the next floor
+#include "sam_problems.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -83,6 +89,7 @@ namespace
 	constexpr std::uint8_t WIRE_LERP = 1;        // bind actEmpty: interpolate, nothing else
 	constexpr std::uint8_t WIRE_COMPANION = 2;   // run the companion's motion here; param = owner
 	constexpr std::uint8_t WIRE_PORTAL = 3;      // a decorative portal: actPortal's inert path
+	constexpr std::uint8_t WIRE_EXIT = 4;        // a working exit: actCustomPortal; param = its look
 	constexpr int WIRE_AT = ENTITY_PACKET_LENGTH + 1;   // after the race-head byte
 
 	// Tiles per TILES op. 7 bytes each keeps one op near 28 KB, far under the 256 KB a receiver
@@ -221,7 +228,7 @@ namespace
 	Uint32 s_tilesWaitingSince = 0;
 	// Floors this client has been on and left, so a late TILES op for one is dropped at once
 	// instead of holding up the current floor's edits until it times out.
-	std::vector<FloorKey> s_leftFloors;
+	std::vector<std::pair<FloorKey, Uint32>> s_leftFloors;
 	FloorKey s_lastFloor;
 	bool s_haveLastFloor = false;
 
@@ -442,7 +449,7 @@ namespace
 		if ( s_haveLastFloor && k == s_lastFloor ) { return; }
 		if ( s_haveLastFloor )
 		{
-			s_leftFloors.push_back(s_lastFloor);
+			s_leftFloors.push_back({ s_lastFloor, ticks });
 			if ( s_leftFloors.size() > 8 ) { s_leftFloors.erase(s_leftFloors.begin()); }
 		}
 		s_lastFloor = k;
@@ -452,7 +459,9 @@ namespace
 	bool leftFloor(const FloorKey& k)
 	{
 		if ( k == currentFloor() ) { return false; }
-		for ( const FloorKey& f : s_leftFloors ) { if ( f == k ) { return true; } }
+		// Only for a moment: a mod can bring the party back to the very same floor (the seed option of
+		// sam_travel_to_level), and an edit for that visit may arrive while this machine still loads it.
+		for ( const auto& f : s_leftFloors ) { if ( f.first == k && ticks - f.second < (Uint32)(TICKS_PER_SECOND * 5) ) { return true; } }
 		return false;
 	}
 
@@ -986,6 +995,12 @@ void SAMMpEntities::adopt(Entity* e, Kind kind, int owner)
 			// portal skill aliases start at skill[0].
 			wire = WIRE_PORTAL;
 			break;
+		case Kind::Exit:
+			// A stock client binds actEmpty and only looks at it; actCustomPortal reads no skill[2].
+			e->skill[2] = -7;
+			wire = WIRE_EXIT;
+			param = (std::uint8_t)owner;
+			break;
 	}
 	e->flags[UPDATENEEDED] = true;   // without it the ENTU sweep never sends the entity at all
 
@@ -996,7 +1011,7 @@ void SAMMpEntities::adopt(Entity* e, Kind kind, int owner)
 	// model back instead of dropping the entity to entity->sprite -- which is the host's own
 	// appended index and means a different model, or none, on a machine whose mods sorted
 	// differently. It is announced from the tick, never from inside this script call.
-	if ( kind != Kind::Portal )
+	if ( kind != Kind::Portal && kind != Kind::Exit )
 	{
 		const std::string id = SAMModels::idForModelIndex((int)e->sprite);
 		if ( !id.empty() ) { SAMBodies::setSpawnModel((uint32_t)e->getUID(), id); }
@@ -1055,6 +1070,9 @@ bool SAMMpEntities::clientBind(Entity* e)
 			e->skill[19] = 1;
 			e->behavior = &actPortal;
 			return true;
+		case WIRE_EXIT:
+			SAMTravel::applyLook(e, param);
+			return e->behavior == &actCustomPortal;
 		default:
 			return false;
 	}
@@ -1397,7 +1415,11 @@ void SAMMpEntities::onFloorChange()
 	// Every entity is freed with the old map, and every edit belonged to it.
 	clearHost();
 	SAMColors::onFloorChange();
+	SAMTuning::onFloorChange();
 	SAMNametags::onFloorChange();
+	SAMTravel::onFloorChange();
+	if ( multiplayer != CLIENT ) { SAMMpInput::forgetUsable(); }
+	SAMProblems::onFloorChange();
 }
 
 void SAMMpEntities::tileChanged(int x, int y, int layer, int tileId)
@@ -1413,7 +1435,7 @@ void SAMMpEntities::tileChanged(int x, int y, int layer, int tileId)
 	if ( s_tilesPendingKey != k ) { s_tilesPending.clear(); s_legacyPending.clear(); s_tilesPendingKey = k; }
 	s_tilesPending.push_back(t);
 	// Only when some machine still needs the vanilla form; the tick sends both, in edit order.
-	if ( anyPeerWithoutSam() )
+	if ( layer != MAP_FLAG_LAYER && anyPeerWithoutSam() )
 	{
 		// Bounded, because the legacy list is drained at a budget and a script can fill it faster
 		// than that. The ordered op above is unaffected: it carries every edit, in order.

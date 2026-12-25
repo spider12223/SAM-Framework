@@ -87,16 +87,22 @@ Steam multiplayer still works. Your original game is kept as [b]barony_vanilla.e
 [*]Export the .zip, unzip it into your [b]mods[/b] folder and play.
 [/olist]
 [h2]If you do code[/h2]
-Write scripts in Lua, JavaScript or TypeScript, with [b]380 functions[/b] and [b]102 events[/b]. S.A.M handles most of the multiplayer work for you.
+Write scripts in Lua, JavaScript or TypeScript, with [b]399 functions[/b] and [b]106 events[/b]. S.A.M handles most of the multiplayer work for you.
 [list]
 [*][url=https://github.com/spider12223/SAM-Framework/blob/main/docs/getting-started.md]Getting started[/url]
 [*][url=https://github.com/spider12223/SAM-Framework/blob/main/docs/function-reference.md]Every function and event[/url]
 [*][url=https://github.com/spider12223/SAM-Framework/blob/main/docs/multiplayer.md]How multiplayer works[/url]
 [*][url=https://github.com/spider12223/SAM-Framework/tree/main/examples]Example mods[/url]
 [/list]
-[h1]NEW IN 3.16.0[/h1]
-Tools for companion mods, made by RumpleIVSkin. Mods can now lock an ally's gear, move items between allies, make an ally drink a potion or read a scroll, and add name tags, colours and speech bubbles.
-
+[h1]NEW IN 3.17.0[/h1]
+[list]
+[*][b]Towns:[/b] a mod can send you to a town between floors. Saving there works.
+[*][b]People and things to use:[/b] quest givers, benches, altars and signs.
+[*][b]Items that remember:[/b] a sword can count its kills and have its own name.
+[*][b]New kinds of classes:[/b] faster attacks, armour that weighs nothing, a dagger in each hand.
+[*][b]Safer saves:[/b] if a mod is missing, a new save keeps what it added until you turn it on again.
+[*][b]Clearer problems:[/b] the game tells you when a mod did not load or stopped working.
+[/list]
 [hr][/hr]
 
 S.A.M is free and open source: [url=https://github.com/spider12223/SAM-Framework]github.com/spider12223/SAM-Framework[/url]

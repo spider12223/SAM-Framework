@@ -124,6 +124,12 @@ public:
 		bool secret = false;
 		int skybox = 0;
 		bool noDigging = false, noTeleport = false, noLevitation = false;
+		std::string map;   // the map a mod asked for by name; "" on the game's own floors
 	};
 	static LevelInfo level();
+
+	// sam_set_map_flag: one of the rules sam_get_map_flags reads, for this floor. False for a name
+	// that is not one of them.
+	static bool setMapFlag(const std::string& name, bool on);
+	static void applyMapFlag(int index, bool on);   // a client, from the host
 };

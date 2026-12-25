@@ -175,7 +175,11 @@ function sam_is_defending(p)
 end
 function sam_get_class(p)
   if refusedPlayer('sam_get_class', p, false) then return nil end
-  return state.class or 'My Class'
+  return state.class or 'mymod:my_class'
+end
+function sam_is_class(p, name)
+  if refusedPlayer('sam_is_class', p, false) then return false end
+  return string.lower(state.class or 'mymod:my_class') == string.lower(name)
 end
 function sam_get_floor() return state.floor or 0 end
 function sam_get_time_played() return state.tick or 0 end

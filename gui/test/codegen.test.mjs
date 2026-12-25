@@ -22,6 +22,7 @@ import { SNIPPETS } from '../src/data/snippets.js';
 import { untilCandidates, findAction, ENGINE_WRITTEN_STATS, conditionsFor, findTrigger, findCondition } from '../src/data/blocks.js';
 import { TRIGGERS, EVERY_SECONDS, triggerHasPlayer, triggerPlayerMayBeMissing, PLAYER_MAY_BE_MISSING, registerCustom } from '../src/data/blocks.js';
 import { toCatalogEntry } from '../src/lib/customBlocks.js';
+import { ownConditions, followOwn } from '../src/data/blocks.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TMP = join(HERE, '.tmp');
@@ -1229,6 +1230,22 @@ if (LUA) {
     validate('class', cls([{ type: 'QUARTERSTAFF', equip: true, hotbar_slot: 0 }])).valid);
   const book = { id: 'a:book', name_identified: 'Book', category: 'SPELLBOOK', attributes: { spellbook_spell: 'a:b' } };
   assert('a spellbook that names a custom spell by id validates', validate('item', book).valid);
+}
+
+// ---------------------------------------------------------------------------------
+// A new ability in a class or race script starts out only for that class or race.
+{
+  const rule = (self) => [{ trigger: { id: 'player.on_hit', params: {} }, conditions: ownConditions(self), actions: [{ id: 'message', params: { text: 'hi' } }] }];
+  assert('a class ability asks whether the player is that class',
+    generateLua({ rules: rule({ kind: 'class', id: 'mymod:knight' }) }).includes('sam_is_class(player, "mymod:knight")'));
+  assert('a race ability asks whether the player is that race',
+    generateLua({ rules: rule({ kind: 'race', id: 'mymod:elf' }) }).includes('sam_get_race(player) == "mymod:elf"'));
+  assert('a script that belongs to neither gets no check', ownConditions(undefined).length === 0);
+  const renamed = followOwn(rule({ kind: 'class', id: 'mymod:knight' }), { kind: 'class', id: 'cool:knight' });
+  assert('the check follows a renamed class', generateLua({ rules: renamed }).includes('"cool:knight"'));
+  const edited = rule({ kind: 'class', id: 'mymod:knight' });
+  edited[0].conditions[0].params.name = 'barbarian';
+  assert('a check somebody typed over is left alone', followOwn(edited, { kind: 'class', id: 'cool:knight' }) === edited);
 }
 
 // ---------------------------------------------------------------------------------

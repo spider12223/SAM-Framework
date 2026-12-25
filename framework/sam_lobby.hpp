@@ -27,7 +27,7 @@
 	    sam_lobby_set_card(slot, { title = "Brienne", edit_title = true, rows = {
 	        { cycle = "race", text = "Human" },
 	        { buttons = { "sex", "look" }, labels = { "Female", "Look 3" } },
-	        { text = "Follows Kyle" } } })
+	        { text = "Follows Ann" } } })
 	    lobby.on_card_input { mod, slot, control, input, text }  -- input: "prev", "next",
 	                                                             -- "click" or "text"
 

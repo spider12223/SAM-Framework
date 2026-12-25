@@ -589,6 +589,7 @@ void SAMRaces::loadFromManifest(const SAMModManifest& manifest)
 			else { ++it; }
 		}
 		def.canOpenTins = getBool("can_open_tins", false);
+		def.canPushBoulders = getBool("can_push_boulders", false);
 		if ( j.contains("emote_sounds") )
 		{
 			if ( !j["emote_sounds"].is_array() )
@@ -695,6 +696,7 @@ void SAMRaces::loadFromManifest(const SAMModManifest& manifest)
 			SAM_INFO(MOD, line);
 		}
 		if ( def.canOpenTins ) { SAM_INFO(MOD, "  " + def.name + " opens tins without a tin opener."); }
+		if ( def.canPushBoulders ) { SAM_INFO(MOD, "  " + def.name + " pushes boulders."); }
 	}
 }
 
@@ -1261,6 +1263,13 @@ bool SAMRaces::canOpenTins(int raceId, int statAppearance)
 	return def && def->canOpenTins;
 }
 
+bool SAMRaces::canPushBoulders(int raceId, int statAppearance)
+{
+	if ( raceId < SAM_RACE_ID_BASE || statAppearance != 0 || s_byId.empty() ) { return false; }
+	const SAMRaceDef* def = get(raceId);
+	return def && def->canPushBoulders;
+}
+
 void SAMRaces::clear()
 {
 	// The head set outlives the defs otherwise, and a stale entry makes
@@ -1377,39 +1386,6 @@ std::string SAMRaces::saveIdTable()
 		out += std::to_string(kv.first) + "=" + kv.second.id;
 	}
 	return out;
-}
-
-bool SAMRaces::remapSavedRaceIds(const std::string& savedTable,
-	std::map<int, int>& oldToNew, std::map<int, std::string>& unresolved)
-{
-	oldToNew.clear();
-	unresolved.clear();
-	if ( savedTable.empty() ) { return false; }
-	// Same guard, for the same reason, as SAMItems::remapSavedItemIds: the registry only exists while a
-	// mod set is MOUNTED, and getSaveGameInfo also runs for the main menu's save-slot list after S.A.M
-	// has unloaded. Judging then would call every race "removed".
-	if ( SAMWorkshop::manifests().empty() ) { return false; }
-	size_t start = 0;
-	while ( start < savedTable.size() )
-	{
-		size_t end = savedTable.find(';', start);
-		if ( end == std::string::npos ) { end = savedTable.size(); }
-		const std::string entry = savedTable.substr(start, end - start);
-		const size_t eq = entry.find('=');
-		if ( eq != std::string::npos && eq > 0 )
-		{
-			const int savedId = std::atoi(entry.substr(0, eq).c_str());
-			const std::string name = entry.substr(eq + 1);
-			if ( savedId >= SAM_RACE_ID_BASE && !name.empty() )
-			{
-				const int now = raceIdForIdString(name);
-				if ( now >= 0 ) { oldToNew[savedId] = now; }
-				else { unresolved[savedId] = name; }
-			}
-		}
-		start = end + 1;
-	}
-	return true;
 }
 
 std::string SAMRaces::canonicalName(int raceId)
@@ -1691,6 +1667,7 @@ namespace
 		}
 		if ( d.bloodDiet ) { lines.push_back("- Drinks blood instead of eating"); }
 		if ( d.canOpenTins ) { lines.push_back("- Opens tins without a tin opener"); }
+		if ( d.canPushBoulders ) { lines.push_back("- Pushes boulders"); }
 		if ( !d.startingSpells.empty() )
 		{
 			std::string names;

@@ -25,6 +25,7 @@
 #pragma once
 
 #include <string>
+#include <map>
 #include <vector>
 #include <utility>
 #include <cstddef>
@@ -73,8 +74,19 @@ namespace SAMLua
 	// Call every enabled script's on_event(event) with a fresh Lua table built
 	// from `ev`. A script that errors (or blows its instruction/memory budget)
 	// is disabled; the others still run. Returns the number of scripts the event
-	// was successfully delivered to.
+	// was successfully delivered to. For an event nobody reads back; a site that wants
+	// an answer uses SamEvent.
 	int dispatchEvent(const Event& ev);
+
+	// The fields of ONE event as its handlers left them. Events nest (a handler that deals damage
+	// fires another event inside the first), so each has its own: openFields() puts `ev`'s in place
+	// and returns the enclosing event's, closeFields() puts those back and returns this one's.
+	struct EventFields { std::map<std::string, double> numbers; std::map<std::string, std::string> strings; };
+	EventFields openFields(const std::vector<std::pair<std::string, long long>>& ints,
+		const std::vector<std::pair<std::string, std::string>>& strings);
+	EventFields closeFields(EventFields enclosing);
+	// dispatchEvent without the open and close, for SamEvent, which does both languages in one pair.
+	int deliverEvent(const Event& ev);
 
 	// ---- reading back what a handler CHANGED --------------------------------------------
 	//
@@ -82,10 +94,8 @@ namespace SAMLua
 	// own numeric or string fields is proposing a new value, and the engine site decides
 	// whether to honour it:
 	//
-	//     SAMLua::Event ev; ev.setName("player.on_damage_taken").i("damage", dmg);
-	//     SAMLua::dispatchEvent(ev);
-	//     if ( SAMLua::lastDispatchCancelled() ) { dmg = 0; }
-	//     else { dmg = SAMLua::lastEventInt("damage", dmg); }
+	//     SamEvent e("player.on_x"); e.i("damage", dmg);
+	//     dmg = e.fire() ? (int)e.get("damage", dmg) : 0;
 	//
 	// Only fields the engine PUT on the event are read back, so a script cannot invent a
 	// field and have it mean something. The fallback is returned when the handler left the
@@ -120,12 +130,6 @@ namespace SAMLua
 	void clearMonsterBehaviors();
 	// Dropped when mods reload, so a behaviour cannot outlive the script that defined it.
 	void clearBehaviors();
-	// Detach a behaviour's function by name without touching the row's identity. Used by the
-	// JS runtime when a behaviour errors, so the pointer is cleared before the value is freed.
-	// Clear a row's JS handle -- but only if the row still holds exactly `jsFn`. Returns
-	// whether it did, which is the caller's licence to free that handle: a row that has
-	// changed hands since the call started already had its old value released.
-	bool clearBehaviorFnIf(const std::string& fullName, void* jsFn);
 	// Turn an entity. Shared by both runtimes. `radians` is the same convention
 	// sam_get_facing returns and sam_spawn_projectile takes. Returns false for an unknown
 	// uid, a player (their facing is theirs), or a non-finite angle.
@@ -153,11 +157,10 @@ namespace SAMLua
 		const std::string& behaviourName, const std::string& modelId, const std::string& ns);
 
 	// Used by the JS runtime to feed the same store, so a value changed in either language
-	// is visible to the engine site through the readers below. Not for engine sites.
+	// is visible to the engine site. The event being delivered NOW; engine sites ask SamEvent.
 	void recordEventWriteBackNumber(const char* field, double v);
 	void recordEventWriteBackString(const char* field, const std::string& v);
 
-	long long   lastEventInt(const char* field, long long fallback);
 	double      lastEventNumber(const char* field, double fallback);
 	std::string lastEventString(const char* field, const std::string& fallback);
 
@@ -291,6 +294,12 @@ namespace SAMLua
 	// The writer's twin: refuses a client, a sentinel uid and a limb first, then says out loud
 	// that this uid has no health to change.
 	Entity* resolveCombatantWritable(long long uid, const char* who, Stat** outStats);
+	// Damage from a script. With a player (0..) it is that player's hit: the creature turns on them, their
+	// enemy bar shows it, a kill is theirs with its XP, and doors, chests, furniture and other
+	// breakable things break. -1: nobody's, and only a creature is hurt. False when nothing was hit.
+	bool dealDamage(Entity* e, int damage, int player);
+	// The optional player argument of the two damage functions: false, said in the log, for a bad one.
+	bool damagePlayerOk(int player, const char* who);
 	// A damage-type name -> its DamageTableType value. Shared so both runtimes accept exactly
 	// the same seven words and refuse an eighth with the same sentence.
 	bool damageTypeFromName(const char* name, const char* who, int* out);
@@ -482,11 +491,6 @@ namespace SAMLua
 	// either runtime.
 	// `value` is the payload the event carries in .value: the clicked row's id for
 	// ui.on_select, the committed text for ui.on_submit, empty for ui.on_click.
-	// Shared by sam_travel_to_level in BOTH runtimes. The preconditions here are subtle
-	// enough that duplicating them per runtime is how they drift apart -- which is this
-	// project's most repeated bug. One implementation, two thin bindings.
-	bool travelToLevel(int target, bool secret, const char* tag);
-
 	void dispatchUiEvent(const std::string& eventName, const std::string& ns,
 		const std::string& panel, const std::string& widget, const std::string& value);
 

@@ -21,6 +21,8 @@ Where the payload comes from (see resolve_payload):
   python installer.py --selftest-download-> exercise the real download + verification
 """
 
+import filecmp
+import hashlib
 import os
 import re
 import sys
@@ -28,6 +30,7 @@ import queue
 import shutil
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -403,10 +406,20 @@ def resolve_payload(on_progress=None, lo=0.0, hi=1.0):
     return exe_dst, ts_dst, ts_error, tmp
 
 
+def _set_aside(vanilla):
+    """Rename an older original to barony_vanilla_<date>_<hash>.exe and return the new path."""
+    with open(vanilla, "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()[:8]
+    day = time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(vanilla)))
+    kept = "%s_%s_%s.exe" % (vanilla[:-len(".exe")], day, digest)
+    os.replace(vanilla, kept)   # the same name means the same bytes, so nothing is lost
+    return kept
+
+
 def install_sam(barony_exe, sam_src, ts_src=None, on_progress=None):
-    """Perform the actual install: back up barony.exe -> barony_vanilla.exe (only
-    if no backup exists yet, so we never clobber a real vanilla with an already-
-    patched exe), then copy sam_src over barony.exe. Reports via
+    """Perform the actual install: back up barony.exe -> barony_vanilla.exe unless it is
+    already a S.A.M build (an older original is kept beside it under its own name, see
+    _set_aside), then copy sam_src over barony.exe. Reports via
     on_progress(fraction_0_to_1, status_text_or_None). Raises on any failure —
     the caller shows the error; the original file is left in place on failure.
     This is GUI-independent so it can be tested directly."""
@@ -481,6 +494,13 @@ def install_sam(barony_exe, sam_src, ts_src=None, on_progress=None):
 
     # An unreadable backup counts as NOT good, so we fall through and replace it.
     backup_is_good = _looks_like_real_exe(vanilla) and not _is_sam_exe(vanilla, on_error=True)
+    if (backup_is_good and _looks_like_real_exe(barony_exe) and not _is_sam_exe(barony_exe, on_error=True)
+            and not filecmp.cmp(barony_exe, vanilla, shallow=False)):
+        # Steam updated the game since the last install, so barony.exe is a newer original than the
+        # backup. Keeping only the old one lost the new one, and "going back" gave an outdated game.
+        kept = _set_aside(vanilla)
+        backup_is_good = False
+        report(0.0, "Barony was updated — keeping the older original as %s…" % os.path.basename(kept))
     if backup_is_good:
         report(0.4, "Existing backup found — keeping barony_vanilla.exe.")
     elif _is_sam_exe(barony_exe, on_error=True):
@@ -799,7 +819,8 @@ class Installer(tk.Tk):
             if _looks_like_real_exe(vanilla) and not _is_sam_exe(vanilla, on_error=True):
                 tk.Label(plan,
                          text="⚠  A previous S.A.M install was detected. Your original "
-                              "backup will be KEPT (not overwritten); S.A.M will be re-installed.",
+                              "backup will be KEPT; S.A.M will be re-installed. If Steam has updated "
+                              "Barony since, the new original is backed up too.",
                          bg=WOOD, fg=AMBER, font=(FONT_FAMILY, 9),
                          wraplength=510, justify="left").pack(anchor="w", pady=(8, 0))
 

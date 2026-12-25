@@ -652,6 +652,19 @@ for whom. The rules that matter most:
   come from the keyboard, so only the player with the keyboard can make a claimed use, and a
   controller's Use never is one. A game where no mod claimed anything sends nothing and opens the
   menu as before.
+- `player.on_use_entity` with `target` `"usable"` (new in 3.17.0) is a plain Use on something the host
+  opened with `sam_set_usable`. The host tells every S.A.M player, one who joins later included, so
+  each game shows the prompt itself; the host checks the distance again before firing. A controller
+  works. A player without S.A.M sees no prompt and can use nothing.
+- What `sam_set_item_data` writes (new in 3.17.0) is kept by the host, which sends it to every S.A.M
+  player. A joiner's own code can read its own player's items; only the host writes.
+  `sam_customize_item` travels the same way.
+- `sam_set_attack_speed`, `sam_set_worn_weight` and `sam_set_body_scale` (new in 3.17.0) are set on the host
+  and sent to every S.A.M player, one who joins later included. A player without S.A.M swings, weighs and
+  looks as in the plain game.
+- `player.on_before_shot` (new in 3.17.0) fires on the host. A joiner's own game takes the arrow from the
+  quiver before the host is asked, so a refused shot still costs a joiner that arrow.
+- `player.on_item_action` (new in 3.17.0) fires on the host, for a pick on any S.A.M player's screen.
 - `player.on_item_identified`, `player.on_spell_learned` and `player.on_spell_failed` (reason
   `not_enough_mana`) fire on the host for every player, as reported by each joiner's game. A
   joiner without S.A.M reports nothing.

@@ -46,7 +46,7 @@ function eventSkeleton(ev, lang) {
     : `if (event.name === "${ev.name}") {\n    \n}`;
 }
 
-export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'classes/<class>', blocks, onBlocks }) {
+export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'classes/<class>', blocks, onBlocks, self }) {
   const taRef = useRef(null);
   const [tab, setTab] = useState('api'); // api | events | snippets
   const [query, setQuery] = useState('');
@@ -59,7 +59,9 @@ export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'c
     const trimmed = (code ?? '').trim();
     if (blocks && blocks.length) {
       if (!trimmed) return 'basic';
-      try { if (trimmed === generateLua({ rules: blocks }).trim()) return 'basic'; } catch { /* fall through */ }
+      // the class block used to write `sam_get_class(player) == "X"`
+      const now = trimmed.replace(/sam_get_class\(player\) == ("(?:[^"\\]|\\.)*")/g, 'sam_is_class(player, $1)');
+      try { if (now === generateLua({ rules: blocks }).trim()) return 'basic'; } catch { /* fall through */ }
       return 'advanced'; // code diverged from the blocks — keep the hand edits
     }
     return trimmed ? 'advanced' : 'basic';
@@ -136,6 +138,7 @@ export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'c
         <BlockBuilder
           hasExistingCode={!!(code ?? '').trim()}
           initialRules={blocks}
+          self={self}
           onRules={onBlocks}
           onLiveCode={(generated) => { onCode(generated); onLang('lua'); }}
           onUseScript={(generated) => {

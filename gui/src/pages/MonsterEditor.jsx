@@ -63,6 +63,31 @@ function entryType(e) {
   const names = String(e.type ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   return names.length > 1 ? names : (names[0] ?? '');
 }
+// The base creatures the game builds from separate limbs: body.limb_models works on these only
+// (SAMMonsters::hasHumanoidLimbs in the framework).
+const LIMBED_BASES = ['human', 'skeleton', 'goblin', 'goatman', 'gnome', 'kobold', 'insectoid', 'automaton', 'incubus',
+  'succubus', 'vampire', 'shadow', 'shopkeeper', 'dryad', 'gremlin', 'myconid', 'salamander'];
+const BODY_PARTS = [
+  ['head', 'Head'], ['torso', 'Torso'],
+  ['arm_right', 'Right arm'], ['arm_right_bent', 'Right arm, holding'],
+  ['arm_left', 'Left arm'], ['arm_left_bent', 'Left arm, holding'],
+  ['leg_right', 'Right leg'], ['leg_left', 'Left leg'],
+];
+const partsFromBody = (limbs = {}) => Object.fromEntries(BODY_PARTS.map(([key]) => {
+  const slot = limbs[key.replace('_bent', '')];
+  if (key.endsWith('_bent')) return [key, slot?.bent ?? ''];
+  return [key, typeof slot === 'string' ? slot : slot?.model ?? ''];
+}));
+const partsToBody = (parts) => {
+  const out = {};
+  for (const [key] of BODY_PARTS) {
+    const model = parts[key].trim();
+    if (!model || key.endsWith('_bent')) continue;
+    const bent = parts[`${key}_bent`]?.trim();
+    out[key] = bent ? { model, bent } : model;
+  }
+  return out;
+};
 const hasType = (e) => entryType(e) !== '';
 
 /** Turn an editor item row into a clean itemEntry (drops empty fields). */
@@ -178,6 +203,7 @@ export default function MonsterEditor() {
   const [baseType, setBaseType] = useState(editDef?.base_type ?? MONSTER_BASE_TYPES[0]);
   const [traits, setTraits] = useState(editDef?.traits ?? []);
   const [bodyModel, setBodyModel] = useState(editDef?.body?.model ?? '');
+  const [bodyParts, setBodyParts] = useState(() => partsFromBody(editDef?.body?.limb_models));
   const [bodyFly, setBodyFly] = useState((editDef?.body?.fly ?? []).join(', '));
   const [bodyAttack, setBodyAttack] = useState(editDef?.body?.attack ?? '');
   const [bodyFrameTicks, setBodyFrameTicks] = useState(editDef?.body?.frame_ticks ?? '');
@@ -267,6 +293,9 @@ export default function MonsterEditor() {
         if (openedDef?.body?.[k] !== undefined) body[k] = openedDef.body[k];
       }
       def.body = body;
+    } else if (LIMBED_BASES.includes(baseType) && Object.keys(partsToBody(bodyParts)).length) {
+      def.body = { limb_models: partsToBody(bodyParts) };
+      if (bodyHitbox !== '') def.body.hitbox = Number(bodyHitbox);
     }
 
     const equipped = {};
@@ -342,7 +371,7 @@ export default function MonsterEditor() {
 
   const def = useMemo(buildDef,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [name, baseType, sex, appearance, stats, randomStats, profs, flags, propNums, traits, bodyModel,
+    [name, baseType, sex, appearance, stats, randomStats, profs, flags, propNums, traits, bodyModel, bodyParts,
       bodyFly, bodyAttack, bodyFrameTicks, bodyYaw, bodyHitbox, bodyOffset,
       equip, inventory, numFollowers, followerVariants, shop, spawn, soundRows, theme, themeRange, namespace]);
   const ownSoundIds = useMemo(() => sounds.filter((s) => s.id).map((s) => s.id), [sounds]);
@@ -461,6 +490,23 @@ export default function MonsterEditor() {
                 </div>
               </Field>
             </div>
+          ) : LIMBED_BASES.includes(baseType) ? (
+            <Field
+              label="Or its own body parts"
+              hint="Optional model ids, one per part. The game keeps walking and swinging them like the base creature's, and still shows its weapon, shield, helmet and cloak. A part left empty stays the base creature's. The holding model is used while that hand holds something, and needs the plain arm model beside it."
+            >
+              <div className="grid grid-cols-2 gap-3">
+                {BODY_PARTS.map(([key, label]) => (
+                  <Field key={key} label={label}>
+                    <TextInput
+                      value={bodyParts[key]}
+                      onChange={(v) => setBodyParts({ ...bodyParts, [key]: v })}
+                      placeholder={`mymod:${key}`}
+                    />
+                  </Field>
+                ))}
+              </div>
+            </Field>
           ) : null}
           <div className="grid grid-cols-2 gap-3 mt-3">
             <Field label="Sex">

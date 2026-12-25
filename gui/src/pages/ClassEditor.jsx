@@ -153,6 +153,8 @@ export default function ClassEditor() {
   // player's own choice at character creation, and a class can't (and shouldn't) force it.
   const [previewSex, setPreviewSex] = useState('male');
   const [gold, setGold] = useState(draft?.gold ?? editDef?.gold ?? 0);
+  // Picking the class at character select also picks this race; the player can still change it.
+  const [defaultRace, setDefaultRace] = useState(draft?.defaultRace ?? editDef?.default_race ?? '');
   const [portrait, setPortrait] = useState(draft?.portrait ?? { path: editDef?.portrait ?? '', dataUrl: '' });
   const [portraitSel, setPortraitSel] = useState(draft?.portraitSel ?? { path: editDef?.portrait_selected ?? '', dataUrl: '' });
   // Character-select card ratings. These were readable by the engine but had no editor, so
@@ -190,7 +192,7 @@ export default function ClassEditor() {
   // durable home until "Save Class", so they must be in here.
   useEffect(() => {
     const d = { name, description, attrs, offsets, skills, items, spells, growth, hpMpGrowth,
-      mpRegenBase, mpRegenMult, mpRegenScaling, looks, surviveShift, bodyModel, gold, portrait, portraitSel, statBars, survivalStars, complexityStars, scriptLang, scriptCode, scriptBlocks };
+      mpRegenBase, mpRegenMult, mpRegenScaling, looks, surviveShift, bodyModel, defaultRace, gold, portrait, portraitSel, statBars, survivalStars, complexityStars, scriptLang, scriptCode, scriptBlocks };
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }
     catch { // a very large portrait can blow the quota — keep the rest, drop the image bytes
       try {
@@ -200,7 +202,7 @@ export default function ClassEditor() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, description, attrs, offsets, skills, items, spells, growth, hpMpGrowth,
-    mpRegenBase, mpRegenMult, mpRegenScaling, looks, surviveShift, bodyModel, gold, portrait, portraitSel, statBars, survivalStars, complexityStars, scriptLang, scriptCode, scriptBlocks]);
+    mpRegenBase, mpRegenMult, mpRegenScaling, looks, surviveShift, bodyModel, defaultRace, gold, portrait, portraitSel, statBars, survivalStars, complexityStars, scriptLang, scriptCode, scriptBlocks]);
 
   const namespace = meta.namespace || 'mymod';
   const classId = `${namespace}:${slugify(name)}`;
@@ -338,6 +340,7 @@ export default function ClassEditor() {
       if (surviveShift) def.appearance.survive_shapeshift = true;
     }
     if (gold > 0) def.gold = gold;
+    if (defaultRace.trim()) def.default_race = defaultRace.trim();
     if (portraitPath) def.portrait = portraitPath;
     if (portraitSelPath) def.portrait_selected = portraitSelPath;
     const bars = {};
@@ -381,7 +384,7 @@ export default function ClassEditor() {
   const def = useMemo(buildDef,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [name, description, attrs, offsets, skills, items, spells, growth, gold, portrait, namespace,
-      hpMpGrowth, mpRegenBase, mpRegenMult, mpRegenScaling, looks, surviveShift, bodyModel,
+      hpMpGrowth, mpRegenBase, mpRegenMult, mpRegenScaling, looks, surviveShift, bodyModel, defaultRace,
       portraitSel, statBars, survivalStars, complexityStars]);
   const preview = useMemo(() => JSON.stringify(def, null, 2), [def]);
   const hints = useMemo(() => checkBalance('class', def), [def]);
@@ -698,6 +701,13 @@ export default function ClassEditor() {
             <TextInput value={bodyModel} onChange={setBodyModel} placeholder="models/mymod/mech.vox" />
           </Field>
 
+          <Field
+            label="Default race"
+            hint="Picking this class also picks this race, and the player can still change it. A vanilla race such as AUTOMATON, or your own as mymod:race. Leave it empty to keep the player's race."
+          >
+            <TextInput value={defaultRace} onChange={setDefaultRace} placeholder="AUTOMATON" />
+          </Field>
+
           <div className="sam-divider" />
 
           <div className="sam-label mb-1">Per-race head</div>
@@ -825,7 +835,7 @@ export default function ClassEditor() {
           <span className="sam-mono">API Reference</span> page has the full surface.
         </div>
         <ScriptEditor code={scriptCode} onCode={setScriptCode} lang={scriptLang} onLang={setScriptLang}
-          blocks={scriptBlocks} onBlocks={setScriptBlocks} />
+          blocks={scriptBlocks} onBlocks={setScriptBlocks} self={{ kind: 'class', id: classId }} />
       </Panel>
 
       {/* ------------------------------------------------------- save row */}

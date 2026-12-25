@@ -584,8 +584,8 @@ export const CONDITIONS = [
   },
   {
     id: 'class_is', label: 'is playing a class', negatable: true,
-    params: [{ name: 'name', type: 'text', default: 'My Class', label: 'class name (exactly as in its JSON)' }],
-    lua: (p) => `sam_get_class(player) == ${q(p.name)}`,
+    params: [{ name: 'name', type: 'text', default: 'mymod:my_class', label: 'class ("namespace:class", its display name, or a vanilla class like barbarian)' }],
+    lua: (p) => `sam_is_class(player, ${q(p.name)})`,
     phrase: (p) => `the player is a ${p.name}`,
     phraseNeg: (p) => `the player is NOT a ${p.name}`,
     note: 'Class scripts get every event for every player, so this is how an ability stays yours.',
@@ -1113,3 +1113,19 @@ export function conditionsFor(trigger) {
 export const findTrigger = (id) => TRIGGERS.find((t) => t.id === id);
 export const findCondition = (id) => allConditions().find((c) => c.id === id);
 export const findAction = (id) => [...ACTIONS, ...CUSTOM_ACTIONS].find((a) => a.id === id);
+
+/**
+ * "Only for this class / race": every script hears every player's events, so a new ability in a
+ * class or race script starts with that check. `own` remembers what the editor filled in; while the
+ * field still says the same, it follows the class or race when that is renamed.
+ */
+const OWN = { class: ['class_is', 'name'], race: ['race_is', 'race'] };
+export const ownConditions = (self) => (self && OWN[self.kind]
+  ? [{ id: OWN[self.kind][0], params: { [OWN[self.kind][1]]: self.id, own: self.id } }] : []);
+export function followOwn(rules, self) {
+  if (!self || !OWN[self.kind]) return rules;
+  const [id, field] = OWN[self.kind];
+  const stale = (c) => c.id === id && c.params?.own && c.params.own === c.params[field] && c.params.own !== self.id;
+  if (!rules.some((r) => (r.conditions || []).some(stale))) return rules;
+  return rules.map((r) => ({ ...r, conditions: (r.conditions || []).map((c) => (stale(c) ? { ...c, params: { ...c.params, [field]: self.id, own: self.id } } : c)) }));
+}

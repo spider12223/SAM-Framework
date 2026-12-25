@@ -12,6 +12,7 @@
 #include "sam_logger.hpp"
 #include "sam_lua_runtime.hpp"   // actionNameForIndex, dispatchAction, isKeyHeld
 #include "sam_mp_inventory.hpp"  // listFor: the host's mirror of a remote player's backpack
+#include "sam_catalog.hpp"       // itemTypeFor: an item by its name
 #include "sam_settings.hpp"      // the actions mods registered (sam_register_action), polled by name
 #include "sam_spells.hpp"        // scriptName: a custom spell reports its declared "ns:spell" id
 #include "sam_ally_items.hpp"    // leaderOf: the host re-checks a claimed use's follower
@@ -36,6 +37,7 @@
 #include "items.hpp"       // Item, items[], useItem, uidToItem, NUM_ITEM_SLOTS
 #include "player.hpp"      // players[], inputs
 #include "input.hpp"       // Input::inputs[] -- const reads only, never consume*
+#include "collision.hpp"   // entityDist: is a usable thing within reach
 #include "net.hpp"         // messagePlayer, sendPacketSafe, keepInventoryGlobal
 #include "interface/interface.hpp"   // CalloutMenu
 
@@ -51,7 +53,9 @@ namespace
 	constexpr std::uint8_t OP_USE     = (std::uint8_t)(SAMNet::Op::EventFirst + 0);   // client -> host
 	constexpr std::uint8_t OP_VERDICT = (std::uint8_t)(SAMNet::Op::EventFirst + 0);   // host -> client
 	constexpr std::uint8_t OP_UNPING  = (std::uint8_t)(SAMNet::Op::EventFirst + 1);   // host -> client
+	constexpr std::uint8_t OP_USABLE  = (std::uint8_t)(SAMNet::Op::EventFirst + 2);   // host -> client
 	constexpr std::uint8_t OP_CLAIMED = (std::uint8_t)(SAMNet::Op::EventFirst + 1);   // client -> host
+	constexpr std::uint8_t OP_ACTION  = (std::uint8_t)(SAMNet::Op::EventFirst + 2);   // client -> host: [u32 their item uid][str8 label]
 
 	constexpr std::uint16_t READY_VERSION = 1;
 	constexpr std::size_t MAX_PENDING_EVENTS = 64;     // raised on a client before the host said READY
@@ -769,12 +773,34 @@ namespace
 	// 0 = nothing claimed, which is what keeps takeClaimedUse free for a game without a claim.
 	unsigned s_ownFollowerClaims = 0;
 
-	void fireUseEntity(int player, std::uint32_t uid, unsigned mods)
+	// What sam_set_usable marked. The floor's seed goes with each: the op can overtake the floor change.
+	struct Usable { std::uint32_t seed; std::string prompt; };
+	std::map<std::uint32_t, Usable> s_usable;
+
+	std::string usableBody(std::uint32_t uid, const Usable& u)
+	{
+		SAMNet::Writer w;
+		w.u32(uid);
+		w.u32(u.seed);
+		w.str8(u.prompt);
+		return w.buf;
+	}
+
+	void onUsableOp(const std::string& body)
+	{
+		SAMNet::Reader r(body);
+		const std::uint32_t uid = r.u32();
+		Usable u{ r.u32(), std::string() };
+		u.prompt = r.str8();
+		if ( r.ok && multiplayer == CLIENT ) { s_usable[uid] = u; }
+	}
+
+	void fireUseEntity(int player, std::uint32_t uid, unsigned mods, const char* target = "own_follower")
 	{
 		SamEvent ev("player.on_use_entity");
 		ev.i("player", (long long)player)
 			.i("uid", (long long)uid)
-			.s("target", "own_follower")
+			.s("target", target)
 			.i("shift", ( mods & SAMTest::HELD_SHIFT ) ? 1 : 0)
 			.i("ctrl", ( mods & SAMTest::HELD_CTRL ) ? 1 : 0)
 			.i("alt", ( mods & SAMTest::HELD_ALT ) ? 1 : 0);
@@ -789,14 +815,56 @@ namespace
 		SAMNet::Reader r(body);
 		const std::uint32_t uid = r.u32();
 		const unsigned mods = r.u8() & ( SAMTest::HELD_SHIFT | SAMTest::HELD_CTRL | SAMTest::HELD_ALT );
-		if ( !r.ok || !( mods & s_ownFollowerClaims ) ) { return; }
+		if ( !r.ok ) { return; }
+		Entity* thing = uidToEntity((Sint32)uid);
+		if ( SAMMpInput::usePrompt(thing) )
+		{
+			// Twice the reach: the player and the thing may both have moved while the packet travelled.
+			Entity* body = players[from] ? players[from]->entity : nullptr;
+			if ( body && entityDist(body, thing) <= 2 * TOUCHRANGE ) { fireUseEntity(from, uid, mods, "usable"); }
+			return;
+		}
+		if ( !( mods & s_ownFollowerClaims ) ) { return; }
 		if ( SAMAllyItems::leaderOf(uid) != from ) { return; }
 		fireUseEntity(from, uid, mods);
+	}
+
+	// ---------------------------------------------------------------- a mod's entry in the item menu
+
+	// Per player on this machine: item type -> the words. The contract runs sam_set_item_action on the
+	// machine of the player it is for, so nothing is sent for it here.
+	std::map<int, std::string> s_itemActions[MAXPLAYERS];
+
+	void fireItemAction(int player, std::uint32_t uid, const std::string& label)
+	{
+		int owner = -1;
+		const Item* item = uidToItem((Uint32)uid);
+		if ( !item ) { item = SAMMpInventory::findMirrorItem(uid, &owner); }
+		if ( !item ) { return; }
+		SamEvent ev("player.on_item_action");
+		ev.i("player", (long long)player)
+			.i("item_uid", (long long)uid)
+			.i("item_type", (long long)item->type)
+			.s("item_name", SAMMpInventory::inventoryName(item->type))
+			.s("action", label);
+		ev.fire();
+	}
+
+	void onItemAction(int from, const std::string& body)
+	{
+		if ( from <= 0 || from >= MAXPLAYERS || client_disconnected[from] ) { return; }
+		SAMNet::Reader r(body);
+		const std::uint32_t ownerUid = r.u32();
+		const std::string label = r.str8();
+		if ( !r.ok ) { return; }
+		// 0 when their game has not reported that item yet: it cannot be named here, so nothing fires.
+		if ( const std::uint32_t uid = SAMMpInventory::proxyFor(from, ownerUid) ) { fireItemAction(from, uid, label); }
 	}
 
 	void onHello(int player)
 	{
 		if ( player <= 0 || player >= MAXPLAYERS ) { return; }
+		for ( const auto& kv : s_usable ) { SAMNet::sendToClient(player, OP_USABLE, usableBody(kv.first, kv.second)); }
 		// The picture of that player's keys is deliberately NOT wiped here. A HELLO also arrives
 		// when a broken channel is repaired mid-game, and the snapshot that follows READY now
 		// fires the events for whatever it disagrees with: wiping first would make everything
@@ -852,8 +920,10 @@ namespace
 			s_localPrev[p].clear();
 			s_deathAnnounced[p] = false;
 			s_keptDead[p] = KeptDead();
+			s_itemActions[p].clear();
 		}
 		s_client = ClientState();
+		s_usable.clear();
 		s_inGrantedUse = false;
 		s_floorRefused = 0;
 		SAMScriptInput::clear();   // the game ended or a new one is being joined
@@ -867,6 +937,8 @@ namespace
 			SAMNet::onHostOp(OP_STATE, &onState);
 			SAMNet::onHostOp(OP_USE, &onUseRequest);
 			SAMNet::onHostOp(OP_CLAIMED, &onClaimedUse);
+			SAMNet::onHostOp(OP_ACTION, &onItemAction);
+			SAMNet::onClientOp(OP_USABLE, &onUsableOp);
 			SAMNet::onClientOp(OP_READY, &onReady);
 			SAMNet::onClientOp(OP_VERDICT, &onUseVerdict);
 			SAMNet::onClientOp(OP_UNPING, &onUnping);
@@ -877,6 +949,7 @@ namespace
 	SAMNet::TickHook s_tickHook(&onTick);
 	SAMNet::ClearHook s_clearHook(&onClear);
 	SAMNet::HelloHook s_helloHook(&onHello);
+	SAMNet::ForgetHook s_forgetHook([]() { s_usable.clear(); });
 
 	// The events a client may ask the host to fire about its own player.
 	SAMNet::AllowEvent s_allowIdentified("player.on_item_identified");
@@ -885,6 +958,36 @@ namespace
 }
 
 // -------------------------------------------------------------------- keys and actions
+
+bool setItemAction(int player, const std::string& itemName, const std::string& label, std::string& why)
+{
+	if ( player < 0 ) { player = SAMNet::defaultScreenPlayer(); }
+	if ( player < 0 || player >= MAXPLAYERS ) { why = "there is no such player."; return false; }
+	const int type = SAMCatalog::itemTypeFor(itemName);
+	if ( type < 0 ) { why = "there is no item '" + itemName + "'."; return false; }
+	if ( label.size() > 31 ) { why = "the words must be at most 31 bytes."; return false; }
+	if ( label.empty() ) { s_itemActions[player].erase(type); }
+	else { s_itemActions[player][type] = label; }
+	return true;
+}
+
+const char* itemActionLabel(int player, int type)
+{
+	if ( player < 0 || player >= MAXPLAYERS || s_itemActions[player].empty() ) { return nullptr; }
+	const auto it = s_itemActions[player].find(type);
+	return it == s_itemActions[player].end() ? nullptr : it->second.c_str();
+}
+
+void activateItemAction(int player, const Item* item)
+{
+	const char* label = item ? itemActionLabel(player, item->type) : nullptr;
+	if ( !label ) { return; }
+	if ( multiplayer != CLIENT ) { fireItemAction(player, (std::uint32_t)item->uid, label); return; }
+	SAMNet::Writer w;
+	w.u32((std::uint32_t)item->uid);
+	w.str8(label);
+	SAMNet::sendToHost(OP_ACTION, w.buf);
+}
 
 bool onOtherMachine(int player)
 {
@@ -1231,10 +1334,84 @@ void clearClaims()
 	s_ownFollowerClaims = 0;
 }
 
+bool setUsable(std::uint32_t uid, const std::string& prompt, std::string& why)
+{
+	Entity* e = uidToEntity((Sint32)uid);
+	if ( !e || e->behavior == &actPlayer ) { why = "uid " + std::to_string(uid) + " is not a thing or a creature on this floor."; return false; }
+	Usable u{ (std::uint32_t)mapseed, prompt.substr(0, 60) };
+	s_usable[uid] = u;
+	if ( multiplayer == SERVER )
+	{
+		for ( int c = 1; c < MAXPLAYERS; ++c )
+		{
+			if ( !client_disconnected[c] && players[c] && !players[c]->isLocalPlayer() && SAMNet::peerHasSam(c) )
+			{
+				SAMNet::sendToClient(c, OP_USABLE, usableBody(uid, u));
+			}
+		}
+	}
+	return true;
+}
+
+const char* usePrompt(const Entity* e)
+{
+	if ( s_usable.empty() || !e ) { return nullptr; }
+	const auto it = s_usable.find(const_cast<Entity*>(e)->getUID());
+	return it == s_usable.end() || it->second.seed != (std::uint32_t)mapseed || it->second.prompt.empty() ? nullptr : it->second.prompt.c_str();
+}
+
+void giveUsePrompts()
+{
+	static std::set<std::uint32_t> given;   // things whose prompt was made here
+	if ( s_usable.empty() || !map.worldUI ) { given.clear(); return; }
+	std::set<std::uint32_t> have;
+	for ( node_t* node = map.worldUI->first; node; node = node->next )
+	{
+		Entity* tooltip = (Entity*)node->element;
+		if ( !tooltip || !given.count(tooltip->parent) || usePrompt(uidToEntity(tooltip->parent)) )
+		{
+			if ( tooltip ) { have.insert(tooltip->parent); }
+			continue;
+		}
+		tooltip->parent = 0;   // taken back: it goes away the way it does when its thing is gone
+	}
+	for ( const auto& kv : s_usable )
+	{
+		Entity* e = uidToEntity((Sint32)kv.first);
+		if ( !usePrompt(e) ) { continue; }
+		e->flags[UNCLICKABLE] = false;   // for players who aim with the mouse and have the prompts off
+		// Creatures and items make their own as they come to life.
+		if ( !have.count(kv.first) && e->behavior != &actMonster && e->ticks > 1 ) { e->createWorldUITooltip(); given.insert(kv.first); }
+	}
+}
+
+void forgetUsable()
+{
+	s_usable.clear();
+}
+
 bool takeClaimedUse(int player, Entity* used)
 {
-	if ( !s_ownFollowerClaims ) { return false; }   // no claim: vanilla, nothing read and nothing sent
+	if ( !s_ownFollowerClaims && s_usable.empty() ) { return false; }   // no claim: vanilla, nothing read and nothing sent
 	if ( !used || player < 0 || player >= MAXPLAYERS || !players[player] || !players[player]->isLocalPlayer() ) { return false; }
+
+	// A usable thing, or the creature whose limb was hit. Out of reach is Barony's to say.
+	Entity* thing = used;
+	if ( !usePrompt(thing) )
+	{
+		thing = uidToEntity(used->skill[2]);
+		if ( thing && thing->behavior != &actMonster ) { thing = nullptr; }
+	}
+	if ( usePrompt(thing) && players[player]->entity && entityDist(players[player]->entity, thing) <= TOUCHRANGE )
+	{
+		const unsigned mods = player == keyboardPlayer() ? SAMTest::heldModifiers() : 0u;
+		if ( multiplayer != CLIENT ) { fireUseEntity(player, (std::uint32_t)thing->getUID(), mods, "usable"); return true; }
+		SAMNet::Writer w;
+		w.u32((std::uint32_t)thing->getUID());
+		w.u8((std::uint8_t)mods);
+		return SAMNet::sendToHost(OP_CLAIMED, w.buf);
+	}
+	if ( !s_ownFollowerClaims ) { return false; }
 	if ( player != keyboardPlayer() ) { return false; }   // the modifiers are read from the keyboard
 
 	// A gamepad's Use is never claimed (no modifier keys on a pad in this version).

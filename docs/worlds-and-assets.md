@@ -64,6 +64,49 @@ if two mods both rewrote it, the last one to load would silently win.
 Multi-floor branches chain naturally. Put a portal to the next levelset inside one of the
 rooms.
 
+### From a script: towns, exits and coming back (new in 3.17.0)
+
+A script can do the same without the editor. `sam_travel_to_map("verdant")` takes the party
+there, and `sam_spawn_exit` puts a way there on any tile:
+
+```lua
+sam_spawn_exit(x, y, { map = "verdant", label = "Go to town" })          -- a trap door
+sam_spawn_exit(x, y, { floor = 7, seed = seed7, look = "portal" })       -- back to the floor 7 they left
+```
+
+- **The same floor again.** A floor is made anew each time, with new rooms unless the run was
+  started from a seed. Keep `sam_get_map_seed()` while the
+  party is there and pass it as `seed` to get the same rooms back. What was taken or killed is
+  not remembered.
+- **Safe places.** `sam_set_map_flag("no_digging")` and `sam_set_map_flag("no_hunger")` for the
+  map, `sam_set_monster_allegiance(uid, "peaceful")` for its people.
+- **Asking first.** `player.on_before_exit` may refuse any way off a floor, the game's own
+  included, or send the party somewhere else instead.
+- **Saves.** A run saved on a named map continues there.
+
+[`examples/TownHub`](../examples/TownHub) is all of it in one small mod.
+
+### A map that runs a script (new in 3.17.0)
+
+In the level editor, put this in a **Text Source**:
+
+```
+@script @sam=mymod:ambush,3,goblin
+```
+
+When it gets power (a pressure plate, a switch, a signal timer), your script hears
+`world.on_map_script`; add `@triggerif=always` to run it when the floor starts.
+
+```lua
+if e.name == "world.on_map_script" and e.script == "mymod:ambush" then
+    local count, kind = e.args:match("(%d+),(%a+)")   -- "3,goblin"
+    for i = 1, tonumber(count) do sam_spawn_monster(e.x, e.y, kind) end
+end
+```
+
+There can be no spaces inside the tag. `@attached.sam=mymod:name` runs once for each thing the script is
+attached to and gives its `uid`.
+
 ### What you get for free
 
 - **Secret exits.** Add `secret%: N` and the engine looks for `<set>secret.lmp`.
@@ -92,8 +135,8 @@ Your mod folder is mounted **ahead of** the game's own files. Anything you ship 
 path as a game file is used instead of it, with no declaration and no framework support.
 
 ```
-images/ui/HUD/hotbar_slot.png     replaces that exact HUD image
-lang/en.ttf                        replaces the game font
+images/ui/HUD/hotbar/HUD_Quickbar_Slot_Box_02.png     replaces the hotbar's slot box
+lang/en.ttf                                           replaces the game font
 ```
 
 There are about 4,700 images under `images/ui` alone, and every one of them can be replaced
@@ -106,6 +149,17 @@ Two caveats:
   exactly or your pack works for you and nobody else.
 - Replacing art affects **every** mod and the base game, so keep a resource pack in its own
   mod rather than bundling it with content.
+
+### Recolour it instead (new in 3.17.0)
+
+If all you want is another colour, ship no art at all:
+
+```lua
+sam_set_ui_color("images/ui/HUD/hotbar/*", 0xFF33CCFF)   -- a neon pink action bar
+```
+
+That is a whole mod: see [`examples/NeonHotbar`](../examples/NeonHotbar). `sam_set_ui_image` swaps
+a picture while the game runs. Both take one picture's path, or the start of one and `*`.
 
 ---
 

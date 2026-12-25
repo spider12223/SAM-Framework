@@ -67,6 +67,7 @@ namespace SAMMpEntities
 		Projectile,   // sam_spawn_projectile: also given a velocity so clients dead-reckon it
 		Companion,    // sam_spawn_companion: a S.A.M client runs the follow/punch motion itself
 		Portal,       // sam_spawn_portal: purely decorative, never interactive
+		Exit,         // sam_spawn_exit: a working exit; `owner` is its look (SAMTravel::applyLook)
 	};
 
 	// Host (and singleplayer): call once, after the spawner has set the entity up and before it
@@ -187,6 +188,9 @@ namespace SAMMpEntities
 	// per edited tile would fill its log with "mystery packet" lines. Those legacy packets are
 	// reliable and cost one send per tile per machine, so they go out at a fixed budget per tick.
 	void tileChanged(int x, int y, int layer, int tileId);
+	// A map rule (sam_set_map_flag) rides the same op as a tile on this layer: x is the rule's
+	// index, the tile is 1 or 0. A S.A.M client from before 3.17 drops a layer it does not have.
+	constexpr int MAP_FLAG_LAYER = 255;
 
 	// ---------------------------------------------------------------- the companion's motion
 

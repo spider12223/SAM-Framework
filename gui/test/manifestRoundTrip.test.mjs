@@ -5,9 +5,13 @@
  * (sam_show_image / sam_hud_image ids stopped resolving), its `rooms` (prefab rooms never loaded)
  * and its `plugins` list.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import JSZip from 'jszip';
 import { parseModZip } from '../src/lib/importZip.js';
 import { buildModFiles } from '../src/lib/exportZip.js';
+import { reducer } from '../src/state/modReducer.js';
+import { writeModToDir } from '../src/lib/fsAccess.js';
 
 let pass = 0, fail = 0;
 function eq(name, got, want) {
@@ -60,6 +64,94 @@ const plain = await parseModZip(await (() => {
 const plainOut = JSON.parse(buildModFiles(plain).find((f) => f.path === 'mod.json').text);
 eq('no images key when the mod had none', 'images' in plainOut, false);
 eq('no rooms key when the mod had none', 'rooms' in plainOut, false);
+
+// Every example, in and out again. Nothing may go missing: main.lua, item scripts and files the builder
+// cannot edit used to be dropped without a word.
+const examples = path.resolve(import.meta.dirname, '../../examples');
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+const bare = (json) => { const { $schema, ...rest } = JSON.parse(json); return rest; };
+let mods = 0;
+for (const name of fs.readdirSync(examples)) {
+  const root = path.join(examples, name);
+  if (!fs.existsSync(path.join(root, 'mod.json'))) continue;
+  mods++;
+  const z = new JSZip();
+  const was = new Map(walk(root).map((f) => [path.relative(root, f).replaceAll('\\', '/'), fs.readFileSync(f)]));
+  for (const [p, data] of was) z.file(p, data);
+  const back = await parseModZip(await z.generateAsync({ type: 'uint8array' }));
+  const now = new Map(buildModFiles(back).map((f) => [f.path, f.base64 !== undefined ? Buffer.from(f.base64, 'base64') : Buffer.from(f.text)]));
+  const before = bare(was.get('mod.json')), after = bare(now.get('mod.json'));
+  eq(`${name}: nothing to complain about`, back.report.filter((r) => /kept as it is|skipped/.test(r.message)), []);
+  for (const list of ['classes', 'items', 'monsters', 'spells', 'effects', 'races', 'recipes', 'patches']) {
+    eq(`${name}: as many ${list}`, (after[list] ?? []).length, (before[list] ?? []).length);
+    // Same content in the same order, whatever the file is called now, with its scripts beside it.
+    (before[list] ?? []).forEach((p, i) => {
+      eq(`${name}: ${p} reads the same`, bare(now.get(after[list][i])), bare(was.get(p)));
+      for (const ext of ['.lua', '.js', '.ts']) {
+        const s = p.replace(/\.json$/, ext);
+        if (was.has(s)) eq(`${name}: ${s} is kept`, now.get(after[list][i].replace(/\.json$/, ext))?.toString().trimEnd(), was.get(s).toString().trimEnd());
+      }
+    });
+  }
+  const beside = new Set(['classes', 'items', 'races'].flatMap((l) => before[l] ?? []).map((p) => p.replace(/\.json$/, '')));
+  const lists = new Set(['classes', 'items', 'monsters', 'spells', 'effects', 'races', 'recipes', 'patches', 'sounds'].flatMap((l) => before[l] ?? []));
+  for (const [p, data] of was) {
+    if (p === 'mod.json' || lists.has(p) || beside.has(p.replace(/\.(lua|js|ts)$/, ''))) continue;
+    eq(`${name}: ${p} is kept`, now.get(p)?.equals(data) ?? 'missing', true);
+  }
+}
+eq('the examples were found', mods > 20, true);
+
+// A JSON the builder cannot read stays in the mod and stays listed; a script moves with a renamed JSON.
+const odd = await parseModZip(await (() => {
+  const z = new JSZip();
+  z.file('mod.json', JSON.stringify({ namespace: 'odd', name: 'Odd', version: '1.0.0', framework_min_version: '3.9.0', items: ['items/a.json', 'items/broken.json'], sounds: ['sounds/old.json'] }));
+  z.file('sounds/old.json', '{ not json');
+  z.file('items/a.json', JSON.stringify({ id: 'odd:sword', name_identified: 'sword', name_unidentified: 'sword', category: 'WEAPON', slot: 'EQUIPPABLE_IN_SLOT_WEAPON', weight: 1, gold_value: 1 }));
+  z.file('items/a.lua', 'function on_event() end');
+  z.file('items/broken.json', '{ not json');
+  z.file('main.lua', '');
+  return z.generateAsync({ type: 'uint8array' });
+})());
+const oddOut = new Map(buildModFiles(odd).map((f) => [f.path, f]));
+eq('the unreadable item stays listed', JSON.parse(oddOut.get('mod.json').text).items, ['items/sword.json', 'items/broken.json']);
+eq('and stays in the mod', Buffer.from(oddOut.get('items/broken.json')?.base64 ?? '', 'base64').toString(), '{ not json');
+eq('so does an unreadable sound file', oddOut.has('sounds/old.json'), true);
+eq('the person is told', odd.report.some((r) => r.path === 'items/broken.json' && /cannot be edited/.test(r.message)), true);
+eq('an item script follows its renamed item', oddOut.has('items/sword.lua') && !oddOut.has('items/a.lua'), true);
+eq('an empty main.lua is kept', oddOut.has('main.lua'), true);
+
+// Saving again after the namespace changed replaces the entry instead of adding a second one.
+const saved = ['old:sword', 'new:sword', 'new:shield'].reduce((s, id) => reducer(s, { type: 'saveItem', def: { id } }), { items: [] });
+eq('a new namespace makes no double', saved.items.map((x) => x.id), ['new:sword', 'new:shield']);
+
+// "Test in Barony": what the builder wrote and no longer has goes away; the person's own files never do.
+let clock = 0;
+const missing = () => { throw new Error('NotFoundError'); };
+const fakeDir = () => {
+  const dirs = {}, held = {};
+  return {
+    held, dirs,
+    getDirectoryHandle: async (n, o) => (dirs[n] ??= o?.create ? fakeDir() : undefined) ?? missing(),
+    getFileHandle: async (n, o) => {
+      if (!held[n]) { if (!o?.create) missing(); held[n] = { lastModified: 0 }; }
+      return {
+        getFile: async () => held[n],
+        createWritable: async () => ({ write: async () => {}, close: async () => { held[n].lastModified = ++clock; } }),
+      };
+    },
+    removeEntry: async (n) => { delete held[n]; },
+  };
+};
+const mem = {}, disk = fakeDir();
+const store = { get: async (k) => mem[k], set: async (k, v) => { mem[k] = v; } };
+const write = (...paths) => writeModToDir(disk, 'm', paths.map((p) => ({ path: p, text: 'x' })), store);
+await write('mod.json', 'classes/knight.json', 'classes/knight.lua', 'classes/edited.lua');
+const onDisk = disk.dirs.m.dirs.classes.held;
+onDisk['mine.lua'] = { lastModified: 5 };        // put there by hand
+onDisk['edited.lua'].lastModified = 999;         // written by the builder, changed by hand since
+await write('mod.json', 'classes/paladin.json');
+eq('only its own untouched files are removed', Object.keys(onDisk).sort(), ['edited.lua', 'mine.lua', 'paladin.json']);
 
 console.log(`${pass} passed, ${fail} failed  (manifestRoundTrip)`);
 process.exit(fail ? 1 : 0);

@@ -132,6 +132,7 @@ export default function RaceEditor() {
   // an enemy or neutral off this list.
   const [recruits, setRecruits] = useState(editDef?.recruits ?? []);
   const [canOpenTins, setCanOpenTins] = useState(editDef?.can_open_tins ?? false);
+  const [canPushBoulders, setCanPushBoulders] = useState(editDef?.can_push_boulders ?? false);
   const [spellError, setSpellError] = useState('');
   const [scriptLang, setScriptLang] = useState(existingScript?.lang ?? 'lua');
   const [scriptCode, setScriptCode] = useState(existingScript?.code ?? '');
@@ -161,6 +162,7 @@ export default function RaceEditor() {
     if (Object.keys(sm).length) def.stat_modifiers = sm;
     if (bloodDiet) def.blood_diet = true;
     if (canOpenTins) def.can_open_tins = true;
+    if (canPushBoulders) def.can_push_boulders = true;
     const vis = num(vision), sneakVis = num(sneakVision);
     if (vis) def.vision = vis;
     if (sneakVis) def.sneak_vision = sneakVis;
@@ -251,7 +253,7 @@ export default function RaceEditor() {
 
   const def = useMemo(buildDef,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [name, description, lore, icon, iconData, hostBody, mods, bloodDiet, canOpenTins, vision, sneakVision, startingSpells, startingItems, emoteSounds, allies, enemies, neutral, recruits, limbModels, limbBent, namespace]);
+    [name, description, lore, icon, iconData, hostBody, mods, bloodDiet, canOpenTins, canPushBoulders, vision, sneakVision, startingSpells, startingItems, emoteSounds, allies, enemies, neutral, recruits, limbModels, limbBent, namespace]);
   const preview = useMemo(() => JSON.stringify(def, null, 2), [def]);
   const setMod = (a, v) => setMods((prev) => ({ ...prev, [a]: v }));
 
@@ -302,6 +304,10 @@ export default function RaceEditor() {
           <label className="flex items-center gap-2 mt-2 cursor-pointer text-sm" style={{ color: 'var(--color-parchment)' }}>
             <input type="checkbox" className="sam-check" checked={canOpenTins} onChange={(e) => setCanOpenTins(e.target.checked)} />
             Opens tins without a tin opener, to eat and at the cooking screen (the game's own goatman and automaton only eat them)
+          </label>
+          <label className="flex items-center gap-2 mt-2 cursor-pointer text-sm" style={{ color: 'var(--color-parchment)' }}>
+            <input type="checkbox" className="sam-check" checked={canPushBoulders} onChange={(e) => setCanPushBoulders(e.target.checked)} />
+            Pushes boulders by hand (needs the version of S.A.M after 3.16.0)
           </label>
           <div className="grid grid-cols-2 gap-3 mt-3">
             <Field label="Vision" hint="Extra tiles of sight in the dark, always, added on top of Perception's own light bonus. -4 to 6; 0 = normal.">
@@ -524,7 +530,7 @@ export default function RaceEditor() {
           <span className="sam-mono">sam_get_race(player) == "{raceId}"</span>.
         </div>
         <ScriptEditor code={scriptCode} onCode={setScriptCode} lang={scriptLang} onLang={setScriptLang} pathHint="races/<race>"
-          blocks={scriptBlocks} onBlocks={setScriptBlocks} />
+          blocks={scriptBlocks} onBlocks={setScriptBlocks} self={{ kind: 'race', id: raceId }} />
       </Panel>
 
       <ErrorList errors={errors} />

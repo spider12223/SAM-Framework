@@ -842,6 +842,9 @@ static bool registerItemAt(int id, SAMItemDef def)
 			{ "usable",           SAMItemTrait::USABLE },
 			{ "beatitude_ac",     SAMItemTrait::BEATITUDE_AC },
 			{ "unbreakable",      SAMItemTrait::UNBREAKABLE },
+			{ "cannot_unequip",   SAMItemTrait::CANNOT_UNEQUIP },
+			{ "hides_identity",   SAMItemTrait::HIDES_IDENTITY },
+			{ "dual_wield",       SAMItemTrait::DUAL_WIELD },
 		};
 		slot.samTraits = 0;
 		for ( const std::string& t : def.traits )
@@ -1575,45 +1578,6 @@ std::string SAMItems::saveIdTable()
 		out += std::to_string(kv.first) + "=" + kv.second.id;
 	}
 	return out;
-}
-
-bool SAMItems::remapSavedItemIds(const std::string& savedTable,
-	std::map<int, int>& oldToNew, std::map<int, std::string>& unresolved)
-{
-	oldToNew.clear();
-	unresolved.clear();
-	if ( savedTable.empty() ) { return false; }
-
-	// The registry is only populated while a mod set is MOUNTED. getSaveGameInfo also runs
-	// from the main menu's save-slot list, and S.A.M unloads (clearing every registry) on the
-	// way back to that menu -- so a save read there would find every "ns:item" unresolvable
-	// and condemn the lot. Observed in testing: quitting to the menu announced a still-loaded
-	// mod's sword as dropped, seconds before the real load restored it correctly.
-	// No mods mounted means "not ready to judge", NOT "every mod was removed". Touch nothing.
-	// A player who really did remove every mod is still told by warnIfModSetChanged, and
-	// their items keep the ids they had, exactly as before this feature existed.
-	if ( SAMWorkshop::manifests().empty() ) { return false; }
-	size_t start = 0;
-	while ( start < savedTable.size() )
-	{
-		size_t end = savedTable.find(';', start);
-		if ( end == std::string::npos ) { end = savedTable.size(); }
-		const std::string entry = savedTable.substr(start, end - start);
-		const size_t eq = entry.find('=');
-		if ( eq != std::string::npos && eq > 0 )
-		{
-			const int savedId = std::atoi(entry.substr(0, eq).c_str());
-			const std::string name = entry.substr(eq + 1);
-			if ( savedId >= SAM_ITEM_ID_BASE && !name.empty() )
-			{
-				const int now = itemIdForIdString(name);
-				if ( now >= 0 ) { oldToNew[savedId] = now; }
-				else { unresolved[savedId] = name; }
-			}
-		}
-		start = end + 1;
-	}
-	return true;
 }
 
 int SAMItems::stateModelFor(int itemType, int status, int beatitude, bool identified, bool firstPerson)

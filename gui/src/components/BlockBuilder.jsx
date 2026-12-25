@@ -22,7 +22,7 @@ import { VANILLA_SOUNDS } from '@/data/vanillaSounds.js';
 import { vanillaSoundName } from '@/lib/audio.js';
 import {
   TRIGGERS, allConditions, untilCandidates, findTrigger, findCondition, findAction, actionsFor, conditionsFor,
-  EVERY_SECONDS, registerCustom, triggerPlayerMayBeMissing, playerAbsentReason,
+  EVERY_SECONDS, registerCustom, triggerPlayerMayBeMissing, playerAbsentReason, ownConditions, followOwn,
 } from '@/data/blocks.js';
 import { generateLua, describeRule } from '@/lib/codegen.js';
 import CustomBlockEditor from '@/components/CustomBlockEditor.jsx';
@@ -34,10 +34,10 @@ const defaults = (def) => {
   return out;
 };
 
-const newRule = () => ({
+const newRule = (self) => ({
   key: Math.random().toString(36).slice(2, 9),
   trigger: { id: 'player.on_hit', params: {} },
-  conditions: [],
+  conditions: ownConditions(self),
   actions: [{ id: 'message', params: defaults(findAction('message')) }],
 });
 
@@ -300,12 +300,15 @@ function RuleEditor({ rule, index, total, conditions, onChange, onRemove }) {
   );
 }
 
-export default function BlockBuilder({ onUseScript, onLiveCode, hasExistingCode, initialRules, onRules }) {
+export default function BlockBuilder({ onUseScript, onLiveCode, hasExistingCode, initialRules, onRules, self }) {
   // Restore the exact bricks the user built last time (solidius: "the builder doesn't
   // save"). The generated Lua was already persisted, but the visual rules were ephemeral,
   // so reopening lost the blocks and dropped you into Advanced staring at raw Lua. The
   // parent now hands the saved rule list back in via initialRules.
-  const [rules, setRules] = useState(() => (initialRules && initialRules.length ? initialRules : [newRule()]));
+  const [rules, setRules] = useState(() => (initialRules && initialRules.length ? initialRules : [newRule(self)]));
+  // Renaming the class or race (or its mod) changes its id: the "only for this one" checks follow.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setRules((rs) => followOwn(rs, self)); }, [self?.kind, self?.id]);
   const [custom, setCustom] = useState(() => loadBlocks());
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -357,7 +360,7 @@ export default function BlockBuilder({ onUseScript, onLiveCode, hasExistingCode,
         ))}
 
         <div className="flex items-center gap-2">
-          <GoldButton onClick={() => setRules((rs) => [...rs, newRule()])}>+ Add another ability</GoldButton>
+          <GoldButton onClick={() => setRules((rs) => [...rs, newRule(self)])}>+ Add another ability</GoldButton>
           <span className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>
             Add as many as you like; they all go into one script.
           </span>

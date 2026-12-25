@@ -20,6 +20,7 @@
 #include "sam_catalog.hpp"
 #include "sam_net.hpp"
 #include "sam_monsters.hpp"   // orderOf, orderedTarget
+#include "sam_travel.hpp"     // exitAllowed
 
 #include "main.hpp"
 #include "game.hpp"
@@ -1166,7 +1167,8 @@ namespace SAMParty
 		return out;
 	}
 
-	bool exitsMayClose(Entity* exitEntity, int player)
+	// The party's own half of exitsMayClose: is every member the exit waits for here?
+	static bool partyAtExit(Entity* exitEntity, int player)
 	{
 		if ( multiplayer == CLIENT || !exitEntity || !map.creatures ) { return true; }
 		std::vector<Entity*> stragglers;
@@ -1296,6 +1298,11 @@ namespace SAMParty
 		if ( multiplayer == CLIENT ) { return g_netCarry == CARRY_ON && !anyPlayerStanding(); }   // the host's word, and no player of ours up
 		if ( anyPlayerStanding() || g_wiped ) { return false; }
 		return canCarry();
+	}
+
+	bool exitsMayClose(Entity* exitEntity, int player)
+	{
+		return partyAtExit(exitEntity, player) && SAMTravel::exitAllowed(exitEntity, player);
 	}
 
 	int exitUser(Entity* exitEntity)

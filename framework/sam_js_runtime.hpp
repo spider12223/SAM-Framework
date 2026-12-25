@@ -81,6 +81,7 @@ namespace SAMJs
 		const std::string& ns, const std::string& name);
 
 	int dispatchEvent(const Event& ev);
+	int deliverEvent(const Event& ev);   // see SAMLua::deliverEvent
 
 	// See SAMLua::lastDispatchCancelled -- same contract, JS side.
 	bool lastDispatchCancelled();

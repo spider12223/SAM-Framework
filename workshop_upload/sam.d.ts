@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 380 functions, 102 events. Each function's "Multiplayer:" line starts with
+// 399 functions, 106 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -233,6 +233,13 @@ declare global {
   function sam_consume_mp(entity_uid: number, amount: number): boolean;
 
   /**
+   * Change how ONE item is named, what its tooltip says, what it weighs and whether it wears out, and leave every other item of its kind alone: a sword you blessed becomes "Dawnbringer" and tells the player what it now does. It goes where the item goes, floors and the save included, exactly as sam_set_item_data does. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Works on any player's item, a creature's and a shop's. Every S.A.M player sees it; an item of a player whose game does not run S.A.M is refused.
+   */
+  function sam_customize_item(uid: number, options?: any): boolean;
+
+  /**
    * The floating combat number the game shows on a hit. Lets a mod's custom damage read like real damage instead of being invisible.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
@@ -240,18 +247,18 @@ declare global {
   function sam_damage_number(uid: number, amount: number, type?: number): boolean;
 
   /**
-   * Deal amount damage to any entity by UID (positive = damage); existence-validated.
+   * Deal amount damage to any entity by UID (positive = damage); existence-validated. Name a player and it is that player's hit: the creature turns on them, their enemy bar shows it, and a kill is theirs, with its XP and in on_monster_died's killer. Doors, chests, furniture and other breakable things take damage from it too. (the player is new in 3.17.0)
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
-  function sam_deal_damage(entity_uid: number, amount: number): boolean;
+  function sam_deal_damage(entity_uid: number, amount: number, player?: number): boolean;
 
   /**
    * Deal damage of a particular weapon class, so the target's own resistance applies. 10 magic damage is 5 against something that halves magic and 20 against something that doubles it, without your script needing to know which. Both stages the engine applies are applied here, in its order: the species damage table, then live effects such as blood ward and sanctuary.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns 0.
    */
-  function sam_deal_damage_typed(entity_uid: number, amount: number, type: string): number;
+  function sam_deal_damage_typed(entity_uid: number, amount: number, type: string, player?: number): number;
 
   /**
    * Delete a persisted per-mod key.
@@ -310,6 +317,20 @@ declare global {
   function sam_get_attack(entity_uid: number): number | undefined;
 
   /**
+   * Read a player's attack speed multiplier. (new in 3.17.0)
+   *
+   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+   */
+  function sam_get_attack_speed(player: number): number;
+
+  /**
+   * Read what sam_set_body_scale set. (new in 3.17.0)
+   *
+   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+   */
+  function sam_get_body_scale(uid: number): number;
+
+  /**
    * How much extra attack this creature gets against that particular target — slayer enchantments and the like.
    *
    * Multiplayer: read. The host can read every creature; a client can read only its own player's uid (entity_uid), and anything else is refused with a one-time warning and returns nil (undefined in JavaScript).
@@ -324,7 +345,7 @@ declare global {
   function sam_get_camera(player: number): any;
 
   /**
-   * Which class a player is, as an identifier you can act on: a custom class's "namespace:class" id, or the vanilla class's own name. Accepted by sam_patch_class, sam_add_class_passive and the rest, so you can read a player's class and then change it. It is not a display string; a custom class returns its id rather than its title.
+   * Which class a player is, as an identifier you can act on: a custom class's "namespace:class" id, or the vanilla class's own name. Accepted by sam_patch_class, sam_add_class_passive and the rest, so you can read a player's class and then change it. It is not a display string; a custom class returns its id rather than its title. To ask "is this player that class", use sam_is_class.
    *
    * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
    */
@@ -583,6 +604,13 @@ declare global {
   function sam_get_item_category(item: any): string | undefined;
 
   /**
+   * Read what a mod wrote on an item. (new in 3.17.0)
+   *
+   * Multiplayer: read. Answers for the items this machine can see. On the host that includes every player's: a remote player's items (the uids sam_get_inventory gives the host) are read from the copy their game reports. A client sees only its own. The host reads every player's items; a joiner's own code reads that player's own items.
+   */
+  function sam_get_item_data(uid: number, key: string): any;
+
+  /**
    * Look up one item by type number or by name. The attributes sub-table is where a tooltip's numbers come from (ATK, AC and so on), so this is enough to render your own item description in a panel.
    *
    * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
@@ -632,7 +660,7 @@ declare global {
   function sam_get_kills(player: number): number | undefined;
 
   /**
-   * Everything about the current floor. sam_get_floor returns a bare number that cannot tell a secret branch from the main one, so location-gated content was impossible before this.
+   * Everything about the current floor. sam_get_floor returns a bare number that cannot tell a secret branch from the main one, so location-gated content was impossible before this. map is the map's file name when the party came here by name (sam_travel_to_map, an exit or a custom portal that names one), else empty (new in 3.17.0).
    *
    * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
    */
@@ -968,6 +996,13 @@ declare global {
   function sam_get_velocity(uid: number): any;
 
   /**
+   * Read a player's worn weight multiplier. (new in 3.17.0)
+   *
+   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+   */
+  function sam_get_worn_weight(player: number): number;
+
+  /**
    * Read the current threshold. Answers 100 unless a mod said otherwise, so it is also how to read vanilla's number.
    *
    * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
@@ -1080,6 +1115,13 @@ declare global {
   function sam_hud_follower_image(id: string, uid: number, dx: number, dy: number, w: number, h: number, image: string, color?: number, player?: number): boolean;
 
   /**
+   * Choose the font of one HUD text: one of the game's own ("fonts/pixelmix.ttf#16#2", "fonts/pixel_maz.ttf#32#2") or a .ttf in your mod. Call it before or after sam_hud_text; the text keeps it until sam_hud_clear. (new in 3.17.0)
+   *
+   * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_hud_font(id: string, font: string, player?: number): boolean;
+
+  /**
    * The image is a name from your mod.json "images" list, a path inside your mod folder, or "game:" and a path to one of Barony's own pictures ("game:images/ui/HUD/..."), which is read where it is so your mod never ships a copy ("game:" is new in 3.16.0). A PERSISTENT picture in the script HUD — a portrait, a custom gauge, a marker. Stays until sam_hud_clear(id) or the mod unloads, unlike the overlay. w/h of 0 means the picture's own pixel size. The colour is MIXED into the art, so white (the default) leaves it untouched and the alpha byte fades it.
    *
    * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
@@ -1134,6 +1176,13 @@ declare global {
    * Multiplayer: read. Answers for the items this machine can see. On the host that includes every player's: a remote player's items (the uids sam_get_inventory gives the host) are read from the copy their game reports. A client sees only its own. Returns nil, not false, when either uid names no item this machine can see, including a second uid that was given but names nothing, so it never silently compares against nothing.
    */
   function sam_is_better_weapon(uid_new: number, uid_current?: number): boolean | undefined;
+
+  /**
+   * Is this player that class? Takes a custom class's "namespace:class" id, its display name, or a vanilla class like "barbarian", in any case. Class scripts hear every player's events, so start an ability with it: if not sam_is_class(event.player, "mymod:knight") then return end (new in 3.17.0)
+   *
+   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+   */
+  function sam_is_class(player: number, class_: string): boolean;
 
   /**
    * Whether a script has made this entity immune to damage with sam_set_damage_immune.
@@ -1948,6 +1997,20 @@ declare global {
   function sam_send_packet(target: number, tag: string, payload: string): boolean;
 
   /**
+   * How fast a player swings: 1.3 is 30% faster, 0.5 half as fast. The whole swing changes, its wind-up and its recovery, for every melee weapon, bare hands, staves and thrown things. Bows, slings and crossbows draw and reload that much faster. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A player's own machine makes their swing, so it is sent there. A player whose game does not run S.A.M swings at the normal speed.
+   */
+  function sam_set_attack_speed(player: number, mult: number): boolean;
+
+  /**
+   * Draw a creature or a player larger or smaller, with everything it wears and holds, growing from the floor under its feet. Call it again to grow a little at a time. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the size, including one who joins later; a stock game sees the usual one.
+   */
+  function sam_set_body_scale(uid: number, scale: number): boolean;
+
+  /**
    * Point the camera somewhere fixed. Yaw is radians, the same way sam_get_facing reports them. Called with no angle it goes back to following the player's own look, which is what the mouse drives.
    *
    * Multiplayer: screen. Shows on the screen of the player player names; -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
@@ -2088,6 +2151,13 @@ declare global {
   function sam_set_immunity(player: number, effect: string, on?: boolean): boolean;
 
   /**
+   * Add your own entry to the menu a player gets by right-clicking that kind of item: "Consume" on a rock, "Sharpen" on a sword. Picking it does nothing by itself; it fires player.on_item_action on the host and your script does the rest. (new in 3.17.0)
+   *
+   * Multiplayer: screen. Shows on the screen of the player player names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_set_item_action(item: string, words: string, player?: number): boolean;
+
+  /**
    * Set the appearance number, which chooses a readable book's contents and which potion or scroll look an unidentified item shows. REFUSED on the types where this field is not decoration: a spell tome stores its spell here, a loot bag its contents, the robots their health and a scepter its charges, and all of that is written to the save, so changing it would permanently alter what the item is.
    *
    * Multiplayer: owner. The state lives on the player's own machine: on the host, a call about a player on another machine (named by uid) is carried to that machine and done there, and returns true once it is sent. A player whose game does not run S.A.M is refused with a warning. A client's call is refused with a one-time warning and returns false. Call it on the host. An item uid that sam_get_inventory(p) gave you for a player on another machine is carried to that player's machine and changed there, so true means the change was SENT; if their game refuses it (the item was used up, it is equipped, it is over the stack limit) the reason shows in the host's log. The host's copy shows the change after that player's next report, a few ticks later, so reading it back in the same tick still gives the old value. Do NOT call one of these every tick for another player's item: every call is carried over the reliable channel whether or not it changes anything, so call it when the value changes. If the item is one that player is WEARING, the host's own copy of it (the one combat, AC and sam_can_unequip read) is corrected too; if they swap to a different item in the same instant the correction is dropped and logged rather than applied to the wrong item, unless the two share a type AND an appearance, which the host cannot tell apart. A player whose game does not run S.A.M is refused with a warning.
@@ -2107,6 +2177,13 @@ declare global {
    * Multiplayer: owner. The state lives on the player's own machine: on the host, a call about a player on another machine (named by uid) is carried to that machine and done there, and returns true once it is sent. A player whose game does not run S.A.M is refused with a warning. A client's call is refused with a one-time warning and returns false. Call it on the host. An item uid that sam_get_inventory(p) gave you for a player on another machine is carried to that player's machine and changed there, so true means the change was SENT; if their game refuses it (the item was used up, it is equipped, it is over the stack limit) the reason shows in the host's log. The host's copy shows the change after that player's next report, a few ticks later, so reading it back in the same tick still gives the old value. Do NOT call one of these every tick for another player's item: every call is carried over the reliable channel whether or not it changes anything, so call it when the value changes. If the item is one that player is WEARING, the host's own copy of it (the one combat, AC and sam_can_unequip read) is corrected too; if they swap to a different item in the same instant the correction is dropped and logged rather than applied to the wrong item, unless the two share a type AND an appearance, which the host cannot tell apart. A player whose game does not run S.A.M is refused with a warning.
    */
   function sam_set_item_count(uid: number, count: number): boolean;
+
+  /**
+   * Write something on ONE item, and it stays with that item: how many it has killed, who made it, which enchantment it holds. A number, a string, true or false, or a table. It goes where the item goes: worn, dropped, in a chest, in a shop, with an ally or another player, to the next floor and into the save. Read it back with sam_get_item_data. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Works on any player's item. The host keeps the data and sends it to every S.A.M player; an item of a player whose game does not run S.A.M is refused. Write when something happens (a kill, a hit), not on every tick: each write is a message to every player.
+   */
+  function sam_set_item_data(uid: number, key: string, value: any): boolean;
 
   /**
    * Set an item's droppable flag. Know what the game reads it for: a monster's items when it dies (and no item uid can reach a monster's inventory today), and worn armour a thief steals, which copies the flag. On a player's item it therefore matters only if a thief steals it while it is worn. The true or false is required: leaving it out is refused rather than treated as false.
@@ -2165,11 +2242,25 @@ declare global {
   function sam_set_loot_weight(item: any, weight: number): boolean;
 
   /**
+   * Set one of this floor's own rules, the ones a map is given in the level editor and sam_get_map_flags reads: no_digging (walls cannot be dug or broken), no_teleport, no_levitation, no_opening (locks cannot be opened by magic), no_messages (the messages a player gets on arriving) and no_hunger (nobody gets hungrier here). It holds until the party leaves; the next floor has its own rules. A safe town is no_digging and no_hunger. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every machine is told, late joiners as well.
+   */
+  function sam_set_map_flag(flag: string, on?: boolean): boolean;
+
+  /**
    * Swap any entity's model while the game is running. What crosses the wire is the model ID, never an index, so machines with different mod orders still agree. This is what makes transformations, boss phases and damage states possible; before it, a model was fixed at spawn.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The model crosses BY NAME and in order, and a player who joins later is told as well, so every machine that has the mod draws the same model whatever order their mods loaded in. A player whose game does not run S.A.M keeps seeing the entity's original look.
    */
   function sam_set_model(uid: number, model_id: string): boolean;
+
+  /**
+   * Whose side one creature is on, whatever its kind: "peaceful" is a friend to every player and is fought by neither side (a townsperson), "recruitable" is the same and can be talked into following as a friendly human can, "hostile" is an enemy, and "default" gives it its own mind back. A creature that is already after a player it is now friends with lets go at once. The same setting a monster file's own force allegiance makes, for a creature that is already in the world. sam_is_enemy reads the result. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+   */
+  function sam_set_monster_allegiance(uid: number, allegiance: string): boolean;
 
   /**
    * Store any primitive/table value in a monster's scratch store (JSON-marshaled). Returns true in Lua and JavaScript alike.
@@ -2340,11 +2431,39 @@ declare global {
   function sam_set_timer(id: string, delay_ticks: number, callback: any): void;
 
   /**
+   * Recolour the game's own interface: the hotbar, the health bar, windows, buttons, any picture under images/ui. One line makes a neon pink action bar: sam_set_ui_color("images/ui/HUD/hotbar/*", 0xFF33CCFF). target is a picture's path as it is in the game's folder, or the start of one and * for every picture that begins so; a full path beats a *, and a longer start beats a shorter one. The last two digits of the colour are its strength: FF recolours fully, 80 half. Bright stays bright, dark stays dark and see-through stays see-through, so the shapes and shading are kept. It lasts until you take it away or the mods are unloaded, and it works from the top level of a script, so the menus have it too. Cheap: each picture is repainted once, not every frame. (new in 3.17.0)
+   *
+   * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_set_ui_color(target: string, color: number | null, player?: number): boolean;
+
+  /**
+   * Swap one of the game's own interface pictures for another while the game runs. target is as in sam_set_ui_color; image is a name from your mod.json "images" list, a path in your mod folder, or "game:" and a path to another of Barony's own pictures. The game stretches it to the place the old one had. A colour set on the same target is painted over the new picture. (new in 3.17.0)
+   *
+   * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_set_ui_image(target: string, image: string | null, player?: number): boolean;
+
+  /**
+   * Let players press Use on anything: a creature, something you made with sam_spawn_entity, a dropped item, a chest. Your prompt shows over it the way "Open chest" does (60 characters at most), and Use fires player.on_use_entity with target "usable" instead of whatever Use did on it before. Leave the prompt out, or give "", to put its old use back. Quest givers, benches, altars and signs all start here. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every S.A.M player sees the prompt and can use the thing, one who joins later too; the event fires on the host with that player's number. A player without S.A.M sees no prompt, and Use does what it always did.
+   */
+  function sam_set_usable(uid: number, prompt?: string): boolean;
+
+  /**
    * Show or hide an entity. The flag is REQUIRED: leaving it out is refused rather than guessed. A numeric 0 counts as false in both runtimes. Refused, with a logged reason, for players, monsters, ground items and a creature's LIMB (its weapon, shield, helmet or an arm), whose visibility the game rewrites every frame: use sam_apply_effect(player, "INVISIBLE", ticks) for a player or sam_apply_monster_effect(uid, "INVISIBLE", ticks) for a monster. On a limb INVISIBLE is how the game says the slot is EMPTY, so hiding one lasted a single tick; take the item off the creature instead. sam_set_model on a limb still works, which is how a cosmetic is floated in an empty hand. On props, spawned entities and companions it works even when they have a custom model.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Players, monsters, ground items and a creature's limb are refused, because the game rewrites their visibility every frame; use sam_apply_effect(uid, 'INVISIBLE', ticks) for a creature. On props, spawned entities and companions it works even when they have a custom model, and the change reaches every player.
    */
   function sam_set_visible(uid: number, visible: boolean): boolean;
+
+  /**
+   * How much of its weight a player feels of what they WEAR and hold: 0 makes the heaviest armour weigh nothing, 0.5 half. The backpack and the gold count as always. The weight on the character sheet follows. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Sent to every S.A.M player. A player whose game does not run S.A.M feels the full weight.
+   */
+  function sam_set_worn_weight(player: number, mult: number): boolean;
 
   /**
    * How much experience the next level costs. Barony's is a flat 100 at every level — the vanilla scaling is literally commented out beside it in the engine — so every progression mod has had to fake it by writing EXP directly. The XP bar follows the curve, on clients too, and sam_level_up grants what the curve charges.
@@ -2394,6 +2513,13 @@ declare global {
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Every player sees it move, turn, rise and fall smoothly, and its mod model is sent by NAME, so a player whose mods loaded in another order still sees the right model; sam_get_model(uid) answers the model it was spawned with on every machine. A player whose game does not run S.A.M sees a spawned entity with a special vanilla model (a torch, door, gate, chest lid, portal or gold bag) behave like that object, and it may stay where it first appeared: use a mod model or an ordinary vanilla model for anything that moves.
    */
   function sam_spawn_entity(tile_x: number, tile_y: number, behaviour: string, model?: string): number | undefined;
+
+  /**
+   * Put a way off this floor on a tile. Players use it as they use the game's own: look at it and hold Use, and the party goes. look is "trapdoor" (the default, the ordinary way down), "portal", "dark_portal" or "gold_portal". label is what the prompt over it says (up to 60 characters), for example "Go to town"; left out, the game's own words. Where it leads: map is a map by name, as in sam_travel_to_map; floor is a floor number; both together are that map as that floor; neither is the next floor. seed asks for a certain layout, as in sam_travel_to_level. A map or a look that does not exist is refused here, not when somebody walks over to it. It is removed with sam_remove_entity, and it does not outlive the floor: make it again in game.on_level_entered. sam_find_entities lists it under "portal", as it now does the portals placed in the level editor. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Every player sees it, its label and its look, and any of them can use it. A player whose game does not run S.A.M sees no label.
+   */
+  function sam_spawn_exit(tile_x: number, tile_y: number, opts?: { look?: "trapdoor" | "portal" | "dark_portal" | "gold_portal"; label?: string; map?: string; floor?: number; secret?: boolean; seed?: number }): number | undefined;
 
   /**
    * Spawn a ground item at a map tile. status, beatitude and count let you put an item back exactly as you found it — without them a stash could record that you owned a cursed, worn ring and then only ever hand back a pristine one. The uid comes back so you can move it (sam_set_position) or clear it (sam_remove_entity) later; a uid is never 0, so an older if sam_spawn_item(...) check still behaves as it did.
@@ -2487,11 +2613,18 @@ declare global {
   function sam_toggle_switch(uid: number): boolean;
 
   /**
-   * Send the party to any floor, including BACK UP, which the game otherwise never does: a ladder only ever counts upward, so before this no hub, home base or shop you walk back to was possible. The trip is deferred exactly as a ladder defers it, so it is safe to call from inside an event handler. Refused, with a logged reason, on a client, while another level change is already under way, or before a game has started. Nothing on the old floor is preserved: floors regenerate from the map seed, so put anything that must survive in a stash chest or in sam_world_save. opts.secret follows one rule in both runtimes: in Lua, { secret = 0 } means not secret, as in JavaScript.
+   * Send the party to any floor, including BACK UP, which the game otherwise never does: a ladder only ever counts upward, so before this no hub, home base or shop you walk back to was possible. The trip is deferred exactly as a ladder defers it, so it is safe to call from inside an event handler. Refused, with a logged reason, on a client, while another level change is already under way, or before a game has started. Nothing on the old floor is preserved: put anything that must survive in a stash chest or in sam_world_save. A floor is made anew every time, with new rooms (the same ones when the run was started from a seed), unless you ask for the layout it had: read sam_get_map_seed() while you are there, keep it, and pass it as opts.seed to come back to the same rooms (new in 3.17.0). Floor 0 and the floor the party is already on work online too (new in 3.17.0). opts.secret follows one rule in both runtimes: in Lua, { secret = 0 } means not secret, as in JavaScript.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The engine's periodic level-change reminder is held back while a change is pending, so a player cannot be sent to the wrong floor. In Lua, opts.secret = 0 now means not secret, as it does in JavaScript.
    */
   function sam_travel_to_level(floor: number, opts?: any): boolean;
+
+  /**
+   * Send the party to a map BY NAME: a town, a boss arena, a dungeon of your own, or one of the game's own maps. The file is maps/<name>.lmp in your mod or in the game; when maps/<name>00.lmp exists as well it is a set of rooms and a floor is generated from it. No levels.txt entry is needed. floor is the floor NUMBER the party is on while it is there, which decides what monsters, loot and shops are like; left out, the number stays as it is. The way off that map leads to that number plus one unless your mod says otherwise (sam_spawn_exit, player.on_before_exit). The map's name is remembered in the savegame, so a run saved in your town continues in your town; without the mod, that save starts on the ordinary floor of the same number. sam_get_level_info().map is the name while you are there. (new in 3.17.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Everybody travels. A joiner loads the map from its own copy of the mod, so the mod must be on every machine, as it must for any map or model.
+   */
+  function sam_travel_to_map(map: string, opts?: { floor?: number; secret?: boolean; seed?: number }): boolean;
 
   /**
    * Put a clickable button in a panel. Clicking it fires a "ui.on_click" event whose .panel and .widget match what you passed here, so one handler can serve every button by switching on .widget. The panel must have been opened with modal = true or the player will have no cursor to click with.
@@ -2732,12 +2865,16 @@ declare global {
     | "player.on_became_ghost"
     /** Fires before a player equips an item. Multiplayer: Fires on the equipping player's own machine, before anything is equipped or sent: the host for its own and splitscreen players, the joiner's own game for a joiner. In a joiner's game, use only functions that work there (reads of that player, and kinds any and local) and return false to refuse. A joiner whose game does not run S.A.M is never asked. */
     | "player.on_before_equip"
+    /** Fires the party is about to leave the floor by a ladder, a portal or an exit a script made (new in 3.17.0). Multiplayer: Fires on the host, for every player, before anything has changed. */
+    | "player.on_before_exit"
     /** Fires a player's melee swing has connected and the damage is decided, but not yet applied. Multiplayer: Fires on the host, for every player. */
     | "player.on_before_hit"
     /** Fires before an item the player walked over enters the inventory. Multiplayer: Fires on the host, for every player (a client's pickup is decided there). A grant with sam_grant_item never fires it. */
     | "player.on_before_item_pickup"
     /** Fires before a dead player is brought back. Multiplayer: Fires on the host only (or in splitscreen singleplayer), once per dead player, before the level change. Its answer applies on every machine; a joiner's game no longer asks its own scripts. */
     | "player.on_before_revive"
+    /** Fires a player's bow, sling or crossbow is about to let an arrow, a rock or a bolt go (new in 3.17.0). Multiplayer: Fires on the host, for every player. */
+    | "player.on_before_shot"
     /** Fires a player is about to start casting a spell (from 3.15.0). Multiplayer: Fires on the caster's own machine when the cast starts, before anything is spent or sent: the host for its own and splitscreen players, the joiner's own game for a joiner. A joiner whose game does not run S.A.M is never asked. */
     | "player.on_before_spell_cast"
     /** Fires bleeding ticks damage on a player. Multiplayer: Fires on the host, for every player. */
@@ -2770,6 +2907,8 @@ declare global {
     | "player.on_hit"
     /** Fires hunger crosses a tier edge. Multiplayer: Fires on the host, for every player (hunger is counted there). */
     | "player.on_hunger_change"
+    /** Fires a player picks the entry sam_set_item_action put in an item's menu (new in 3.17.0). Multiplayer: Fires on the host, for every player. */
+    | "player.on_item_action"
     /** Fires a player buys from a shop. Multiplayer: Fires on the host, for every player. */
     | "player.on_item_bought"
     /** Fires a player's equipped item breaks. Multiplayer: Fires on the host, for every player. */
@@ -2812,7 +2951,7 @@ declare global {
     | "player.on_status_effect_tick"
     /** Fires a player unequips an item. Multiplayer: Fires on the host, for every player (a joiner's unequip arrives there as the game's own echo). */
     | "player.on_unequip"
-    /** Fires a player uses a creature with a modifier key held, and a mod claimed that with sam_claim_use (new in 3.16.0). Multiplayer: Fires on the host. The host's own player fires it at once; a joiner's game sends it and the host checks that the player still leads that monster first. A joiner whose game does not run S.A.M never claims a use. */
+    /** Fires a player presses Use on something a mod made usable with sam_set_usable (target "usable"), or uses their own follower with a modifier key a mod claimed with sam_claim_use (target "own_follower", new in 3.16.0). Multiplayer: Fires on the host. The host's own player fires it at once; a joiner's game sends it, and the host first checks that the thing is still usable and near that player, or that the player still leads that monster. A joiner whose game does not run S.A.M never sends one. */
     | "player.on_use_entity"
     /** Fires a player gains XP from a kill. Multiplayer: Fires on the host, for every player. */
     | "player.on_xp_gained"
@@ -2852,6 +2991,8 @@ declare global {
     | "world.on_item_deployed"
     /** Fires after a rolled item's final type is known (after the spellbook re-draw and the thrown-weapon status rule) and the item exists: every roll world.on_before_loot_roll covers, plus a monster's rolled worn slots and pockets and a troll's or ghoul's rolled loot, which run no post-processing in vanilla and get this event directly. Multiplayer: Fires on the host, on the main thread only, for every rolled item during play. */
     | "world.on_loot_rolled"
+    /** Fires a map's Text Source runs a script with @sam=namespace:name in it (new in 3.17.0). Multiplayer: Fires on the host. */
+    | "world.on_map_script"
     /** Fires a creature that is not a player gets HP back from a healing spell or a thrown healing potion (new in 3.16.0). Multiplayer: Fires on the host. */
     | "world.on_monster_healed"
     /** Fires a creature's species init has finished making its starting gear (worn slots and pockets alike), on its first tick. Multiplayer: Fires on the host, for every creature on its first tick. */

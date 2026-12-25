@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "neonhotbar",
+  "name": "Neon Hotbar",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "A neon pink action bar in one line of script and no pictures. Change the colour in main.lua, or copy the line for any other part of the interface."
+}

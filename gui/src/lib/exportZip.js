@@ -70,7 +70,12 @@ export function contentPaths(classes, items, monsters, spells = [], patches = []
 /** The mod.json object (sans $schema — callers stamp it when writing).
  *  `audio` = { sounds, music }: saved entries, written inline as objects. */
 export function buildManifest(meta, paths, audio = {}) {
-  const { classPaths, itemPaths, monsterPaths, spellPaths, effectPaths, racePaths, recipePaths, patchPaths } = paths;
+  // Files the import could not read stay listed beside the ones the builder wrote (importZip.js).
+  const listed = (own, name) => [...(own ?? []), ...(meta.kept?.[name] ?? []).filter((p) => !(own ?? []).includes(p))];
+  const classPaths = listed(paths.classPaths, 'classes'), itemPaths = listed(paths.itemPaths, 'items');
+  const monsterPaths = listed(paths.monsterPaths, 'monsters'), spellPaths = listed(paths.spellPaths, 'spells');
+  const effectPaths = listed(paths.effectPaths, 'effects'), racePaths = listed(paths.racePaths, 'races');
+  const recipePaths = listed(paths.recipePaths, 'recipes'), patchPaths = listed(paths.patchPaths, 'patches');
   const sounds = (audio.sounds ?? []).map(soundManifestEntry);
   const music = (audio.music ?? []).map(musicManifestEntry);
   const manifest = {
@@ -180,9 +185,11 @@ export function buildModFiles(mod) {
     }
   });
 
+  const written = new Set(files.map((f) => f.path));
   for (const [path, dataUrl] of Object.entries(assets)) {
     const base64 = String(dataUrl).split(',')[1];
-    if (base64) files.push({ path, base64 });
+    // What was made here wins over a kept file of the same name. An empty file is still a file.
+    if (base64 !== undefined && !written.has(path)) files.push({ path, base64 });
   }
   return files;
 }

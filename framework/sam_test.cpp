@@ -21,8 +21,11 @@
 #include "game.hpp"        // loadnextlevel, currentlevel, intro
 #include "player.hpp"      // players[]
 #include "stat.hpp"        // stats[0]: -samtestrace puts the race on
+#include "sam_classes.hpp"
 #include "sam_races.hpp"   // -samtestrace: the race registry
+#include "sam_saves.hpp"
 #include "sam_models.hpp"  // idForModelIndex: names a mod's model in the compendium log
+#include "sam_bodies.hpp"  // the kit probe counts the creature parts a mod drew
 #include "files.hpp"       // openDataFile: models.txt names the game's models in that log
 #include "sam_sounds.hpp"  // idForEngineIndex: names a race's emote sound in the log
 #include "sam_ally_items.hpp" // -samtestprobe=allygive: a player's half of a give to an ally
@@ -35,12 +38,18 @@
 #include "monster.hpp"     // ALLY_CMD_*
 #include "collision.hpp"   // entityDist
 #include "sam_colors.hpp"  // -samtestprobe=colors: what a colour reaches
+#include "sam_travel.hpp"  // -samtestprobe=screen: the label over an exit
+#include "sam_tuning.hpp"  // -samtestprobe=kit: a worn weight, a draw time, a drawn size
+#include "sam_mp_input.hpp" // -samtestprobe=kit: a mod's entry in an item's menu
 #include "sam_nametags.hpp" // -samtestprobe=screen: the nametags a joiner draws
 #include "sam_lua_runtime.hpp" // sendModPacket: what the joiner saw, to the host's test
 #include "interface/interface.hpp" // FollowerMenu
 #include "ui/Frame.hpp"
 #include "ui/Button.hpp"
 #include "ui/Field.hpp"
+#include "ui/Image.hpp"
+#include "menu.hpp"        // doNewGame: -samtestreload
+#include "scores.hpp"      // loadingsavegame
 #include <algorithm>       // std::max
 
 #include <cstdio>
@@ -81,6 +90,10 @@ namespace
 	// -samtestorders: the order given to every party member on a game tick (see onGameTick).
 	std::vector<std::pair<long long, std::string>> s_orders;
 	long long s_gameTicks = 0;
+	// -samtestreload: the game tick after which the run is continued from its save.
+	long long s_reloadTick = 0;
+	// -samtestcontinue: start from the save the last run left instead of a new character.
+	bool s_continue = false;
 
 	// 0 every check passed, 1 something failed, 2 nothing ever finished, 3 the mods would
 	// not load. Starts at 2: a run that dies without reaching done() has not passed, and
@@ -123,7 +136,8 @@ namespace
 	// nothing to react to until something descends. This is the same flag /nextlevel sets.
 	void driveToFloor()
 	{
-		if ( s_floor <= 0 || currentlevel >= s_floor ) { return; }
+		if ( s_floor <= 0 ) { return; }
+		if ( currentlevel >= s_floor ) { s_floor = 0; return; }   // there: a mod that goes back up is left alone
 		if ( loadnextlevel || loading || intro ) { return; }
 		if ( multiplayer == CLIENT ) { return; }
 		if ( !players[0] || !players[0]->entity ) { return; }   // the game has not really begun
@@ -204,6 +218,27 @@ namespace
 		}
 	}
 
+	// The average colour of a picture as the interface gets it, "RRGGBB".
+	std::string pictureColor(const char* name)
+	{
+		const Image* image = Image::get(name);
+		const SDL_Surface* s = image ? image->getSurf() : nullptr;
+		if ( !s ) { return "missing"; }
+		unsigned long long sum[3] = { 0, 0, 0 }, n = 0;
+		for ( int y = 0; y < s->h; ++y )
+		{
+			const Uint8* p = (const Uint8*)s->pixels + y * s->pitch;
+			for ( int x = 0; x < s->w; ++x, p += 4 )
+			{
+				if ( p[3] ) { ++n; for ( int c = 0; c < 3; ++c ) { sum[c] += p[c]; } }
+			}
+		}
+		char out[16];
+		snprintf(out, sizeof(out), "%02X%02X%02X", (unsigned)(sum[0] / std::max(1ull, n)), (unsigned)(sum[1] / std::max(1ull, n)), (unsigned)(sum[2] / std::max(1ull, n)));
+		return out;
+	}
+	const char* const HOTBAR_BOX = "*#images/ui/HUD/hotbar/HUD_Quickbar_Slot_Box_02.png";
+
 	void watchScreen()
 	{
 		if ( intro || loading || clientnum < 0 || clientnum >= MAXPLAYERS || !players[clientnum] || !gui || !map.entities ) { return; }
@@ -229,9 +264,13 @@ namespace
 			if ( tip && tip->behavior == &actSpriteWorldTooltip && players[clientnum]->worldUI.bTooltipActiveForPlayer(*tip) )
 			{
 				s_seenNow["aim"] = std::to_string(tip->parent);
+				s_seenNow["prompt"] = players[clientnum]->worldUI.interactText;
+				if ( const char* label = SAMTravel::exitLabel(uidToEntity(tip->parent)) ) { s_seenNow["label"] = label; }
 			}
 		}
 		if ( FollowerMenu[clientnum].followerMenuIsOpen() ) { s_seenNow["menu"] = "open"; }
+		s_seenNow["slot"] = pictureColor(HOTBAR_BOX);
+		s_seenNow["map"] = map.name;
 		if ( Frame* hud = gui->findFrame("sam_hud") )
 		{
 			for ( Frame* cell : hud->getFrames() )
@@ -429,6 +468,14 @@ namespace
 			+ ", part of a stack " + std::to_string(applesLeft) + " of 5 left at once.");
 	}
 
+	// -samtestprobe=uitheme: what the interface draws after sam_set_ui_color and sam_set_ui_image.
+	void probeUiTheme()
+	{
+		SAM_INFO(MOD, "Interface probe: slot box " + pictureColor(HOTBAR_BOX)
+			+ ", selected slot " + pictureColor("*#images/ui/HUD/hotbar/HUD_Quickbar_Slot_HighlightBox_02.png")
+			+ ", another picture " + pictureColor("*images/ui/HUD/HUD_Hunger_00.png") + ".");
+	}
+
 	// (3.16.0) -samtestprobe=colors: what a creature's colour reaches (sam_set_entity_color). Player 1
 	// is coloured: the limbs must take it; a bolt, a dropped item, blood and a summoned creature, which
 	// also name the player as parent, must not. A prop's part (a chest's lid) must. Then the embers of a
@@ -487,6 +534,103 @@ namespace
 
 		for ( Entity* e : { dropped, bolt, blood, pet, lid, box } ) { if ( e ) { list_RemoveNode(e->mynode); } }
 		SAM_INFO(MOD, "Colour probe: " + line + "; an ember with no colour set names " + plainParent + ".");
+	}
+
+	// (3.17.0) -samtestprobe=kit: what KitTest's script cannot see, on this machine's own player, once
+	// the script has had three seconds to set things up. Every item is found by what a mod made it do.
+	void probeKit()
+	{
+		const int me = clientnum;
+		Stat* const s = stats[me];
+		auto yes = [](bool b) { return std::string(b ? "yes" : "no"); };
+		auto find = [&](std::uint32_t trait, bool worn) -> Item* {
+			for ( node_t* n = s->inventory.first; n; n = n->next )
+			{
+				Item* it = (Item*)n->element;
+				// by pointer: itemIsEquipped goes by looks, and two fangs look alike
+				if ( it && samItemHasTrait(it->type, trait) && worn == (it == s->weapon || it == s->shield || it == s->helmet || it == s->breastplate) ) { return it; }
+			}
+			return nullptr;
+		};
+		std::string line = "off hand ";
+		if ( Item* second = find(SAMItemTrait::DUAL_WIELD, false) )
+		{
+			playerTryEquipItemAndUpdateServer(me, second, false, true);
+			line += yes(s->shield == second && s->weapon && s->weapon != second && s->weapon->type == second->type);
+			playerTryEquipItemAndUpdateServer(me, second, false, true);
+			line += " then " + yes(s->shield == second);
+		}
+		else { line += "missing"; }
+		if ( Item* coat = find(SAMItemTrait::CANNOT_UNEQUIP, true) )
+		{
+			const Uint32 uid = coat->uid;
+			useItem(coat, me);
+			dropItem(coat, me);
+			Item* still = uidToItem(uid);
+			line += ", coat stays " + yes(still && itemIsEquipped(still, me));
+		}
+		if ( Item* hood = find(SAMItemTrait::HIDES_IDENTITY, false) )
+		{
+			auto unknown = [&]() {
+				const auto* h = ShopkeeperPlayerHostility.getPlayerHostility(me);
+				return yes(h && h->wantedLevel == ShopkeeperPlayerHostility_t::FAILURE_TO_IDENTIFY);
+			};
+			line += ", stranger " + unknown();
+			useItem(hood, me);
+			line += " then " + unknown();
+			useItem(hood, me);
+			line += " then " + unknown();
+		}
+		for ( node_t* n = s->inventory.first; n; n = n->next )
+		{
+			Item* it = (Item*)n->element;
+			if ( !it || !SAMMpInput::itemActionLabel(me, it->type) ) { continue; }
+			const auto menu = getContextMenuOptionsForItem(me, it);
+			const bool in = std::find(menu.begin(), menu.end(), PROMPT_SAM_ACTION) != menu.end();
+			line += ", menu " + ( in ? std::string(getContextMenuLangEntry(me, PROMPT_SAM_ACTION, *it)) : std::string("no") )
+				+ " of " + std::to_string(menu.size());
+			SAMMpInput::activateItemAction(me, it);
+			break;
+		}
+		int limbs = 0, scaled = 0;
+		double x = 0, y = 0, z = 0, by = 1;
+		if ( Entity* body = players[me]->entity )
+		{
+			for ( Entity* limb : body->bodyparts )
+			{
+				if ( limb->flags[OVERDRAW] || !limb->parent ) { continue; }   // the first-person hands
+				++limbs;
+				x = limb->x; y = limb->y; z = limb->z; by = 1;
+				if ( SAMTuning::scaleModel(limb, x, y, z, by) && by == SAMTuning::bodyScale(body->getUID()) ) { ++scaled; }
+			}
+			x = body->x; y = body->y; z = 7.5; by = 1;
+			SAMTuning::scaleModel(body, x, y, z, by);
+			char size[96];
+			snprintf(size, sizeof(size), ", drawn x%.2f with %s limbs, feet at %.2f", by, limbs > 0 && scaled == limbs ? "all" : scaled ? "some" : "no", z);
+			line += size;
+		}
+		const int felt = players[me]->movement.getCharacterEquippedWeight();
+		int real = 0;
+		for ( node_t* n = s->inventory.first; n; n = n->next )
+		{
+			Item* it = (Item*)n->element;
+			if ( it && itemIsEquipped(it, me) ) { real += it->getWeight(); }
+		}
+		line += ", worn weight " + std::to_string(felt) + " of " + std::to_string(real);
+		char draw[32];
+		snprintf(draw, sizeof(draw), ", draw time x%.2f", rangedAttackGetSpeedModifier(s));
+		line += draw;
+		line += ", pushes boulders " + yes(SAMRaces::canPushBoulders(s->playerRace, s->stat_appearance));
+		int parts = 0;   // of creatures with a body or "limb_models" of their own, as this machine draws them
+		for ( node_t* n = map.creatures->first; n; n = n->next )
+		{
+			Entity* c = (Entity*)n->element;
+			if ( c->behavior != &actMonster ) { continue; }
+			if ( SAMBodies::modelForEntity(c) > 0 ) { ++parts; }
+			for ( Entity* limb : c->bodyparts ) { if ( SAMBodies::modelForEntity(limb) > 0 ) { ++parts; } }
+		}
+		line += ", " + std::to_string(parts) + " creature parts of a mod's own";
+		SAM_INFO(MOD, "Kit probe: " + line + ".");
 	}
 
 	// (from 3.14.1) -samtestprobe=select:<spell>: teach player 1 a spell and put it in their hands, as
@@ -605,6 +749,12 @@ bool parseArg(const char* arg)
 		}
 		return true;
 	}
+	if ( !strcmp(arg, "-samtestcontinue") ) { return s_continue = true; }
+	if ( const char* v = valueOf(arg, "-samtestreload=") )
+	{
+		s_reloadTick = std::atoll(v);
+		return true;
+	}
 	if ( const char* v = valueOf(arg, "-samtestorders=") )
 	{
 		const std::string list = v;
@@ -652,7 +802,9 @@ void applyToStartup()
 	// -quickstart is the engine's own "start a game, skip every menu" path, and it is gated
 	// on this one string being non-empty. Setting it here is what makes -samtest enough on
 	// its own: the run needs no other flag and no menu.
-	strncpy(classtoquickstart, s_class.c_str(), sizeof(classtoquickstart) - 1);
+	// A mod's class does not exist yet: loadMods puts it on.
+	const bool custom = s_class.find(':') != std::string::npos;
+	strncpy(classtoquickstart, custom ? "barbarian" : s_class.c_str(), sizeof(classtoquickstart) - 1);
 	classtoquickstart[sizeof(classtoquickstart) - 1] = 0;
 }
 
@@ -714,11 +866,33 @@ bool loadMods()
 		return false;
 	}
 
+	if ( s_class.find(':') != std::string::npos )
+	{
+		const int id = SAMClasses::classIdForIdString(s_class);
+		if ( id < 0 )
+		{
+			stop(3, "-samtestclass=" + s_class + ": no mod in this run registered that class. It is the"
+				" class's \"id\" from its JSON, \"namespace:class\".");
+			return false;
+		}
+		client_classes[0] = id;
+		SAMClasses::applyLoadout(0);
+		SAM_INFO(MOD, "Playing as class " + s_class + " (id " + std::to_string(id) + "), with a barbarian's stats and gear beside its own gear.");
+	}
+
 	// -samtestrace. The quickstart built the character (clearStats + initClass) before any mod was
 	// loaded, so no custom race existed yet. It is put on now, the two ways a character made at
 	// the menu gets one: its stat deltas (the tail of initClassStats) and its innate spells (the
 	// isLocalPlayer branch of initClass). Building the character again instead would hand out the
 	// class's starting gear twice, because clearStats leaves the inventory alone.
+	const int classRace = s_race.empty() ? SAMClasses::defaultRaceFor(client_classes[0]) : -1;   // as at character select
+	if ( classRace >= SAM_RACE_ID_BASE ) { s_race = SAMRaces::get(classRace)->id; }
+	else if ( classRace >= 0 && stats[0] )
+	{
+		stats[0]->playerRace = classRace;
+		stats[0]->stat_appearance = 0;
+		SAM_INFO(MOD, "Playing as race " + std::to_string(classRace) + ", the class's default_race.");
+	}
 	if ( !s_race.empty() )
 	{
 		const int id = SAMRaces::raceIdForIdString(s_race);
@@ -761,6 +935,16 @@ bool loadMods()
 			+ std::to_string(Compendium_t::CompendiumMonsters_t::completionPercent) + "% after.");
 		logCompendiumPages();
 	}
+
+	if ( s_continue )
+	{
+		const SaveGameInfo save = getSaveGameInfo(true);
+		if ( save.game_version < 0 ) { stop(3, "-samtestcontinue: there is no save to continue."); return false; }
+		std::string off;
+		for ( const std::string& ns : SAMSaves::missingMods(save) ) { off += " " + ns; }
+		SAM_INFO(MOD, "Test run: continuing from the last save. Mods it misses:" + (off.empty() ? std::string(" none") : off) + ".");
+		loadingsavegame = save.gamekey;   // doNewGame reads the file, as Continue does
+	}
 	return true;
 }
 
@@ -776,13 +960,27 @@ void tick()
 		return;
 	}
 	driveToFloor();
+	if ( s_reloadTick > 0 && s_gameTicks >= s_reloadTick && !intro && !loading && !loadnextlevel )
+	{
+		s_reloadTick = 0;
+		SAM_INFO(MOD, "Test run: continuing from the save.");
+		loadingsavegame = uniqueGameKey;
+		doNewGame(false);   // with loadingsavegame set this reads the file, as Continue does
+	}
 	if ( seesScreen() ) { watchScreen(); s_probed = true; }
-	if ( !s_probed && !s_probe.empty() && !intro && !loading && players[0] && players[0]->entity && stats[0]
+	if ( s_probe == "kit" && !s_probed && !intro && !loading && players[clientnum] && players[clientnum]->entity )
+	{
+		static Uint32 begun = 0;   // here and not in onGameTick, which a joiner's game never calls
+		if ( !begun ) { begun = ticks; }
+		if ( ticks - begun >= 150 ) { s_probed = true; probeKit(); }
+	}
+	if ( !s_probed && !s_probe.empty() && s_probe != "kit" && !intro && !loading && players[0] && players[0]->entity && stats[0]
 		&& (s_probe != "colors" || !players[0]->entity->bodyparts.empty()) )   // the limbs come on its first tick
 	{
 		s_probed = true;
 		if ( s_probe == "allygive" ) { probeAllyGive(); }
 		else if ( s_probe == "colors" ) { probeColors(); }
+		else if ( s_probe == "uitheme" ) { probeUiTheme(); }
 		else if ( s_probe.rfind("select:", 0) == 0 ) { probeSelectSpell(s_probe.substr(7)); }
 		else { SAM_WARN(MOD, "No test probe is called '" + s_probe + "'."); }
 	}

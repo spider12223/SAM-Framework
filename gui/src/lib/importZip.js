@@ -2,8 +2,9 @@
  * Import a S.A.M mod .zip back into editable session state — the inverse of
  * exportZip.buildModFiles. Reads mod.json, then every declared class/item/
  * monster/spell/patch JSON, validates each, loads each class's companion
- * behavior script (classes/<name>.lua|js|ts), and captures any other file
- * (portraits, icons) as a base64 data URL so a round-trip is lossless.
+ * behavior script (classes/<name>.lua|js|ts), and captures EVERY other file
+ * (main.lua, item scripts, portraits, a JSON it could not read) as a base64 data
+ * URL, so nothing in the zip is lost on the way back out.
  *
  * Returns { meta, classes, items, monsters, spells, patches, sounds, music, scripts, assets,
  * report } where report is a list of { path, message } for skipped files.
@@ -16,6 +17,7 @@
  */
 import JSZip from 'jszip';
 import { validate } from '@/lib/validate.js';
+import { contentPaths } from '@/lib/exportZip.js';
 import {
   AUDIO_EXT_RE, audioKey, audioFiles, engineAudioSlug, mimeForPath, normalizeAudioEntry, MUSIC_ENTRY_KEYS,
 } from '@/lib/audio.js';
@@ -42,13 +44,13 @@ async function readDef(zip, path, kind, report) {
   try {
     def = stripSchema(JSON.parse(await entry.async('string')));
   } catch (err) {
-    report.push({ path, message: `invalid JSON (${err.message}) — skipped` });
+    report.push({ path, message: `invalid JSON (${err.message}) — kept as it is, but it cannot be edited here` });
     return null;
   }
   const res = validate(kind, def);
   if (!res.valid) {
     const first = res.errors[0];
-    report.push({ path, message: `${kind} validation failed${first ? ` (${first.path} ${first.message})` : ''} — skipped` });
+    report.push({ path, message: `${kind} validation failed${first ? ` (${first.path} ${first.message})` : ''} — kept as it is, but it cannot be edited here` });
     return null;
   }
   return def;
@@ -69,7 +71,7 @@ function withPrefix(zip, prefix) {
 
 export async function parseModZip(file) {
   const report = [];
-  const scriptPaths = new Set(); // companion scripts consumed, so they aren't re-captured as assets
+  const consumed = new Set(['mod.json']); // read into an editor; every other file is captured as an asset
   const raw = await JSZip.loadAsync(file);
 
   // mod.json is at the root of an old zip, or under a single top folder in a new one.
@@ -119,6 +121,7 @@ export async function parseModZip(file) {
     incompatible_with_barony_version: manifest.incompatible_with_barony_version ?? '',
     dependencies: Array.isArray(manifest.dependencies) ? manifest.dependencies : [],
     description: manifest.description ?? '',
+    kept: {}, // list name -> declared files the builder could not read (see readAll)
   };
 
   const declared = {
@@ -134,63 +137,45 @@ export async function parseModZip(file) {
     patches: manifest.patches ?? [],
   };
 
-  const classes = [];
   const scripts = {};
-  for (const p of declared.classes) {
-    const def = await readDef(zip, p, 'class', report);
-    if (!def) continue;
-    classes.push(def);
-    // Load the companion behavior script sitting next to the class JSON.
-    for (const lang of SCRIPT_LANGS) {
-      const sp = p.replace(/\.json$/i, `.${lang}`);
-      const entry = zip.file(sp);
-      if (entry) {
-        scripts[def.id] = { lang, code: await entry.async('string') };
-        scriptPaths.add(sp);
-        break;
+  const from = {}; // list name -> the path each definition was read from, in order
+  // Read every file one mod.json list names. A file that is there but cannot be read here stays in
+  // the mod untouched, and stays listed (meta.kept), so the game still loads it.
+  const readAll = async (list, kind) => {
+    const defs = [];
+    from[list] = [];
+    for (const p of declared[list]) {
+      const def = await readDef(zip, p, kind, report);
+      if (!def) {
+        if (zip.file(p)) (meta.kept[list] ??= []).push(p);
+        continue;
+      }
+      defs.push(def);
+      from[list].push(p);
+      consumed.add(p);
+      if (list !== 'classes' && list !== 'races') continue;
+      // The behavior script sitting next to the JSON opens in the script editor.
+      for (const lang of SCRIPT_LANGS) {
+        const sp = p.replace(/\.json$/i, `.${lang}`);
+        const entry = zip.file(sp);
+        if (entry) {
+          scripts[def.id] = { lang, code: await entry.async('string') };
+          consumed.add(sp);
+          break;
+        }
       }
     }
-  }
-  const items = [];
-  for (const p of declared.items) {
-    const def = await readDef(zip, p, 'item', report);
-    if (def) items.push(def);
-  }
-  const monsters = [];
-  for (const p of declared.monsters) {
-    const def = await readDef(zip, p, 'monster', report);
-    if (def) monsters.push(def);
-  }
-  const spells = [];
-  for (const p of declared.spells) {
-    const def = await readDef(zip, p, 'spell', report);
-    if (def) spells.push(def);
-  }
-  const effects = [];
-  for (const p of declared.effects) {
-    const def = await readDef(zip, p, 'effect', report);
-    if (def) effects.push(def);
-  }
-  const races = [];
-  for (const p of declared.races) {
-    const def = await readDef(zip, p, 'race', report);
-    if (!def) continue;
-    races.push(def);
-    // Load the companion behavior script sitting next to the race JSON.
-    for (const lang of SCRIPT_LANGS) {
-      const sp = p.replace(/\.json$/i, `.${lang}`);
-      const entry = zip.file(sp);
-      if (entry) {
-        scripts[def.id] = { lang, code: await entry.async('string') };
-        scriptPaths.add(sp);
-        break;
-      }
-    }
-  }
+    return defs;
+  };
+  const classes = await readAll('classes', 'class');
+  const items = await readAll('items', 'item');
+  const monsters = await readAll('monsters', 'monster');
+  const spells = await readAll('spells', 'spell');
+  const effects = await readAll('effects', 'effect');
+  const races = await readAll('races', 'race');
   // --- sounds: inline objects, legacy sound JSON paths, bare audio paths -------------------
   const ns = meta.namespace;
   const sounds = [];
-  const soundJsonPaths = [];
   // First one wins on a duplicate id/target, exactly as the engine does ("keeping the first").
   const addAudio = (list, def, where) => {
     const key = audioKey(def);
@@ -204,10 +189,9 @@ export async function parseModZip(file) {
     const where = `mod.json sounds[${i}]`;
     if (typeof entry === 'string') {
       if (/\.json$/i.test(entry)) {
-        soundJsonPaths.push(entry);
         const raw = await readDef(zip, entry, 'sound', report);
         const def = normalizeAudioEntry(raw, ns);
-        if (def) addAudio(sounds, def, entry);
+        if (def) { consumed.add(entry); addAudio(sounds, def, entry); }
       } else if (AUDIO_EXT_RE.test(entry)) {
         // The engine names a bare audio path after its file: "sounds/Boom.ogg" -> "<ns>:boom".
         const slug = engineAudioSlug(entry);
@@ -243,32 +227,14 @@ export async function parseModZip(file) {
     addAudio(music, def, where);
   }
 
-  const recipes = [];
-  for (const p of declared.recipes) {
-    const def = await readDef(zip, p, 'recipe', report);
-    if (def) recipes.push(def);
-  }
-  const patches = [];
-  for (const p of declared.patches) {
-    const def = await readDef(zip, p, 'patch', report);
-    if (def) patches.push(def);
-  }
+  const recipes = await readAll('recipes', 'recipe');
+  const patches = await readAll('patches', 'patch');
 
-  // Capture any non-declared, non-JSON, non-script file as an asset. Only the sound JSON
-  // FILES count as declared here: a bare audio path in "sounds" IS the audio, and skipping it
-  // would import the entry and silently drop its file.
-  const declaredSet = new Set([
-    'mod.json',
-    ...declared.classes, ...declared.items, ...declared.monsters,
-    ...declared.spells, ...declared.effects, ...declared.races, ...soundJsonPaths, ...declared.recipes, ...declared.patches,
-    ...scriptPaths,
-  ]);
   const assets = {};
   const assetEntries = [];
   zip.forEach((relPath, entry) => {
     if (entry.dir) return;
-    if (declaredSet.has(relPath)) return;
-    if (/\.(json|lua|js|ts)$/i.test(relPath)) return; // JSON + scripts aren't assets
+    if (consumed.has(relPath)) return;
     assetEntries.push([relPath, entry]);
   });
   for (const [relPath, entry] of assetEntries) {
@@ -279,6 +245,20 @@ export async function parseModZip(file) {
       : AUDIO_EXT_RE.test(relPath) ? mimeForPath(relPath)
       : 'application/octet-stream';
     assets[relPath] = `data:${mime};base64,${base64}`;
+  }
+  // The export names each JSON after its id, and the game finds a script by its JSON's name: a script
+  // kept beside a JSON that gets a new name moves with it.
+  const paths = contentPaths(classes, items, monsters, spells, patches, effects, races, sounds, recipes);
+  for (const [list, to] of [['classes', paths.classPaths], ['items', paths.itemPaths], ['races', paths.racePaths]]) {
+    from[list].forEach((p, n) => {
+      for (const lang of SCRIPT_LANGS) {
+        const was = p.replace(/\.json$/i, `.${lang}`);
+        const now = to[n].replace(/\.json$/i, `.${lang}`);
+        if (was === now || !assets[was] || assets[now]) continue;
+        assets[now] = assets[was];
+        delete assets[was];
+      }
+    });
   }
 
   // The engine's folder convention: audio in sounds/ is "<ns>:<file name>", audio in

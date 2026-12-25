@@ -34,6 +34,9 @@ const ITEM_TRAITS = [
   ['automaton_food',   'An automaton can eat it'],
   ['beatitude_ac',     'Blessing or cursing it changes its AC (needed for custom masks)'],
   ['unbreakable',      'Never loses condition from use, hits, blocks or burning'],
+  ['cannot_unequip',   'Cannot be taken off once worn, without being cursed'],
+  ['hides_identity',   "Hides who you are from shopkeepers, like a bandit's mask"],
+  ['dual_wield',       'A second one goes in the other hand'],
 ];
 import { validate } from '@/lib/validate.js';
 import { carryUnknown } from '@/lib/editorKeys.js';

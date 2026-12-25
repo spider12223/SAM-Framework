@@ -66,8 +66,13 @@ public:
 	// doing the work of gathering them.
 	static bool anyScripts();
 
+	// How many scripts heard it, after fire().
+	int delivered() const { return heard; }
+
 private:
 	bool active;
+	int heard = 0;
+	SAMLua::EventFields left;   // this event's own fields after fire(), whatever other events fired inside it
 	SAMLua::Event lua;
 #ifndef SAM_LUA_NO_JS
 	SAMJs::Event js;

@@ -54,6 +54,8 @@ namespace SAMTest
 	//                               none per entry, e.g. shift,none,shift; see heldModifiers
 	//   -samtestescape=<list>       the game ticks on which Escape is pressed (3.16.0), e.g.
 	//                               300,400,500,600; see onGameTick
+	//   -samtestreload=<tick>       on this game tick, leave the game and continue it from its save, as
+	//                               the menu's Continue does (the save is the one made on arriving)
 	//   -samtestorders=<list>       orders to every party member (3.16.0), <tick>:wait, move,
 	//                               attack or follow, e.g. 100:wait,300:follow; see onGameTick
 	//   -samtesthost=<port>         play the test as a real two-machine game (3.16.0): host a LAN

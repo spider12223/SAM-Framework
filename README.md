@@ -18,7 +18,7 @@
 3. **Run it once** — it auto-detects your Barony install, backs up your original `barony.exe`, and installs S.A.M (`barony.exe` + `typescript.js`, the compiler for TypeScript mod scripts). Nothing is deleted.
 4. **Launch Barony** — enable mods in the **Mods** menu. A `sam_log.txt` in your Barony folder confirms S.A.M is running.
 
-> Direct download: **[SAM_Framework_Installer.exe](https://github.com/spider12223/SAM-Framework/releases/download/v0.9.1/SAM_Framework_Installer.exe)** &nbsp;·&nbsp; To revert to vanilla, rename `barony_vanilla.exe` back to `barony.exe`.
+> Direct download: **[SAM_Framework_Installer.exe](https://github.com/spider12223/SAM-Framework/releases/latest/download/SAM_Framework_Installer.exe)** &nbsp;·&nbsp; To revert to vanilla, delete `barony.exe` and rename `barony_vanilla.exe` to `barony.exe`.
 
 ---
 
@@ -34,8 +34,8 @@
 
 S.A.M is a **patched Barony executable**, so you need to own **Barony on Steam**.
 
-- **Via Steam Workshop** *(intended channel, once published)* — subscribe to S.A.M on the Workshop; it delivers the patched build and keeps it in step with the mods that depend on it.
-- **Build it yourself** *(available now)* — follow [Build from source](#build-from-source-contributors) to produce a patched `barony.exe` against your own copy of Barony, back up your existing one, and drop the S.A.M build into:
+- **With the installer** — see [Quick Install](#quick-install). Subscribing on the Workshop alone does not install S.A.M: Barony mounts a Workshop item as a mod folder and never replaces its own exe.
+- **Build it yourself** — follow [Build from source](#build-from-source-contributors) to produce a patched `barony.exe` against your own copy of Barony, back up your existing one, and drop the S.A.M build into:
   ```
   …/steamapps/common/Barony/barony.exe
   ```
@@ -225,7 +225,8 @@ end
 *Player queries*:
 | API function | What it does |
 |--------------|--------------|
-| `sam_get_class(player)` → string | class name (vanilla **or** custom) |
+| `sam_get_class(player)` → string | class id: `"namespace:class"`, or a vanilla class's name |
+| `sam_is_class(player, class)` → bool | is the player that class? Takes the id, the display name or a vanilla name |
 | `sam_get_kills(player)` → number | kills this session |
 | `sam_get_time_played()` → number | ticks since the run started (50/sec) |
 | `sam_get_equipped_item(player, slot)` → string | item in `weapon`/`shield`/`helmet`/`armor`/`gloves`/`boots`/`ring`/`amulet`/`cloak`/`mask` (`nil` if empty) |
@@ -332,6 +333,31 @@ persisted; shape the loot pool with six tables and nine generation events instea
 `examples/ItemRandomizer` are two community mods rebuilt on those.
 
 **[docs/mod-settings.md](docs/mod-settings.md)** · **[docs/loot-and-shops.md](docs/loot-and-shops.md)** · **[docs/game-speed.md](docs/game-speed.md)**
+
+## Towns, exits, and your own colours on the game's interface
+
+A mod can send the party to any map by name, put a labelled way there on any tile, refuse or
+redirect any way off a floor, and bring the party back to the same rooms; a run saved in town
+continues in town. `examples/TownHub` is a town between the floors in about 70 lines. And one line
+recolours the pictures of the game's interface: `examples/NeonHotbar` is that line.
+
+**[docs/worlds-and-assets.md](docs/worlds-and-assets.md)**
+
+## Use anything, items that remember, maps that run scripts
+
+A mod can let players press Use on anything it made (a quest giver, a bench, an altar), write on one
+item so it counts its kills or carries an enchantment through trades, floors and saves, and answer a
+script a map maker put in the level editor.
+
+**[docs/scripting-reference.md](docs/scripting-reference.md)**
+
+## Classes that play by their own rules
+
+Attack speed, armour that weighs nothing, a second blade in the other hand, a hero drawn larger, a class
+that starts as one race, an entry of your own in an item's menu, a bow that fires what you want, damage
+that counts as the player's, and monsters with their own head, arms and legs.
+
+**[docs/scripting-reference.md](docs/scripting-reference.md)**
 
 ## Party members, lobby cards, and a party that carries the run
 

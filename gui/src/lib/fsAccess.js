@@ -132,10 +132,16 @@ export async function readSamLog({ forcePick = false } = {}) {
 /**
  * Write buildModFiles() output into <modsDirHandle>/<folder>/…
  * files: [{ path, text? , base64? }]
+ * Then delete what an earlier call wrote and this mod no longer has (a renamed class would otherwise
+ * still load). Only files this wrote and nobody changed since: anything else there is the person's own.
  * Returns the number of files written.
  */
-export async function writeModToDir(modsDirHandle, folder, files) {
+export async function writeModToDir(modsDirHandle, folder, files, store = { get: idbGet, set: idbSet }) {
   const modDir = await modsDirHandle.getDirectoryHandle(folder, { create: true });
+  const wroteKey = `wrote:${folder}`;
+  let before = {};
+  try { before = (await store.get(wroteKey)) ?? {}; } catch { /* no record: delete nothing */ }
+  const now = {}; // path -> when it was written
   let written = 0;
   for (const f of files) {
     const fh = await fileHandleFor(modDir, f.path);
@@ -149,7 +155,19 @@ export async function writeModToDir(modsDirHandle, folder, files) {
       await writable.write(f.text);
     }
     await writable.close();
+    now[f.path] = (await fh.getFile()).lastModified;
     written++;
   }
+  for (const [path, when] of Object.entries(before)) {
+    if (path in now) continue;
+    try {
+      const parts = path.split('/');
+      const name = parts.pop();
+      let dir = modDir;
+      for (const part of parts) dir = await dir.getDirectoryHandle(part);
+      if ((await (await dir.getFileHandle(name)).getFile()).lastModified === when) await dir.removeEntry(name);
+    } catch { /* already gone */ }
+  }
+  try { await store.set(wroteKey, now); } catch { /* the next write then deletes nothing */ }
   return written;
 }

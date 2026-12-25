@@ -90,7 +90,7 @@
     },
     "traits": {
       "type": "array",
-      "description": "Engine behaviours this item opts into. Barony answers questions like 'is this a bow?' or 'can this hold arrows?' from hardcoded lists of vanilla item types, and a custom item can never be on those lists. Naming a trait here puts it on. A trait puts the item on one of the game's lists, and the game then treats it as it treats the vanilla items on that list: a ranged item fires like a bow, a quiver holds ammo, an unbreakable item is not worn down by use, hits, blocks or burning and is safe from the Repair and Destroy Armor scrolls, and none of that needs a script. Some traits only open the door and leave the work to your script (usable, tinker_throwable).",
+      "description": "Engine behaviours this item opts into. Barony answers questions like 'is this a bow?' or 'can this hold arrows?' from hardcoded lists of vanilla item types, and a custom item can never be on those lists. Naming a trait here puts it on. A trait puts the item on one of the game's lists, and the game then treats it as it treats the vanilla items on that list: a ranged item fires like a bow, a quiver holds ammo, an unbreakable item is not worn down by use, hits, blocks or burning and is safe from the Repair and Destroy Armor scrolls, and none of that needs a script. (new in 3.17.0) cannot_unequip keeps a worn item on, as a curse does, without cursing it: it cannot be taken off, swapped, dropped or put in a chest while worn. hides_identity makes shopkeepers treat the wearer as they treat someone in a bandit's mask: they will not serve them, and what the wearer does is not held against their own face; it works from any slot, but not for a rat, spider, troll or imp body, or while invisible. dual_wield is for a weapon: with one in the weapon hand, equipping a second of the same item puts it in the shield hand; it is only held there, so what the second blade does is up to your script. Some traits only open the door and leave the work to your script (usable, tinker_throwable).",
       "items": {
         "type": "string",
         "enum": [
@@ -105,7 +105,10 @@
           "tinker_throwable",
           "usable",
           "beatitude_ac",
-          "unbreakable"
+          "unbreakable",
+          "cannot_unequip",
+          "hides_identity",
+          "dual_wield"
         ]
       },
       "uniqueItems": true

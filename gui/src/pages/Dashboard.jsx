@@ -11,7 +11,7 @@ import { Panel, GoldButton } from '@/components/ui.jsx';
 import { NAV_ICONS } from '@/data/navIcons.js';
 
 /** The framework's own version (mods declare their own framework_min_version). */
-const SAM_FRAMEWORK_VERSION = '3.16.0';
+const SAM_FRAMEWORK_VERSION = '3.17.0';
 
 /** Where players get S.A.M itself (the framework is a dependency, not a mod). */
 const WORKSHOP_URL = 'https://steamcommunity.com/sharedfiles/filedetails/?id=3763844472';
@@ -29,20 +29,20 @@ const TRAVELS = [
  * thing a returning modder sees, and the point is 'here is what you can do now that you
  * could not before', not a changelog. */
 const WHATS_NEW = [
+  ["Towns, exits and safe places (3.17.0)",
+   "Send the party to any map by name, put a labelled way there on any tile, and bring them back to the same rooms. player.on_before_exit can refuse any way off a floor or lead it somewhere else. A run saved in town continues in town. The TownHub example is all of it."],
+  ["Press Use on anything (3.17.0)",
+   "sam_set_usable puts a prompt on a townsperson, a bench or an altar, and Use on it fires player.on_use_entity. And a map can call your script: put @sam=mymod:name in a Text Source."],
+  ["Items that remember (3.17.0)",
+   "sam_set_item_data writes on one item, and it stays with that item through trades, drops, floors and saves. sam_customize_item gives one item its own name, tooltip lines and weight."],
+  ["Classes that play by their own rules (3.17.0)",
+   "Attack speed, weightless armour, a bigger body, a second blade in the other hand, a class that starts as one race, and a monster with its own arms and legs. sam_deal_damage can give a player the kill and its XP."],
+  ["Scripts and saves that hold up (3.17.0)",
+   "One script error now skips one call instead of stopping the whole script, and the log suggests the right name for a misspelt function. A save made from now on keeps what a missing mod added. Importing a mod here keeps every file."],
   ["Companion tools, by RumpleIVSkin (3.16.0)",
    "Lock an ally's gear slot, have it carry an item without using it, move items between allies, and make it drink a potion or read a scroll. sam_set_monster_tactics tells any creature how far away to fight and when to back off."],
   ["Nametags, colours and speech (3.16.0)",
    "Give a creature its own nametag (colour, font, glow, range), colour it or a thing and its flames, have it say a line in Barony's own speech bubble, and put a picture on a follower's bar. Every player whose game runs S.A.M sees the colours, and the nametags unless you keep one to its leader."],
-  ["Item buttons, right-click and Escape (3.16.0)",
-   "sam_ui_item_button shows an item in your panel with Barony's own icon and count, and in a modal panel its item box under the mouse. ui.on_right_click and ui.on_cancel are new events, and sam_claim_use gives your mod Shift + Use on a player's own follower."],
-  ["Lobby cards with a character (3.16.0)",
-   "A card can show a character above it, dressed in its class's starting gear, and up to three short lines under it."],
-  ["Refuse a cast before it starts (3.15.0)",
-   "Return false from the new player.on_before_spell_cast and the cast never begins: no mana, no animation, in single-player and online. It runs on the caster's own machine, so check what a spell needs there (the armour worn, the ground ahead) and say why with sam_hud_text."],
-  ["Race starting items (3.15.0)",
-   "A race's \"starting_items\" gives every character who plays the race (not one picked for its look alone) items of its own, whatever class they pick, after the class's kit. The Race Editor has the loadout board for them, and the block builder a new \"is playing a race\" condition."],
-  ["A real polymorph, and damage 0 (3.15.0)",
-   "An on_hit_effect of EFF_POLYMORPH, on a spell or a weapon, now turns a monster into a random other one (a player takes a random form) instead of only showing the icon. A spell's \"damage_max\": 0 now means no damage; before, 0 kept the payload's own."],
 ];
 
 /** sam-well stat box: big gold number over a small-caps label. */

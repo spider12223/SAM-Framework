@@ -37,6 +37,9 @@ namespace
 		int frameTicks = 10;
 		double yawOffsetDeg = 0.0;
 		double offFwd = 0.0, offSide = 0.0, offUp = 0.0;
+		bool limbs = false;         // "limb_models": base is only the head (-1 = the creature's own)
+		int limb[5] = { -1, -1, -1, -1, -1 };   // from LIMB_HUMANOID_TORSO
+		int bent[2] = { -1, -1 };               // right, left arm while that hand is in use
 	};
 
 	// uid -> resolved body. EMPTY in vanilla: that is the whole no-op guarantee, and it is
@@ -474,6 +477,29 @@ static int samPickFrame(const Anim& a, const Entity* entity)
 	return a.base;
 }
 
+// The model for one part of a creature with "limb_models", or -1 to draw the part it was given.
+static int samLimbModel(const Anim& a, const Entity* limb)
+{
+	Entity* owner = uidToEntity((Sint32)limb->parent);
+	if ( !owner ) { return -1; }
+	for ( int i = 0; i < 5; ++i )
+	{
+		node_t* node = list_Node(&owner->children, LIMB_HUMANOID_TORSO + i);
+		if ( !node || node->element != limb ) { continue; }
+		if ( i >= 3 && a.bent[i - 3] >= 0 )
+		{
+			// The engine bends an arm while its hand holds something or the creature is attacking.
+			node_t* held = list_Node(&owner->children, i == 3 ? LIMB_HUMANOID_WEAPON : LIMB_HUMANOID_SHIELD);
+			if ( owner->skill[8] != 0 || (held && held->element && !((Entity*)held->element)->flags[INVISIBLE]) )
+			{
+				return a.bent[i - 3];
+			}
+		}
+		return a.limb[i];
+	}
+	return -1;
+}
+
 int SAMBodies::modelForEntity(const Entity* entity)
 {
 	// Ordered cheapest-first. With no mod loaded (and no mod declaring a body) the map is
@@ -527,7 +553,11 @@ int SAMBodies::modelForEntity(const Entity* entity)
 		&& entity->skill[2] == static_cast<Sint32>(entity->parent) )
 	{
 		auto pit = s_bodies.find(entity->parent);
-		if ( pit != s_bodies.end() && pit->second.base >= 0 ) { return 0; }
+		if ( pit != s_bodies.end() && pit->second.limbs )
+		{
+			if ( s_scriptIds.empty() || !s_scriptIds.count(entity->getUID()) ) { return samLimbModel(pit->second, entity); }
+		}
+		else if ( pit != s_bodies.end() && pit->second.base >= 0 ) { return 0; }
 	}
 
 	// Cache miss. A monster spawned from ANY path (dungeon generation, /summon, a follower
@@ -583,7 +613,10 @@ int SAMBodies::modelForEntity(const Entity* entity)
 		}
 		else if ( const SAMMonsters::BodyDef* def = SAMMonsters::bodyForName(bodyName.c_str()) )
 		{
-			resolved.base = SAMModels::modelIndexForId(def->model);
+			resolved.limbs = def->anyLimb();
+			for ( int i = 0; i < 5; ++i ) { if ( !def->limb[i].empty() ) { resolved.limb[i] = SAMModels::modelIndexForId(def->limb[i]); } }
+			for ( int i = 0; i < 2; ++i ) { if ( !def->bent[i].empty() ) { resolved.bent[i] = SAMModels::modelIndexForId(def->bent[i]); } }
+			resolved.base = SAMModels::modelIndexForId(resolved.limbs ? def->head : def->model);
 			resolved.frameTicks = (def->frameTicks < 1) ? 1 : def->frameTicks;
 			resolved.yawOffsetDeg = def->yawOffsetDeg;
 			resolved.offFwd = def->offsetForward;
@@ -636,7 +669,14 @@ bool SAMBodies::hiddenByEffect(const Entity* entity)
 	// this test was added -- a spawned entity or companion with a mod model can still be hidden --
 	// without guessing about a flag the engine owns.
 	if ( !s_scriptHidden.empty() && s_scriptHidden.count(entity->getUID()) > 0 ) { return true; }
-	if ( entity->behavior != &actMonster ) { return false; }
+	if ( entity->behavior != &actMonster )
+	{
+		// A "limb_models" arm or leg is a real part of the creature: the engine hides it only when
+		// the creature is invisible. (A model a script put on it keeps the rule above.)
+		if ( s_bodies.empty() || (!s_scriptIds.empty() && s_scriptIds.count(entity->getUID()) > 0) ) { return false; }
+		auto owner = s_bodies.find(entity->parent);
+		return owner != s_bodies.end() && owner->second.limbs;
+	}
 	Stat* st = const_cast<Entity*>(entity)->getStats();
 	return st && st->getEffectActive(EFF_INVISIBLE) != 0;
 }

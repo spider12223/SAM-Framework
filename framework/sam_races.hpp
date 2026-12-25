@@ -118,6 +118,10 @@ struct SAMRaceDef
 	// pan (interface.cpp), where the game's own two still need an opener.
 	bool canOpenTins = false;
 
+	// (3.17.0) Optional "can_push_boulders": pushes a boulder by hand, as a player with the
+	// Strength effect or a ring of strength does.
+	bool canPushBoulders = false;
+
 	// (from 3.13.0) Optional "emote_sounds": what this race says when its player presses Use on nothing,
 	// in place of its host body's noise (the human body makes none). Sound ids, stored qualified: a
 	// bare name in the JSON is the race's own mod's ("purr" = "<namespace>:purr"). One is picked at
@@ -262,15 +266,8 @@ public:
 	// custom items are recorded ("sam_itemids").
 	//
 	//   saveIdTable()        -> "200=ns:a;201=ns:b" for every registered race ("" with none).
-	//   remapSavedRaceIds()  -> for such a table, savedNumber -> the number the same race id has now
-	//                           (oldToNew), and savedNumber -> "ns:race" for a race whose mod is not
-	//                           loaded (unresolved). Returns false, with both maps empty, when there is
-	//                           nothing to judge: no table (a save from before this existed, or a vanilla
-	//                           one), or no mods mounted (the registry is empty on the way back to the
-	//                           main menu, and an empty registry means "not ready", not "all removed").
+	// SAMSaves::resolve reads it back.
 	static std::string saveIdTable();
-	static bool remapSavedRaceIds(const std::string& savedTable,
-		std::map<int, int>& oldToNew, std::map<int, std::string>& unresolved);
 
 	// --- application into the running game (defined only in the game build) ---
 	// The Monster body a race renders as. For a registered SAM race -> its host
@@ -345,6 +342,8 @@ public:
 	// (v3.3.0) "can_open_tins", or false for a vanilla race, an unregistered id, and a player who
 	// turned the race's abilities off (stat_appearance != 0).
 	static bool canOpenTins(int raceId, int statAppearance);
+	// "can_push_boulders", on the same terms.
+	static bool canPushBoulders(int raceId, int statAppearance);
 
 	// (3.7.0) Does the player with these stats recruit this monster by pressing Use because their
 	// custom race lists it under "recruits"? False for a vanilla race, an unregistered id, a player

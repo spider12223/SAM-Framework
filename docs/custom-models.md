@@ -139,6 +139,29 @@ from items, which register under their path. Declare it:
 ]
 ```
 
+### On a monster, as its head, arms and legs (new in 3.17.0)
+
+A whole body is one stiff model. For a creature that walks and swings, give it parts instead, and the
+game goes on moving them as it moves the base creature's:
+
+```json
+"base_type": "skeleton",
+"body": {
+  "limb_models": {
+    "head": "mymod:servant_head",
+    "torso": "mymod:servant_torso",
+    "arm_right": { "model": "mymod:servant_arm", "bent": "mymod:servant_arm_bent" },
+    "leg_right": "mymod:servant_leg"
+  }
+}
+```
+
+The parts are `head`, `torso`, `arm_right`, `arm_left`, `leg_right` and `leg_left`; one you leave out
+stays the base creature's. `bent` is the arm while its hand holds something or the creature attacks.
+Its weapon, shield, helmet and cloak still show; armour worn over a part you replaced does not. Build
+each part like the base creature's own (same size, same centre), and use a `base_type` with separate
+arms and legs: a human, skeleton or goblin, but not a rat or a spider. The Monster Editor has a box for each part.
+
 ---
 
 ## The five ways this goes wrong

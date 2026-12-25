@@ -24,13 +24,14 @@
 #pragma once
 
 #include <string>
+#include <vector>
 #include <map>
 #include <fstream>
 #include <mutex>
 #include <chrono>
 
 // S.A.M framework version — stamped into the session banner in the log file.
-#define SAM_FRAMEWORK_VERSION "3.16.0"
+#define SAM_FRAMEWORK_VERSION "3.17.0"
 
 // Barony release this build is patched against — shown in the session banner.
 #define SAM_BARONY_TARGET "5.0.2"
@@ -111,6 +112,10 @@ public:
 	// A script was disabled by an on_event error. Called from dispatchEvent().
 	static void noteScriptError();
 
+	// Every error logged since the mods began to load: what did not load, for the menu to show.
+	static const std::vector<std::string>& loadProblems() { return loadErrors; }
+	static void clearLoadProblems() { loadErrors.clear(); }
+
 	// Legacy rule/separator (kept for compatibility; now draws a section divider).
 	static void separator(const std::string& label = "");
 
@@ -140,6 +145,7 @@ private:
 	static void flushRepeatLocked();
 
 
+	static std::vector<std::string> loadErrors;
 	static std::ofstream logFile;
 	static std::mutex logMutex;
 	static bool debugMode;

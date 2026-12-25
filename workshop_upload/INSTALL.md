@@ -25,8 +25,8 @@ normally.
 These are not bugs we can fix. They need private Epic and PlayFab credentials that only
 the game's developer has.
 
-Your original game is kept as `barony_vanilla.exe`. Rename it back to `barony.exe` any time
-you want crossplay, and run the installer again when you want S.A.M back. Your saves and
+Your original game is kept as `barony_vanilla.exe`. Delete `barony.exe` and rename the
+backup to `barony.exe` any time you want crossplay, and run the installer again when you want S.A.M back. Your saves and
 your mods are untouched either way.
 
 
@@ -142,7 +142,7 @@ Barony"** that writes the mod straight into your `mods/` folder (Chrome/Edge).
   S.A.M exe afterward.
 
 **The game won't start / crashes on launch.**
-- Restore `barony_vanilla.exe` (rename it back to `barony.exe`) to confirm the
+- Restore `barony_vanilla.exe` (delete `barony.exe`, then rename it) to confirm the
   base game is fine, then re-apply the S.A.M exe.
 - Make sure your Barony is version **v5.0.2**. A different game version can be
   incompatible with this build.

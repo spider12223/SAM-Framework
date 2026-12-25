@@ -19,6 +19,7 @@
 #	include "net.hpp"
 #	include "player.hpp"     // players[] / isLocalPlayer
 #	include "sam_mp_entities.hpp"   // tileChanged: how an edit reaches every client, stock ones included
+#	include "sam_travel.hpp"        // currentMapName
 #	define SAM_WORLD_HAVE_BARONY 1
 #endif
 
@@ -134,12 +135,62 @@ void SAMWorld::applyRemoteTile(int x, int y, int layer, int tileId)
 	(void)x; (void)y; (void)layer; (void)tileId;
 #else
 	// Every value is re-checked: it came off the wire, and map.tiles is a flat heap array.
+	if ( layer == SAMMpEntities::MAP_FLAG_LAYER ) { applyMapFlag(x, tileId != 0); return; }
 	if ( !map.tiles || !inBounds(x, y) ) { return; }
 	if ( layer < 0 || layer >= MAPLAYERS ) { return; }
 	if ( tileId < 0 || tileId >= (int)numtiles ) { return; }
 	map.tiles[layer + y * MAPLAYERS + x * MAPLAYERS * map.height] = tileId;
 	if ( layer == OBSTACLELAYER ) { s_pathMapsDirty = true; }
 #endif
+}
+
+namespace
+{
+	// The same names sam_get_map_flags answers with, and the byte of map.flags each one lives in
+	// (main.hpp MFLAG_*). The index in this list crosses the wire: only ever add at the end.
+	struct MapRule { const char* name; int flag; int shift; };
+	const MapRule MAP_RULES[] = {
+#ifdef SAM_WORLD_HAVE_BARONY
+		{ "no_digging",    MAP_FLAG_GENBYTES3, 24 },
+		{ "no_teleport",   MAP_FLAG_GENBYTES3, 16 },
+		{ "no_levitation", MAP_FLAG_GENBYTES3, 8 },
+		{ "no_opening",    MAP_FLAG_GENBYTES4, 24 },
+		{ "no_messages",   MAP_FLAG_GENBYTES4, 16 },
+		{ "no_hunger",     MAP_FLAG_GENBYTES4, 8 },
+#else
+		{ "", 0, 0 },
+#endif
+	};
+	constexpr int NUM_MAP_RULES = (int)(sizeof(MAP_RULES) / sizeof(MAP_RULES[0]));
+}
+
+void SAMWorld::applyMapFlag(int index, bool on)
+{
+#ifdef SAM_WORLD_HAVE_BARONY
+	if ( index < 0 || index >= NUM_MAP_RULES ) { return; }
+	const unsigned byte = 0xFFu << MAP_RULES[index].shift;
+	unsigned flags = (unsigned)map.flags[MAP_RULES[index].flag] & ~byte;
+	if ( on ) { flags |= 1u << MAP_RULES[index].shift; }
+	map.flags[MAP_RULES[index].flag] = (int)flags;
+#else
+	(void)index; (void)on;
+#endif
+}
+
+bool SAMWorld::setMapFlag(const std::string& name, bool on)
+{
+#ifdef SAM_WORLD_HAVE_BARONY
+	for ( int i = 0; i < NUM_MAP_RULES; ++i )
+	{
+		if ( name != MAP_RULES[i].name ) { continue; }
+		applyMapFlag(i, on);
+		SAMMpEntities::tileChanged(i, 0, SAMMpEntities::MAP_FLAG_LAYER, on ? 1 : 0);
+		return true;
+	}
+#else
+	(void)name; (void)on;
+#endif
+	return false;
 }
 
 void SAMWorld::markPathMapsDirty()
@@ -341,7 +392,7 @@ std::vector<uint32_t> SAMWorld::findEntities(int x, int y, double radiusTiles,
 		else if ( kind == "switch" )   { match = ( e->behavior == &actSwitch ); }
 		else if ( kind == "gate" )     { match = ( e->behavior == &actGate ); }
 		else if ( kind == "ladder" )   { match = ( e->behavior == &actLadder ); }
-		else if ( kind == "portal" )   { match = ( e->behavior == &actPortal ); }
+		else if ( kind == "portal" )   { match = ( e->behavior == &actPortal || e->behavior == &actCustomPortal ); }
 		else if ( kind == "item" )     { match = ( e->behavior == &actItem ); }
 		else if ( kind == "gold" )     { match = ( e->behavior == &actGoldBag ); }
 		else if ( kind == "boulder" )  { match = ( e->behavior == &actBoulder ); }
@@ -512,6 +563,7 @@ SAMWorld::LevelInfo SAMWorld::level()
 	l.noDigging    = ( MFLAG_DISABLEDIGGING != 0 );
 	l.noTeleport   = ( MFLAG_DISABLETELEPORT != 0 );
 	l.noLevitation = ( MFLAG_DISABLELEVITATION != 0 );
+	l.map = SAMTravel::currentMapName();
 #endif
 	return l;
 }

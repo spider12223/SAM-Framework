@@ -5,6 +5,7 @@
 #include "sam_hud.hpp"
 #include "sam_logger.hpp"
 
+#include <algorithm>
 #include <functional>   // std::hash -- child frame names
 #include <map>
 #include <string>
@@ -14,6 +15,8 @@
 #	include "main.hpp"
 #	include "ui/Frame.hpp"   // gui (public root Frame), Frame::virtualScreenX/Y
 #	include "ui/Field.hpp"
+#	include "ui/Font.hpp"
+#	include "sam_nametags.hpp"   // fontLoads
 #	define SAM_HUD_HAVE_UI 1
 #endif
 
@@ -61,6 +64,7 @@ namespace
 	// Keyed by "namespace\0id" so ids are scoped to the mod that set them: two mods may both
 	// call their bar "hp", and clearing one mod's HUD cannot touch another's.
 	std::map<std::string, HudWidget> s_widgets;
+	std::map<std::string, std::string> s_fonts;   // same key; its own map, so moving a text keeps its font
 
 	// A NUL separator, so a namespace or id containing the separator cannot forge a key for
 	// another mod -- neither can contain a NUL, because both arrive as C strings.
@@ -124,8 +128,12 @@ namespace
 		if ( v.kind == HudWidget::TEXT )
 		{
 			// Generous width so long text is never clipped; the field draws left-aligned inside it.
-			cell->setSize(SDL_Rect{ v.x, v.y, Frame::virtualScreenX, 24 });
-			cell->setActualSize(SDL_Rect{ 0, 0, Frame::virtualScreenX, 24 });
+			const auto font = s_fonts.find(id);
+			Font* face = font == s_fonts.end() ? nullptr : Font::get(font->second.c_str());
+			const int lines = 1 + (int)std::count(v.text.begin(), v.text.end(), '\n');
+			const int h = std::max(24, face ? (face->height(true) + 2) * lines : 24);
+			cell->setSize(SDL_Rect{ v.x, v.y, Frame::virtualScreenX, h });
+			cell->setActualSize(SDL_Rect{ 0, 0, Frame::virtualScreenX, h });
 			cell->setColor(0);
 			Field* f = cell->findField("t");
 			if ( !f )
@@ -135,7 +143,8 @@ namespace
 				f->setHJustify(Field::justify_t::LEFT);
 				f->setVJustify(Field::justify_t::TOP);
 			}
-			f->setSize(SDL_Rect{ 0, 0, Frame::virtualScreenX, 24 });
+			f->setSize(SDL_Rect{ 0, 0, Frame::virtualScreenX, h });
+			if ( face ) { f->setFont(font->second.c_str()); }
 			f->setText(v.text.c_str());
 			f->setColor(v.color);
 			return true;
@@ -147,22 +156,23 @@ namespace
 			// with colours is all a bar needs; no images, so nothing to ship and nothing to load.
 			cell->setSize(SDL_Rect{ v.x, v.y, v.w, v.h });
 			cell->setActualSize(SDL_Rect{ 0, 0, v.w, v.h });
-			cell->setColor(makeColor(0, 0, 0, 160));
-			cell->setBorder(0);
-			Frame* fill = cell->findFrame("f");
-			if ( !fill )
+			// Two pictures of one white pixel, not two coloured frames: a frame only paints its own
+			// colour when it is not hollow, and one that is not hollow takes the mouse from the game.
+			// (The frames were hollow, so up to 3.16.0 a bar never drew at all.)
+			const char* const white = "images/system/white.png";
+			const SDL_Rect full{ 0, 0, (int)(v.w * v.frac), v.h };
+			if ( !cell->findImage("f") )
 			{
-				fill = cell->addFrame("f");
-				if ( !fill ) { return false; }
-				fill->setBorder(0);
-				fill->setHollow(true);
+				cell->addImage(SDL_Rect{ 0, 0, v.w, v.h }, 0, white, "b");
+				if ( !cell->addImage(full, v.color, white, "f") ) { return false; }
 			}
-			const int fw = (int)(v.w * v.frac);
-			fill->setSize(SDL_Rect{ 0, 0, fw > 0 ? fw : 1, v.h });
-			fill->setActualSize(SDL_Rect{ 0, 0, fw > 0 ? fw : 1, v.h });
-			fill->setColor(v.color);
-			// A zero-length bar should read as empty, not as a 1px sliver of colour.
-			fill->setInvisible(v.frac <= 0.0);
+			Frame::image_t* back = cell->findImage("b");
+			Frame::image_t* fill = cell->findImage("f");
+			back->pos = SDL_Rect{ 0, 0, v.w, v.h };
+			back->color = makeColor(0, 0, 0, 160);
+			fill->pos = full;
+			fill->color = v.color;
+			fill->disabled = full.w <= 0;   // a width of 0 would mean "the picture's own size"
 			return true;
 		}
 
@@ -261,6 +271,22 @@ bool SAMHud::text(const std::string& ns, const std::string& id, int x, int y, co
 #endif
 }
 
+bool SAMHud::font(const std::string& ns, const std::string& id, const std::string& face)
+{
+#ifndef SAM_HUD_HAVE_UI
+	(void)ns; (void)id; (void)face;
+	return false;
+#else
+	if ( id.empty() || !SAMNametags::fontLoads(face) ) { return false; }
+	const std::string k = keyOf(ns, id);
+	s_fonts[k] = face;
+	const auto it = s_widgets.find(k);
+	Frame* root = it == s_widgets.end() ? nullptr : container(true);
+	if ( root ) { paint(root, k, it->second); }
+	return true;
+#endif
+}
+
 bool SAMHud::bar(const std::string& ns, const std::string& id, int x, int y, int w, int h, double frac, unsigned int rgba)
 {
 #ifndef SAM_HUD_HAVE_UI
@@ -347,6 +373,7 @@ bool SAMHud::clear(const std::string& ns, const std::string& id)
 	// since this widget was set, and "was it showing" must not depend on that.
 #ifdef SAM_HUD_HAVE_UI
 	const std::string k = keyOf(ns, id);
+	s_fonts.erase(k);
 	if ( s_widgets.erase(k) == 0 ) { return false; }
 	if ( Frame* root = container(false) )
 	{
@@ -364,6 +391,10 @@ void SAMHud::clearNamespace(const std::string& ns)
 {
 #ifdef SAM_HUD_HAVE_UI
 	const std::string prefix = ns + std::string(1, '\0');
+	for ( auto it = s_fonts.begin(); it != s_fonts.end(); )
+	{
+		if ( it->first.compare(0, prefix.size(), prefix) == 0 ) { it = s_fonts.erase(it); } else { ++it; }
+	}
 	Frame* root = container(false);
 	for ( auto it = s_widgets.begin(); it != s_widgets.end(); )
 	{
@@ -384,6 +415,7 @@ void SAMHud::clearAll()
 {
 	const bool had = !s_widgets.empty();
 	s_widgets.clear();
+	s_fonts.clear();
 #ifdef SAM_HUD_HAVE_UI
 	// Drop the whole container, so nothing a mod drew can survive its unload.
 	if ( Frame* root = container(false) ) { root->removeSelf(); }

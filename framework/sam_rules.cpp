@@ -795,6 +795,28 @@ namespace SAMRules
 	// Called BEFORE the next floor loads, not after: followers are re-summoned during the load
 	// and fire world.on_monster_spawned, and a clear after that erased what a handler had just
 	// given them.
+	bool setAllegiance(long long uid, const std::string& how, std::string& why)
+	{
+		if ( multiplayer == CLIENT ) { why = "host only."; return false; }
+		Entity* e = ( uid > 0 && uid <= 0x7FFFFFFFLL ) ? uidToEntity((Sint32)uid) : nullptr;
+		Stat* s = e ? e->getStats() : nullptr;
+		if ( !s || e->behavior != &actMonster ) { why = "uid " + std::to_string(uid) + " is not a creature."; return false; }
+		if ( how == "peaceful" ) { s->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ALLY; }
+		else if ( how == "recruitable" ) { s->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_RECRUITABLE; }
+		else if ( how == "hostile" ) { s->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY; return true; }
+		else if ( how == "default" ) { s->monsterForceAllegiance = Stat::MONSTER_FORCE_ALLEGIANCE_NONE; return true; }
+		else { why = "allegiance must be \"peaceful\", \"recruitable\", \"hostile\" or \"default\", not \"" + how + "\"."; return false; }
+		// It may already be after somebody it is now friends with.
+		Entity* target = uidToEntity(e->monsterTarget);
+		if ( target && e->checkFriend(target) )
+		{
+			e->monsterReleaseAttackTarget(true);
+			e->monsterState = MONSTER_STATE_WAIT;
+			serverUpdateEntitySkill(e, 0);
+		}
+		return true;
+	}
+
 	void clearMonsterModifiersForNewFloor()
 	{
 		if ( !s_immMonster.empty() ) { s_immMonster.clear(); refreshAnyImm(); }

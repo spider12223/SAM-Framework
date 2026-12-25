@@ -27,6 +27,8 @@ class Stat;             // Barony stat.hpp — forward declared so this header s
 
 // Custom class ids occupy [1000, ...). Chosen well above NUMCLASSES (26).
 static const int SAM_CLASS_ID_BASE = 1000;
+// A saved character whose class comes from a mod that is not on (SAMSaves): no bonuses, no gear, its own name.
+static const int SAM_CLASS_MISSING = 1999;
 
 // One entry in a class's starting_items array (mirrors class.schema.json).
 struct SAMStartingItem
@@ -112,6 +114,10 @@ struct SAMClassDef
 	// Accursed). Read by playerRequiresBloodToSustain via SAMClasses::requiresBloodDiet().
 	bool bloodDiet = false;
 
+	// (3.17.0) Optional "default_race": picking this class at character select also picks this race
+	// ("AUTOMATON", or a mod's "ns:race"). The player can still change it. As written; see defaultRaceFor.
+	std::string defaultRace;
+
 	// Optional character-select RATINGS (cosmetic; character-creation screen only).
 	//   statRatings : size 0 (undeclared) or exactly 6, in STR,DEX,CON,INT,PER,CHR order;
 	//                 each "bad"/"poor"/"average"/"decent"/"good" (the vanilla vocabulary).
@@ -169,6 +175,9 @@ public:
 	// True iff this (custom) class opted into a blood diet. False for a vanilla id, an
 	// unregistered id, or a class without the flag. Read by playerRequiresBloodToSustain.
 	static bool requiresBloodDiet(int classId);
+	// The playerRace id of the class's "default_race", or -1: none written, or it names no race that
+	// can be played. Looked up when asked, because a class loads before another mod's races do.
+	static int defaultRaceFor(int classId);
 
 	// How many starting_spells this (custom) class declared. 0 for a vanilla/unregistered id.
 	// Used to protect those front-of-list class spells from a cursed spellbook's forget roll.
@@ -191,6 +200,15 @@ public:
 	// the engine's event sites can emit it instead of a raw language-file lookup -- two of
 	// which were emitting "Effect has no use" and "DEPRECATED".
 	static std::string canonicalName(int classId, int player);
+
+	// What sam_get_class hands to a script of mod `ns`: canonicalName, except for a mod written
+	// before 2.7.0, when that function returned the display name. Such a mod quotes one of its own
+	// classes' display names in its scripts and never that class's id, so it gets the name back.
+	static std::string nameForScript(int classId, int player, const std::string& ns);
+	// A script file mod `ns` loaded, read when nameForScript first needs it.
+	static void noteScript(const std::string& ns, const std::string& path);
+	// sam_is_class: true when `nameOrId` is this class's id, display name or vanilla name, in any case.
+	static bool matches(int classId, const std::string& nameOrId);
 
 	// --- v0.7.0 Feature 5: modify existing content (revert on unload) ----------
 	// Override a class's STARTING stats. classnum is a vanilla id (0..NUMCLASSES-1)

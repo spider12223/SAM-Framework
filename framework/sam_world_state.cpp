@@ -3,6 +3,12 @@
 #include "sam_sync.hpp"   // the mod-set fingerprint this save was made with
 #include "sam_items.hpp"  // saveIdTable: what every custom item id MEANT when this save was written
 #include "sam_races.hpp"  // saveIdTable: and what every custom race number meant
+#include "sam_classes.hpp"
+#include "sam_spells.hpp"
+#include "sam_effects.hpp"
+#include "sam_item_data.hpp"
+#include "sam_saves.hpp"  // what the save keeps from mods that are not on
+#include "sam_travel.hpp" // currentMap: which map a mod had the party on
 
 #include <cstring>
 #include <map>
@@ -23,6 +29,24 @@ namespace SAMWorldState
 		constexpr const char* kItemIdsKey = "sam_itemids";
 		// "200=ns:a;201=ns:b;..." -- the same, for races; read back by scores.cpp getSaveGameInfo.
 		constexpr const char* kRaceIdsKey = "sam_raceids";
+		// The map this floor was loaded from, when a mod asked for it by name (SAMTravel).
+		constexpr const char* kMapKey = "sam_map";
+		// The same tables for classes, spells and effects; read back by SAMSaves::resolve.
+		constexpr const char* kClassIdsKey = "sam_classids";
+		constexpr const char* kSpellIdsKey = "sam_spellids";
+		constexpr const char* kEffectIdsKey = "sam_effectids";
+
+		// Classes, spells and effects are numbered from `base` without gaps.
+		template <class Get> std::string idTable(int base, int count, Get get)
+		{
+			std::string out;
+			for ( int id = base; id < base + count; ++id )
+			{
+				const auto* def = get(id);
+				if ( def && !def->id.empty() ) { out += (out.empty() ? "" : ";") + std::to_string(id) + "=" + def->id; }
+			}
+			return out;
+		}
 		std::string s_savedModSet;   // what the save being loaded was made with
 		bool        s_haveSavedModSet = false;
 
@@ -144,6 +168,15 @@ namespace SAMWorldState
 		// And what each custom RACE number meant: the character's race is stored as that number.
 		const std::string raceIds = SAMRaces::saveIdTable();
 		if ( !raceIds.empty() ) { out.push_back(std::make_pair(std::string(kRaceIdsKey), raceIds)); }
+		for ( const auto& table : {
+			std::make_pair(kClassIdsKey, idTable(SAM_CLASS_ID_BASE, SAMClasses::count(), SAMClasses::getClass)),
+			std::make_pair(kSpellIdsKey, idTable(SAM_SPELL_ID_BASE, SAMSpells::count(), SAMSpells::getSpell)),
+			std::make_pair(kEffectIdsKey, idTable(SAM_EFFECT_SLOT_BASE, SAMEffects::count(), SAMEffects::get)),
+			std::make_pair(SAMSaves::kKeptKey, SAMSaves::kept()) } )
+		{
+			if ( !table.second.empty() ) { out.push_back(std::make_pair(std::string(table.first), table.second)); }
+		}
+		if ( !SAMTravel::currentMap().empty() ) { out.push_back(std::make_pair(std::string(kMapKey), SAMTravel::currentMap())); }
 
 		for ( const auto& nsEntry : s_data )
 		{
@@ -163,6 +196,9 @@ namespace SAMWorldState
 		// A save is authoritative for its own character: whatever we were holding from a
 		// previous run must not survive into this one.
 		s_data.clear();
+		SAMSaves::setKept(std::string());
+		SAMItemData::load(std::string());
+		SAMTravel::restoreFromSave(std::string());
 	}
 
 	bool absorb(const std::string& key, const std::string& value)
@@ -173,8 +209,10 @@ namespace SAMWorldState
 			s_haveSavedModSet = true;
 			return true;
 		}
-		if ( key == kItemIdsKey ) { return true; } // consumed earlier, at file-read time
-		if ( key == kRaceIdsKey ) { return true; } // likewise
+		if ( key == kItemIdsKey || key == kRaceIdsKey || key == kClassIdsKey || key == kSpellIdsKey || key == kEffectIdsKey ) { return true; }   // consumed earlier, at file-read time
+		if ( key == SAMSaves::kKeptKey ) { SAMSaves::setKept(value); return true; }
+		if ( key == SAMSaves::kItemDataKey ) { SAMItemData::load(value); return true; }
+		if ( key == kMapKey ) { SAMTravel::restoreFromSave(value); return true; }
 		const size_t plen = strlen(kPrefix);
 		if ( key.compare(0, plen, kPrefix) != 0 ) { return false; }
 		const size_t sep = key.find(':', plen);
@@ -216,19 +254,19 @@ namespace SAMWorldState
 			return;
 		}
 
-		// A different set means different ids for classes, races, spells and effects (custom
-		// ITEMS are re-matched by name on load, see the item lines above this one). Name both
-		// sides: the player can usually fix it by re-enabling something.
+		// Everything was matched by name already (SAMSaves::resolve). Name both sides: the player
+		// can usually fix a missing one by re-enabling something.
 		SAM_WARN("WORLD", "This save was made with a different set of mods.");
 		SAM_WARN("WORLD", "  saved with: " + (s_savedModSet.empty() ? std::string("(none)") : SAMSync::stripDigests(s_savedModSet)));
 		SAM_WARN("WORLD", "  loaded now: " + (now.empty() ? std::string("(none)") : SAMSync::stripDigests(now)));
-		SAM_WARN("WORLD", "  Custom classes, races, spells and effects in this save may not be"
-			" the ones they were. Re-enable the missing mods to restore them.");
+		SAM_WARN("WORLD", "  What a missing mod added is kept in the save and comes back when the mod is on.");
 	}
 
 	void clearAll()
 	{
 		s_data.clear();
+		SAMSaves::setKept(std::string());
+		SAMItemData::load(std::string());
 		s_savedModSet.clear();
 		s_haveSavedModSet = false;
 	}

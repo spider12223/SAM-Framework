@@ -15,6 +15,7 @@
 #include "sam_logger.hpp"
 #include "sam_items.hpp"
 #include "sam_spells.hpp"
+#include "sam_ally_items.hpp"   // carriedItem
 
 #include <map>
 #include <new>
@@ -963,6 +964,35 @@ Item* findMirrorItem(std::uint32_t uid, int* owner)
 	return nullptr;
 }
 
+// Host and singleplayer: what creatures wear and carry (a shop's stock included), and what is in chests.
+static Item* carriedInTheWorld(Uint32 uid)
+{
+	if ( multiplayer == CLIENT ) { return nullptr; }
+	for ( node_t* node = map.entities ? map.entities->first : nullptr; node; node = node->next )
+	{
+		Entity* e = (Entity*)node->element;
+		if ( e->behavior == &actMonster )
+		{
+			if ( Item* item = SAMAllyItems::carriedItem(e->getStats(), uid) ) { return item; }
+		}
+		else if ( e->behavior == &actChest )
+		{
+			const list_t* chest = e->getChestInventoryList();
+			for ( node_t* n = chest ? chest->first : nullptr; n; n = n->next )
+			{
+				if ( ((Item*)n->element)->uid == uid ) { return (Item*)n->element; }
+			}
+		}
+	}
+	return nullptr;
+}
+
+std::uint32_t proxyFor(int player, std::uint32_t ownerUid)
+{
+	const auto it = s_byOwner.find({ player, ownerUid });
+	return it == s_byOwner.end() ? 0 : it->second;
+}
+
 Item* resolveItem(long long uid, Use use, const char* fn, int* holder)
 {
 	if ( holder ) { *holder = -1; }
@@ -995,6 +1025,7 @@ Item* resolveItem(long long uid, Use use, const char* fn, int* holder)
 				+ std::to_string(owner) + "'s item, on their machine, and their game could not be reached; nothing changed.");
 			return nullptr;
 		}
+		if ( Item* it = carriedInTheWorld(u) ) { return it; }
 	}
 	// Once per function, not per uid: a script polling uids it kept after the items were used
 	// up would otherwise write a line per uid.

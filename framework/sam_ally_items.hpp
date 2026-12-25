@@ -40,6 +40,8 @@ namespace SAMAllyItems
 	// The player index (0..3) a creature follows, or -1 for a creature that follows nobody
 	// (a wild monster, a player, a uid that is nothing).
 	int leaderOf(std::uint32_t uid);
+	// The item with this uid among what a creature carries and wears, or nullptr.
+	Item* carriedItem(Stat* s, std::uint32_t uid);
 
 	// What a monster carries and wears: { pockets = [item...], worn = { helmet = item, ... } }, or
 	// nil for a uid that is not a monster. An item is the same row sam_get_inventory gives

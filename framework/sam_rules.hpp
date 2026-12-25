@@ -103,6 +103,10 @@ namespace SAMRules
 	int visionRange(const Stat* s, const Entity* my, int vanilla);
 	int sneakVisionRange(const Stat* s, const Entity* my, int vanilla);
 
+	// sam_set_monster_allegiance: the engine's own per-creature setting (Stat::monsterForceAllegiance),
+	// which outranks the race table for players and everyone who follows one. False with `why`.
+	bool setAllegiance(long long uid, const std::string& how, std::string& why);
+
 	// Everything keyed by a creature's uid -- modifiers and per-creature immunities -- is dropped
 	// on every floor. Players survive the floor, but not the run:
 	void clearMonsterModifiersForNewFloor();

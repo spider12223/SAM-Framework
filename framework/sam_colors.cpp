@@ -121,17 +121,7 @@ namespace
 	SAMNet::TickHook s_tickHook(&tick);
 	SAMNet::ClearHook s_clearHook(&clearAll);
 	SAMNet::HelloHook s_helloHook(&hello);
-
-	// Is this drawn as part of its parent? A creature's limbs and gear are its bodyparts; what it drops,
-	// shoots, bleeds or summons names it as parent too, and keeps its own colours. A prop has no such
-	// list, so everything that names it (a chest's lid) counts.
-	bool partOfParent(const Entity* e)
-	{
-		const Entity* parent = entityFor((std::uint32_t)e->parent);
-		if ( !parent ) { return false; }
-		if ( parent->behavior != &actMonster && parent->behavior != &actPlayer ) { return true; }
-		return std::find(parent->bodyparts.begin(), parent->bodyparts.end(), e) != parent->bodyparts.end();
-	}
+	SAMNet::ForgetHook s_forgetHook(&clearAll);
 
 	void channels(std::uint32_t rgba, float& r, float& g, float& b, float& a)
 	{
@@ -140,6 +130,14 @@ namespace
 		b = (float)((rgba >> 8) & 0xFF) / 255.f;
 		a = (float)(rgba & 0xFF) / 255.f;
 	}
+}
+
+bool SAMColors::partOfParent(const Entity* e)
+{
+	const Entity* parent = entityFor((std::uint32_t)e->parent);
+	if ( !parent ) { return false; }
+	if ( parent->behavior != &actMonster && parent->behavior != &actPlayer ) { return true; }
+	return std::find(parent->bodyparts.begin(), parent->bodyparts.end(), e) != parent->bodyparts.end();
 }
 
 void SAMColors::onFloorChange() { s_colors.clear(); }

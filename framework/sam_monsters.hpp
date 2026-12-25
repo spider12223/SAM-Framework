@@ -120,7 +120,25 @@ public:
 		int hitbox = 0;
 		double yawOffsetDeg = 0.0;         // rotate the model this many degrees about Z, for a
 		                                   // .vox authored facing a different way than Barony expects
+
+		// "limb_models": instead of one whole model, the creature's own head, torso, legs and arms,
+		// which the game goes on swinging as it does the base creature's (it still shows what it
+		// holds and wears on its head and back). Spelt as a race's limb_models are. limb[] is in
+		// LIMB_HUMANOID_* order from the torso; bent[] is the right then the left arm while that
+		// hand holds something. Empty = that part stays the base creature's.
+		std::string head;
+		std::string limb[5];
+		std::string bent[2];
+		bool anyLimb() const
+		{
+			if ( !head.empty() || !bent[0].empty() || !bent[1].empty() ) { return true; }
+			for ( const std::string& l : limb ) { if ( !l.empty() ) { return true; } }
+			return false;
+		}
 	};
+
+	// Whether this monster type is built from the LIMB_HUMANOID_* parts (torso, legs, arms).
+	static bool hasHumanoidLimbs(int monsterType);
 
 	// The body declared for a monster VARIANT, by the variant's display name, or nullptr.
 	static const BodyDef* bodyForName(const char* variantName);

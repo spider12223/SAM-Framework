@@ -245,15 +245,21 @@ namespace SAMNet
 	//                                          than once for one connection: a new run and a
 	//                                          repaired channel both start with a fresh HELLO,
 	//                                          so send the whole picture, not a difference)
+	//   static SAMNet::ForgetHook f(&myDrop); (client: this machine's channel broke mid-game and the
+	//                                          host's hooks above are about to say everything again.
+	//                                          Drop what they restate, or a value that went back to
+	//                                          its default in a lost message stays here for good)
 	using TickFn = void (*)();
 	using ClearFn = void (*)();
 	using HelloFn = void (*)(int player);
 	void addTickHook(TickFn fn);
 	void addClearHook(ClearFn fn);
 	void addHelloHook(HelloFn fn);
+	void addForgetHook(ClearFn fn);
 	struct TickHook { explicit TickHook(TickFn fn) { addTickHook(fn); } };
 	struct ClearHook { explicit ClearHook(ClearFn fn) { addClearHook(fn); } };
 	struct HelloHook { explicit HelloHook(HelloFn fn) { addHelloHook(fn); } };
+	struct ForgetHook { explicit ForgetHook(ClearFn fn) { addForgetHook(fn); } };
 
 	// Client side: fire `name` on the host, about this client's player. `ints`/`strings`
 	// are the fields; "player" is always overwritten by the host with the sender's slot.

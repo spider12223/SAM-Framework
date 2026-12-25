@@ -43,8 +43,11 @@ export const initialState = {
   baseline: null,
 };
 
+// By name, not by whole id: an entry saved before the namespace was changed is the same entry, and
+// the two would be written to the same file.
+const nameOf = (id) => String(id ?? '').split(':').pop();
 function upsert(list, def) {
-  const i = list.findIndex((x) => x.id === def.id);
+  const i = list.findIndex((x) => nameOf(x.id) === nameOf(def.id));
   return i >= 0 ? list.map((x, j) => (j === i ? def : x)) : [...list, def];
 }
 

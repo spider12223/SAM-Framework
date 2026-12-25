@@ -580,10 +580,47 @@
         "death": {
           "type": "string",
           "description": "Shown on the corpse poof at the moment it dies. Falls back to whatever it was already drawing."
+        },
+        "limb_models": {
+          "type": "object",
+          "description": "(new in 3.17.0) Instead of \"model\": the creature's own head, torso, arms and legs, one model each. The game goes on walking, swinging and casting with them exactly as it does with the base creature's, and still shows its weapon, shield, helmet and cloak. A part you leave out stays the base creature's; armour worn over a part you replace is not shown. Only for a base_type with separate arms and legs: human, skeleton, goblin, goatman, gnome, kobold, insectoid, automaton, incubus, succubus, vampire, shadow, shopkeeper, dryad, gremlin, myconid or salamander.",
+          "properties": {
+            "head": { "type": "string", "description": "The head. A model id from this mod's \"models\" list." },
+            "torso": { "type": "string", "description": "The chest. A model id from this mod's \"models\" list." },
+            "arm_right": {
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "object",
+                  "required": ["model"],
+                  "properties": { "model": { "type": "string" }, "bent": { "type": "string" } },
+                  "additionalProperties": false
+                }
+              ],
+              "description": "The right (weapon) arm. Give { \"model\": \"...\", \"bent\": \"...\" } to use a second model while that hand holds something or the creature attacks, which is when the game bends the arm."
+            },
+            "arm_left": {
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "object",
+                  "required": ["model"],
+                  "properties": { "model": { "type": "string" }, "bent": { "type": "string" } },
+                  "additionalProperties": false
+                }
+              ],
+              "description": "The left (shield) arm. Give { \"model\": \"...\", \"bent\": \"...\" } to use a second model while that hand holds something or the creature attacks, which is when the game bends the arm."
+            },
+            "leg_right": { "type": "string", "description": "The right leg. A model id from this mod's \"models\" list." },
+            "leg_left": { "type": "string", "description": "The left leg. A model id from this mod's \"models\" list." }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
         }
       },
-      "required": [
-        "model"
+      "oneOf": [
+        { "required": ["model"] },
+        { "required": ["limb_models"] }
       ],
       "additionalProperties": false
     }

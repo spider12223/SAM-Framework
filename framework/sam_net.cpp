@@ -149,6 +149,8 @@ namespace
 	std::vector<TickFn>& tickHooks() { static std::vector<TickFn> v; return v; }
 	std::vector<ClearFn>& clearHooks() { static std::vector<ClearFn> v; return v; }
 	std::vector<HelloFn>& helloHooks() { static std::vector<HelloFn> v; return v; }
+	std::vector<ClearFn>& forgetHooks() { static std::vector<ClearFn> v; return v; }
+	bool s_forget = false;   // client: said hello again mid-game, and the host has not answered yet
 	std::set<std::string> s_warned;
 
 	bool s_forwarded = false;
@@ -277,7 +279,11 @@ namespace
 		s_helloAcked = false;
 		s_helloGaveUp = false;
 		s_helloAttempts = 0;
-		if ( why ) { SAM_INFO("NET", std::string("Saying hello to the host again: ") + why + "."); }
+		if ( why )
+		{
+			s_forget = true;
+			SAM_INFO("NET", std::string("Saying hello to the host again: ") + why + ".");
+		}
 	}
 
 	// Hand every frame that is next in line to the queue the tick dispatches from, and stop while
@@ -534,6 +540,13 @@ namespace
 		{
 			if ( multiplayer == CLIENT && in.from < 0 )
 			{
+				if ( s_forget && in.session == s_fromHost.session )
+				{
+					// The host's answer begins: it restates what IS, so whatever was put back to
+					// normal in the messages that were lost has to go first.
+					s_forget = false;
+					for ( ClearFn fn : forgetHooks() ) { fn(); }
+				}
 				if ( in.op == Op::Call ) { runCall(in.body); continue; }
 				if ( in.op == Op::Restart )
 				{
@@ -839,6 +852,7 @@ void onHostOp(std::uint8_t op, HostOpHandler fn) { s_hostOps[op] = fn; }
 void allowClientEvent(const char* name) { if ( name ) { allowedEvents().insert(name); } }
 void addTickHook(TickFn fn) { if ( fn ) { tickHooks().push_back(fn); } }
 void addClearHook(ClearFn fn) { if ( fn ) { clearHooks().push_back(fn); } }
+void addForgetHook(ClearFn fn) { if ( fn ) { forgetHooks().push_back(fn); } }
 void addHelloHook(HelloFn fn) { if ( fn ) { helloHooks().push_back(fn); } }
 
 bool sendEventToHost(const std::string& name, const EventFields& fields)
@@ -1151,6 +1165,7 @@ void clear()
 	s_helloFirstTick = 0;
 	s_helloAttempts = 0;
 	s_inbound.clear();
+	s_forget = false;
 	s_replay.clear();
 	s_warned.clear();
 	s_contextPlayer = -1;

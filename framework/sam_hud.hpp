@@ -35,6 +35,10 @@ public:
 	static bool text(const std::string& ns, const std::string& id, int x, int y,
 		const std::string& value, unsigned int rgba);
 
+	// The font of one line of text, before or after it is shown: "path#size#outline", as
+	// sam_ui_font takes it. Kept until that text is cleared. False for a font that does not load.
+	static bool font(const std::string& ns, const std::string& id, const std::string& face);
+
 	// Show (or update) a horizontal bar. `frac` is clamped to 0..1.
 	static bool bar(const std::string& ns, const std::string& id, int x, int y, int w, int h,
 		double frac, unsigned int rgba);

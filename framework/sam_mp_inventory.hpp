@@ -115,12 +115,16 @@ namespace SAMMpInventory
 	list_t* listFor(int player);
 
 	// Resolve a script's item uid. Read: this machine's own players' items first, then (host
-	// only) the mirror of a remote player's backpack. Write: this machine's own players' items
-	// only; a remote player's item is carried to their machine by the trampoline before any
+	// only) the mirror of a remote player's backpack. Write: this machine's own players' items.
+	// Both, on the host, then what creatures, shops and chests hold (holder -1). A remote player's item is carried to their machine by the trampoline before any
 	// body runs, so a mirror item reaching a writer means it could not be carried. A miss is
 	// warned once per function. `holder` (optional) gets the player whose backpack it is, or -1.
 	enum class Use : std::uint8_t { Read, Write };
 	Item* resolveItem(long long uid, Use use, const char* fn, int* holder = nullptr);
+
+	// Host: the uid scripts know a joiner's item by, from the one its own machine uses. 0 before
+	// that machine has reported it.
+	std::uint32_t proxyFor(int player, std::uint32_t ownerUid);
 
 	// The mirrored item with this proxy uid, and whose it is. Host only; nullptr elsewhere.
 	Item* findMirrorItem(std::uint32_t uid, int* owner);

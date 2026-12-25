@@ -516,7 +516,47 @@ static Translated translateMonster(const json& in, const std::string& modNs, con
 				if ( fr.is_string() && !fr.get<std::string>().empty() ) { bd.fly.push_back(fr.get<std::string>()); }
 			}
 		}
-		if ( !bd.model.empty() )
+		if ( b.contains("limb_models") && b["limb_models"].is_object() )
+		{
+			const int hostType = ( in.contains("base_type") && in["base_type"].is_string() )
+				? monsterTypeIndex(in["base_type"].get<std::string>()) : -1;
+			if ( !bd.model.empty() || !SAMMonsters::hasHumanoidLimbs(hostType) )
+			{
+				SAMErrors::reportSemantic(MOD, fileLabel, "/body/limb_models", "",
+					!bd.model.empty() ? "used next to \"model\", which already draws the whole creature"
+						: "used on a base_type that has no separate arms and legs",
+					"one of: human, skeleton, goblin, goatman, gnome, kobold, insectoid, automaton, incubus, succubus, "
+					"vampire, shadow, shopkeeper, dryad, gremlin, myconid, salamander", "",
+					"limb_models ignored; the rest of the monster loaded.", true);
+			}
+			else
+			{
+				static const char* const kLimbs[] = { "torso", "leg_right", "leg_left", "arm_right", "arm_left" };
+				for ( const auto& part : b["limb_models"].items() )
+				{
+					int slot = -1;
+					for ( int i = 0; i < 5; ++i ) { if ( part.key() == kLimbs[i] ) { slot = i; } }
+					const auto& v = part.value();
+					const std::string model = v.is_string() ? v.get<std::string>()
+						: ( v.is_object() && v.contains("model") && v["model"].is_string() ) ? v["model"].get<std::string>() : "";
+					if ( (slot < 0 && part.key() != "head") || model.empty() )
+					{
+						SAMErrors::reportSemantic(MOD, fileLabel, "/body/limb_models/" + part.key(), v.dump(),
+							"not a body part with a model id",
+							"head, torso, arm_right, arm_left, leg_right or leg_left, with a model id from this mod's \"models\"", "",
+							"that part keeps the base creature's model.", true);
+						continue;
+					}
+					if ( slot < 0 ) { bd.head = model; continue; }
+					bd.limb[slot] = model;
+					if ( slot >= 3 && v.is_object() && v.contains("bent") && v["bent"].is_string() )
+					{
+						bd.bent[slot - 3] = v["bent"].get<std::string>();
+					}
+				}
+			}
+		}
+		if ( !bd.model.empty() || bd.anyLimb() )
 		{
 			auto prevBody = s_monsterBodies.find(tr.name);
 			if ( prevBody != s_monsterBodies.end() && prevBody->second.model != bd.model )
@@ -845,6 +885,21 @@ unsigned long long SAMMonsters::traitsForName(const char* variantName)
 	return ( it != s_monsterTraits.end() ) ? it->second : 0ULL;
 }
 
+bool SAMMonsters::hasHumanoidLimbs(int monsterType)
+{
+	switch ( monsterType )
+	{
+		// The bodies whose limb code uses the LIMB_HUMANOID_* layout (actmonster.cpp
+		// monsterAnimate, each one's MoveBodyparts).
+		case AUTOMATON: case DRYAD: case GREMLIN: case GNOME: case GOATMAN: case GOBLIN:
+		case HUMAN: case INCUBUS: case INSECTOID: case KOBOLD: case MYCONID: case SALAMANDER:
+		case SHADOW: case SHOPKEEPER: case SKELETON: case SUCCUBUS: case VAMPIRE:
+			return true;
+		default:
+			return false;
+	}
+}
+
 const SAMMonsters::BodyDef* SAMMonsters::bodyForName(const char* variantName)
 {
 	if ( !variantName || !*variantName || s_monsterBodies.empty() ) { return nullptr; }
@@ -862,6 +917,14 @@ void SAMMonsters::reportBodyResolution()
 	if ( s_monsterBodies.empty() ) { return; }
 	for ( const auto& kv : s_monsterBodies )
 	{
+		const BodyDef& d = kv.second;
+		for ( const std::string* part : { &d.head, &d.limb[0], &d.limb[1], &d.limb[2], &d.limb[3], &d.limb[4], &d.bent[0], &d.bent[1] } )
+		{
+			if ( part->empty() || SAMModels::modelIndexForId(*part) >= 0 ) { continue; }
+			SAM_WARN(MOD, "Monster '" + kv.first + "' limb_models names '" + *part + "', which is not a registered "
+				"model. That part keeps the base creature's. Declare the .vox in this mod's \"models\" list with that exact id.");
+		}
+		if ( d.model.empty() ) { continue; }
 		const int idx = SAMModels::modelIndexForId(kv.second.model);
 		if ( idx >= 0 )
 		{

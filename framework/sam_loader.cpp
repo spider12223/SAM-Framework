@@ -16,6 +16,7 @@
 #include "sam_races.hpp"
 #include "sam_sounds.hpp"
 #include "sam_music.hpp"   // mod music: tracks, vanilla replacements, floor rules
+#include "sam_problems.hpp"
 #include "sam_recipes.hpp"
 #include "sam_workbench.hpp"
 #include "sam_rooms.hpp"
@@ -25,6 +26,7 @@
 #ifndef EDITOR
 #include "sam_hud.hpp"   // script HUD, cleared on unload
 #include "sam_images.hpp" // mod-supplied pictures (overlay + HUD art)
+#include "sam_ui_theme.hpp" // sam_set_ui_image, sam_set_ui_color
 #include "sam_ui.hpp"     // interactive mod panels, closed on (un)load
 #include "sam_settings.hpp" // mod actions and mod settings, cleared on (un)load
 #include "sam_lobby.hpp"    // mod slot actions and lobby cards, cleared on (un)load
@@ -68,6 +70,9 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 {
 	SAMLogger::beginModLoad(); // opens the MOD LOAD section + starts the load-time clock
 	s_scriptLoadFailures = 0;
+#ifndef EDITOR
+	SAMProblems::onFloorChange(); // a mended script starts with a clean count
+#endif
 	SAM_INFO("CORE", "S.A.M initializing..." + (baronyVersion.empty() ? std::string() : (" (Barony " + baronyVersion + ")")));
 	SAM_INFO("CORE", "Scanning " + std::to_string(mountedPaths.size()) + " mounted mod path(s) for mod.json...");
 
@@ -98,6 +103,7 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 	SAMMpInput::clearClaims(); // the mods claim their uses again at top level
 	SAMHud::clearAll(); // a mod's HUD must never outlive the mod that drew it
 	SAMImages::clear(); // drop the image registry + every live overlay
+	SAMUiTheme::clear(); // the game's own interface pictures come back
 	SAMUi::closeAll();  // a panel must never outlive the mod that opened it
 #endif
 	SAMMonsterPatch::clear(); // v0.7.0 F5: drop any prior monster stat overrides
@@ -231,6 +237,7 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 			const std::string tsPath = m.modPath + "/" + base + ".ts";
 			if ( samExists(tsPath) && loadedScriptPaths.insert(tsPath).second )
 			{
+				SAMProblems::checkNames(tsPath);
 				if ( SAMJs::loadScriptTS(tsPath, tsCacheDir, tsCompilerPath, m.ns) )
 				{
 					SAM_INFO("JS", std::string("Loaded script: ") + samFileName(tsPath) + " (TypeScript) for " + kind + " [" + readableId + "]");
@@ -241,6 +248,7 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 			const std::string jsPath = m.modPath + "/" + base + ".js";
 			if ( samExists(jsPath) && loadedScriptPaths.insert(jsPath).second )
 			{
+				SAMProblems::checkNames(jsPath);
 				if ( SAMJs::loadScriptJS(jsPath, m.ns) )
 				{
 					SAM_INFO("JS", std::string("Loaded script: ") + samFileName(jsPath) + " (JavaScript) for " + kind + " [" + readableId + "]");
@@ -251,6 +259,7 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 			const std::string luaPath = m.modPath + "/" + base + ".lua";
 			if ( samExists(luaPath) && loadedScriptPaths.insert(luaPath).second )
 			{
+				SAMProblems::checkNames(luaPath);
 				if ( SAMLua::loadScript(luaPath, m.ns) )
 				{
 					SAM_INFO("LUA", std::string("Loaded script: ") + samFileName(luaPath) + " (Lua) for " + kind + " [" + readableId + "]");
@@ -379,6 +388,7 @@ void SAMLoader::unload()
 	SAMRooms::clear();         // drop injected rooms -> vanilla room pools
 	SAMSpells::clear();   // drop the custom-spell registry
 	SAMImages::clear();   // drop mod pictures + any overlay still on screen
+	SAMUiTheme::clear();  // the game's own interface pictures come back
 	SAMUi::closeAll();    // close every mod panel
 	// Same promise sam_hud.hpp makes: a HUD must never outlive the mod that drew it. Nothing
 	// else takes it down on this path -- Mods::unloadMods shows a loading screen WITH a
@@ -398,6 +408,7 @@ void SAMLoader::unload()
 	SAMLua::shutdown();   // drop the Lua behavior VM
 	SAMJs::shutdown();    // drop the JS/TS behavior VM (+ any transpile runtime)
 #endif
+	SAMLogger::clearLoadProblems();
 	SAMLogger::logSessionSummary(); // SESSION SUMMARY block + closing box
 }
 

@@ -61,6 +61,11 @@ namespace SAMColors
 	// Host and singleplayer (SAMMpEntities::onFloorChange): every colour belonged to the old floor.
 	void onFloorChange();
 
+	// Is this drawn as part of its parent? A creature's limbs and gear are its bodyparts; what it drops,
+	// shoots, bleeds or summons names it as parent too, and keeps its own look. A prop has no such
+	// list, so everything that names it (a chest's lid) counts.
+	bool partOfParent(const Entity* e);
+
 	// The draw path. `remap` is the model's 4x4 colour matrix (column i = what input channel i
 	// becomes), changed in place when the entity, or the one it is part of, has a model colour.
 	void remapModel(const Entity* e, float* remap);

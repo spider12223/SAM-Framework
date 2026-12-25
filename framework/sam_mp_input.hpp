@@ -35,6 +35,7 @@
 	  client -> host  EventFirst+0  USE     [u32 uid][u32 type][u32 status][u32 beatitude][u32 count][u32 appearance][u8 identified]
 	  host -> client  EventFirst+0  VERDICT [u32 uid][u8 allow]
 	  host -> client  EventFirst+1  UNPING  [u32 callout key]
+	  host -> client  EventFirst+2  USABLE  [u32 uid][u32 mapseed][str8 prompt, "" = taken back]
 	  client -> host  EventFirst+1  CLAIMED [u32 uid][u8 modifiers: 1 shift, 2 ctrl, 4 alt]   (3.16.0)
 	  (on_item_identified, on_spell_learned and on_spell_failed ride SAMNet's own Event op.)
 
@@ -156,6 +157,29 @@ namespace SAMMpInput
 	// it returns false before reading anything. Modifiers come from the keyboard player's keyboard
 	// only (SAMTest::heldModifiers), so a gamepad press is never claimed.
 	bool takeClaimedUse(int player, Entity* used);
+
+	// ------------------------------------------------------------------ usable things (3.17.0)
+	//
+	// sam_set_usable: Use on that entity fires player.on_use_entity with target "usable" instead of
+	// doing what it did. Every S.A.M machine keeps the prompts, because each player's own machine
+	// decides what their Use hits. Not saved, and gone with the floor.
+	//
+	// Host. "" takes the prompt back. False with `why` for a uid that names nothing.
+	bool setUsable(std::uint32_t uid, const std::string& prompt, std::string& why);
+	// The words over it ("Use" key glyph first, drawn by the game), or nullptr for everything else.
+	const char* usePrompt(const Entity* e);
+	// WorldUI_t::handleTooltips: a thing the game gives no prompt of its own gets one.
+	void giveUsePrompts();
+	void forgetUsable();   // host, before a floor loads
+
+	// ------------------------------------------------------------------ the item menu (3.17.0)
+	//
+	// sam_set_item_action: an entry of the mod's own when `player` right-clicks that kind of item.
+	// Picking it fires player.on_item_action on the host and does nothing else. On the player's own
+	// machine; gone when the run ends. "" takes it away. False with `why` when refused.
+	bool setItemAction(int player, const std::string& itemName, const std::string& label, std::string& why);
+	const char* itemActionLabel(int player, int type);   // nullptr when there is none
+	void activateItemAction(int player, const Item* item);
 
 	// player.on_before_equip, decided on the machine of the player who is equipping, before
 	// anything is equipped or sent. False = a handler refused. Nothing is said to the player: the

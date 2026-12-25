@@ -38,6 +38,7 @@ const JS_SRC = join(FW, 'sam_js_runtime.cpp')
 const CONTRACTS = join(FW, 'sam_mp_contracts.inc')
 const OUT_MD = join(ROOT, 'docs', 'function-reference.md')
 const OUT_DTS = join(ROOT, 'gui', 'public', 'sam.d.ts')
+const OUT_EVENTS = join(FW, 'sam_event_names.inc')
 
 // Every copy of these two files that ships, not just the two canonical ones.
 //
@@ -642,10 +643,14 @@ if (tsUnknown.size) {
 }
 console.log('ok  every parameter type maps to a real TypeScript type')
 
+const eventNames = '// Written by tools/gen_api_docs.mjs from samApi.js.\n'
+  + [...evDeclared].filter(n => !EV_NOT_A_SITE.has(n)).sort().map(n => `"${n}",\n`).join('')
+
 // Every output this tool writes, with the text it should hold right now.
 const OUTPUTS = [
   [OUT_MD, md, 'the reference on GitHub'],
   [OUT_DTS, dts, 'the definitions the Mod Builder hands out'],
+  [OUT_EVENTS, eventNames, 'the event names the game checks scripts against'],
   ...EXTRA.map(([p, kind, why]) => [p, kind === 'md' ? md : dts, why]),
 ]
 
@@ -677,6 +682,7 @@ if (CHECK_ONLY) {
 
 writeFileSync(OUT_MD, md, 'utf8')
 writeFileSync(OUT_DTS, dts, 'utf8')
+writeFileSync(OUT_EVENTS, eventNames, 'utf8')
 for (const [p, kind, why] of EXTRA) {
   if (!existsSync(dirname(p))) continue
   writeFileSync(p, kind === 'md' ? md : dts, 'utf8')

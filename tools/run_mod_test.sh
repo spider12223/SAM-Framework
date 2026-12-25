@@ -20,6 +20,8 @@ FLOOR=""
 MODIFIERS=""
 ESCAPE=""
 ORDERS=""
+RELOAD=""
+CONTINUE=""
 HOST=""
 JOIN=""
 TIMEOUT="180"
@@ -31,7 +33,7 @@ PROBE=""
 usage() {
 	sed -n '2,12p' "$0" | sed 's/^# \?//'
 	echo
-	echo "  --class <name>     class to start as (default barbarian)"
+	echo "  --class <name>     class to start as (default barbarian), or a mod's \"namespace:class\""
 	echo "  --race <ns:race>   a custom race to play as, by its JSON id (default the class's own)"
 	echo "  --seed <n>         dungeon seed (default fixed, so a failure repeats)"
 	echo "  --floor <n>        take the stairs down to floor n before leaving the mod to it."
@@ -41,6 +43,8 @@ usage() {
 	echo "                     (shift, ctrl, alt or none; e.g. shift,none,shift). Past the end: nothing held."
 	echo "  --escape <list>    game ticks on which Escape is held down, counted as the test mod's on_tick calls"
 	echo "                     (e.g. 300,400,500,600), for a test of ui.on_cancel"
+	echo "  --reload <tick>    on this game tick, leave the game and continue it from its save"
+	echo "  --continue         start from the save the last run left, not from a new character"
 	echo "  --orders <list>    orders to every party member, <tick>:wait, move, attack or follow"
 	echo "                     (e.g. 100:wait,300:follow), ticks counted as for --escape"
 	echo "  --host <port>      one half of a two-machine test: host a LAN game on this port and wait for"
@@ -61,6 +65,8 @@ while [ $# -gt 0 ]; do
 		--floor)    FLOOR="$2"; shift 2;;
 		--modifiers) MODIFIERS="$2"; shift 2;;
 		--escape)   ESCAPE="$2"; shift 2;;
+		--reload)   RELOAD="$2"; shift 2;;
+		--continue) CONTINUE=1; shift;;
 		--orders)   ORDERS="$2"; shift 2;;
 		--host)     HOST="$2"; shift 2;;
 		--join)     JOIN="$2"; shift 2;;
@@ -100,6 +106,8 @@ ARGS=(-samtest="$MODS" -samtesttimeout="$TIMEOUT" -windowed -size="$SIZE")
 [ -n "$PROBE" ] && ARGS+=(-samtestprobe="$PROBE")
 [ -n "$MODIFIERS" ] && ARGS+=(-samtestmodifiers="$MODIFIERS")
 [ -n "$ESCAPE" ] && ARGS+=(-samtestescape="$ESCAPE")
+[ -n "$RELOAD" ] && ARGS+=(-samtestreload="$RELOAD")
+[ -n "$CONTINUE" ] && ARGS+=(-samtestcontinue)
 [ -n "$ORDERS" ] && ARGS+=(-samtestorders="$ORDERS")
 [ -n "$HOST" ] && ARGS+=(-samtesthost="$HOST")
 [ -n "$JOIN" ] && ARGS+=(-samtestjoin="$JOIN")

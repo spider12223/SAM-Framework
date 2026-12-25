@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "townhub",
+  "name": "Town Hub",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "A town to come back to. Every dungeon floor has a trap door to a peaceful town where you arrive: shop, use the stash, then go back to the deepest floor you reached or to the first one."
+}

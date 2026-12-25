@@ -28,6 +28,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <map>
 #include <set>
 #include <cstdint>
 
@@ -476,6 +477,7 @@ void SAMClasses::loadFromManifest(const SAMModManifest& manifest)
 
 		def.gold = getInt(j, "gold", 0);
 		def.bloodDiet = getBool(j, "blood_diet", false);
+		def.defaultRace = getStr(j, "default_race");
 		if ( j.contains("ratings") && j["ratings"].is_object() )
 		{
 			const json& r = j["ratings"];
@@ -562,6 +564,8 @@ namespace
 	// Declared up here rather than beside resolveAppearance because SAMClasses::clear() has
 	// to empty it too -- leaving it further down made clear() a forward reference.
 	std::set<int> s_customHeadSprites;
+	std::map<std::string, std::vector<std::string>> s_scriptFiles;    // mod -> its script files
+	std::map<std::pair<std::string, int>, bool> s_wantsDisplayName;   // (mod, class) -> nameForScript's answer
 }
 
 void SAMClasses::clear()
@@ -572,6 +576,8 @@ void SAMClasses::clear()
 	// process, so Entity::isPlayerHeadSprite() keeps answering yes for vanilla content after
 	// the player has turned mods off.
 #ifndef EDITOR
+	s_scriptFiles.clear();
+	s_wantsDisplayName.clear();
 	s_customHeadSprites.clear();
 #endif
 	s_registry.clear();
@@ -668,7 +674,10 @@ void SAMClasses::overlayReplace(const std::map<int, SAMClassStatPatch>& patches,
 const SAMClassDef* SAMClasses::getClass(int classId)
 {
 	auto it = s_registry.find(classId);
-	return (it != s_registry.end()) ? &it->second : nullptr;
+	if ( it != s_registry.end() ) { return &it->second; }
+	if ( classId != SAM_CLASS_MISSING ) { return nullptr; }
+	static const SAMClassDef missing = [] { SAMClassDef d; d.id = "sam:missing_class"; d.name = "Missing Class"; return d; }();
+	return &missing;
 }
 
 bool SAMClasses::requiresBloodDiet(int classId)
@@ -726,6 +735,69 @@ std::string SAMClasses::canonicalName(int classId, int player)
 #endif
 }
 
+static std::string samFoldCase(std::string v)
+{
+	for ( char& c : v ) { c = (char)std::tolower((unsigned char)c); }
+	return v;
+}
+
+void SAMClasses::noteScript(const std::string& ns, const std::string& path)
+{
+	s_scriptFiles[ns].push_back(path);
+	s_wantsDisplayName.clear();
+}
+
+std::string SAMClasses::nameForScript(int classId, int player, const std::string& ns)
+{
+	const SAMClassDef* def = getClass(classId);
+	if ( !def || def->name.empty() || def->id.compare(0, ns.size() + 1, ns + ":") != 0 ) { return canonicalName(classId, player); }
+	const auto key = std::make_pair(ns, classId);
+	auto known = s_wantsDisplayName.find(key);
+	if ( known == s_wantsDisplayName.end() )
+	{
+		// ":slug" and not the whole id, so a script that joins the id from two pieces counts as knowing it.
+		const std::string slug = def->id.substr(ns.size());
+		bool quotesName = false, knowsId = false;
+		for ( const std::string& path : s_scriptFiles[ns] )
+		{
+			std::ifstream in(path, std::ios::binary);
+			const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+			for ( const char q : { '"', '\'' } )
+			{
+				quotesName = quotesName || text.find(q + def->name + q) != std::string::npos;
+				knowsId = knowsId || text.find(slug + q) != std::string::npos;
+			}
+		}
+		known = s_wantsDisplayName.emplace(key, quotesName && !knowsId).first;
+		if ( known->second )
+		{
+			SAM_INFO("CLASS", "The scripts of '" + ns + "' compare sam_get_class with the class's display name \"" + def->name
+				+ "\", as before 2.7.0, so they are given that name. New scripts: sam_is_class(player, \"" + def->id + "\").");
+		}
+	}
+	return known->second ? def->name : def->id;
+}
+
+bool SAMClasses::matches(int classId, const std::string& nameOrId)
+{
+	const std::string want = samFoldCase(nameOrId);
+	const SAMClassDef* def = getClass(classId);
+	if ( def ? (samFoldCase(def->id) == want || samFoldCase(def->name) == want) : samFoldCase(canonicalName(classId, 0)) == want ) { return true; }
+	// A name that is no class at all is a typo, and silence would look like "not that class".
+	static std::set<std::string> warned;
+	if ( classIdForIdString(nameOrId) < 0 && !warned.count(want) )
+	{
+		bool known = false;
+		for ( const auto& kv : s_registry ) { known = known || samFoldCase(kv.second.name) == want; }
+		if ( !known )
+		{
+			warned.insert(want);
+			SAM_WARN("CLASS", "sam_is_class: there is no class \"" + nameOrId + "\" (an id like \"mymod:knight\", a display name, or a vanilla class like \"barbarian\").");
+		}
+	}
+	return false;
+}
+
 int SAMClasses::classIdForIdString(const std::string& idString)
 {
 	for ( const auto& kv : s_registry )
@@ -733,11 +805,7 @@ int SAMClasses::classIdForIdString(const std::string& idString)
 		// Case-INSENSITIVE. The vanilla-name branch beside every caller of this lowercases, so an
 		// exact match here meant "MyMod:Sword" missed a declared "mymod:sword" while "Steel_Sword"
 		// resolved fine. Ids are stored exactly as the mod wrote them, so the fold happens here.
-		auto samFold = [](std::string v) {
-			for ( char& c : v ) { c = (char)std::tolower((unsigned char)c); }
-			return v;
-		};
-		if ( samFold(kv.second.id) == samFold(idString) )
+		if ( samFoldCase(kv.second.id) == samFoldCase(idString) )
 		{
 			return kv.first;
 		}
@@ -897,14 +965,13 @@ static void validateClassSemantics(const SAMClassDef& def, const std::string& fi
 		const SAMStartingItem& si = def.startingItems[i];
 		ItemType t;
 		const bool isCustomRef = si.type.find(':') != std::string::npos;
-		const bool vanilla = itemTypeFromName(si.type, t);
-		const bool custom = isCustomRef && (SAMItems::itemIdForIdString(si.type) >= 0);
-		if ( !vanilla && !custom )
+		// A mod's own items register after its classes, so a "ns:item" is not known yet: granting
+		// it says so if it really is missing, as with the spells below.
+		if ( !isCustomRef && !itemTypeFromName(si.type, t) )
 		{
-			const std::string sug = isCustomRef ? "" : SAMErrors::suggest(si.type, validItemTypeNames());
+			const std::string sug = SAMErrors::suggest(si.type, validItemTypeNames());
 			SAMErrors::reportSemantic(MOD, fileLabel,
-				"/starting_items/" + std::to_string(i) + "/type", si.type,
-				isCustomRef ? "custom item not found (is that mod loaded?)" : "not a known ItemType",
+				"/starting_items/" + std::to_string(i) + "/type", si.type, "not a known ItemType",
 				"a vanilla ItemType (e.g. \"IRON_SWORD\") or a \"namespace:item\" id",
 				sug.empty() ? "" : ("did you mean \"" + sug + "\"?"),
 				"class [" + def.id + "] skips this starting item.", /*warn=*/true);
@@ -1303,6 +1370,27 @@ int SAMClasses::headSpriteFor(int classnum, int playerRace)
 	// the wrong focal point.
 	auto def_it = def->appearanceHeadIdx.find("default");
 	return ( def_it != def->appearanceHeadIdx.end() ) ? def_it->second : -1;
+}
+
+int SAMClasses::defaultRaceFor(int classId)
+{
+	const SAMClassDef* def = getClass(classId);
+	if ( !def || def->defaultRace.empty() ) { return -1; }
+	if ( def->defaultRace.find(':') != std::string::npos )
+	{
+		const int id = SAMRaces::raceIdForIdString(def->defaultRace);
+		if ( id < 0 ) { SAM_WARN(MOD, "Class [" + def->id + "] default_race '" + def->defaultRace + "': no loaded mod has that race."); }
+		return id;
+	}
+	std::string want = def->defaultRace;
+	for ( char& ch : want ) { ch = (char)std::toupper((unsigned char)ch); }
+	for ( int r = RACE_HUMAN; r < RACE_ENUM_END; ++r )
+	{
+		const char* key = ( r >= RACE_RAT && r <= RACE_IMP ) ? nullptr : samRaceKey((int)getMonsterFromPlayerRace(r));   // those four are shapeshifts, not races
+		if ( key && want == key ) { return r; }
+	}
+	SAM_WARN(MOD, "Class [" + def->id + "] default_race '" + def->defaultRace + "' is not a race a player can pick.");
+	return -1;
 }
 
 bool SAMClasses::isCustomHeadSprite(int sprite)

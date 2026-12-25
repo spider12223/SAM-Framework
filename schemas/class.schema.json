@@ -1180,6 +1180,11 @@
       "default": false,
       "description": "If true, this class sustains on blood instead of food (like the Accursed)."
     },
+    "default_race": {
+      "type": "string",
+      "pattern": "^([A-Za-z]+|[a-z0-9_]+:[a-z0-9_]+)$",
+      "description": "(new in 3.17.0) Picking this class at character select also picks this race: a vanilla race (HUMAN, SKELETON, VAMPIRE, SUCCUBUS, GOATMAN, AUTOMATON, INCUBUS, GOBLIN, INSECTOID, GNOME, GREMLIN, DRYAD, MYCONID, SALAMANDER) or a mod's \"namespace:race\". The player can still pick another one afterwards. It is left alone when the player lacks the race's DLC or a challenge fixes the race."
+    },
     "ratings": {
       "type": "object",
       "description": "Optional character-select display: stat bars and difficulty stars. Cosmetic only.",

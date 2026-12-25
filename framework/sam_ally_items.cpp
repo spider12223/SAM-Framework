@@ -489,6 +489,13 @@ namespace SAMAllyItems
 		return v;
 	}
 
+	Item* carriedItem(Stat* s, std::uint32_t uid)
+	{
+		if ( !s ) { return nullptr; }
+		Item* it = findInPockets(s, uid);
+		return it ? it : findWorn(s, uid);
+	}
+
 	int leaderOf(std::uint32_t uid)
 	{
 		if ( uid == 0 ) { return -1; }
@@ -518,6 +525,8 @@ namespace SAMAllyItems
 		return out;
 	}
 
+	// Item::canUnequip's decision WITHOUT its side effect: the engine's own identifies the item, which a
+	// question must not do. sam_can_unequip asks this too.
 	bool canUnequipQuiet(const Item* it, const Stat* wielder)
 	{
 		if ( !it ) { return true; }
@@ -526,6 +535,7 @@ namespace SAMAllyItems
 		// runs, and its literals are stale anyway (100-103 are rings, not books). It was
 		// copied here by mistake and is deliberately absent now.
 		if ( it->type == TOOL_DUCK ) { return true; }
+		if ( samItemHasTrait(it->type, SAMItemTrait::CANNOT_UNEQUIP) ) { return false; }
 		if ( wielder )
 		{
 			// An automaton is never stuck with anything (items.cpp:6279).

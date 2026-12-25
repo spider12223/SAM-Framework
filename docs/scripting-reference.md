@@ -510,7 +510,8 @@ Fields vary per event; `sam_log(e.name)` inside your handler and read the log if
 `player.on_xp_gained` `player.on_gold_collected` `player.on_hunger_change`
 `player.on_floor_change` `player.on_player_joined` `player.on_player_left`
 `player.on_player_revived` `player.on_proficiency_increased`
-`player.on_use_entity` (from 3.16.0: only for a use a mod claimed with `sam_claim_use`)
+`player.on_use_entity` (from 3.16.0: only for a use a mod claimed with `sam_claim_use`, or on something
+it opened with `sam_set_usable`)
 
 ### Items
 
@@ -715,6 +716,112 @@ stash it.
 
 ---
 
+## Things players can press Use on (new in 3.17.0)
+
+`sam_set_usable(uid, prompt)` opens anything to the Use key: a townsperson, a bench or an altar made
+with `sam_spawn_entity`, a chest. Players in reach see your prompt, and pressing Use fires
+`player.on_use_entity` with `target` `"usable"`:
+
+```lua
+local smith
+function on_event(e)
+    if e.name == "game.on_level_entered" and e.player == 0 then   -- once per floor, for the host
+        smith = sam_spawn_monster(12, 9, "human")
+        sam_set_monster_allegiance(smith, "peaceful")
+        sam_set_usable(smith, "Ask for work")
+    elseif e.name == "player.on_use_entity" and e.uid == smith then
+        sam_message(e.player, "Bring me three iron ores.")
+    end
+end
+```
+
+It lasts until the party leaves the floor, or until you take it back with `sam_set_usable(uid, nil)`.
+
+---
+
+## Items that remember things (new in 3.17.0)
+
+`sam_set_item_data(uid, key, value)` writes on **one** item, and `sam_get_item_data(uid, key)` reads it
+back. It stays with that item when it is worn, dropped, traded, put in a chest or taken to the next
+floor, and it is in the save:
+
+```lua
+function on_event(e)
+    if e.name ~= "player.on_kill" then return end
+    local weapon = sam_get_equipped_item_id(e.player, "WEAPON")
+    for _, it in ipairs(sam_get_inventory(e.player)) do
+        if it.equipped and it.type == weapon then
+            sam_set_item_data(it.uid, "kills", (sam_get_item_data(it.uid, "kills") or 0) + 1)
+        end
+    end
+end
+```
+
+A value is a number, a string, true or false, or a table, 1024 bytes per item in all. The key is
+your mod's own; `"othermod:kills"` reads another mod's. Two piles with different things written on
+them do not merge. Tomes, readable books, mail scrolls, robots, a scepter, a feather, a loot bag and spells are refused, because
+the game keeps something of its own in the same place.
+
+---
+
+To change what the player reads, use `sam_customize_item`: it names one sword, adds lines to its tooltip,
+and can make it lighter or unbreakable.
+
+```lua
+sam_customize_item(uid, { name = "Dawnbringer", tooltip = { "+5 light", "Blessed at the altar" }, weight = 0.5 })
+```
+
+The lines show when the player picks "View item details", and they are only words. Make them true with a script, or with `sam_set_item_beatitude`.
+
+---
+
+## A class that plays by its own rules (new in 3.17.0)
+
+| You want | Use |
+|---|---|
+| A faster or slower swing, draw or reload | `sam_set_attack_speed(player, 1.3)` |
+| Heavy armour that does not slow its wearer | `sam_set_worn_weight(player, 0)` |
+| A hero who grows | `sam_set_body_scale(sam_get_player_uid(player), 1.5)`: looks only, the hitbox stays |
+| A blade in each hand | the item trait `dual_wield` |
+| A coat that never comes off, a hood no shopkeeper knows | the traits `cannot_unequip` and `hides_identity` |
+| A class that starts as one race | `"default_race": "AUTOMATON"` in the class JSON. The player can still pick another. |
+| A race that pushes boulders | `"can_push_boulders": true` in the race JSON |
+| "Consume" in the menu of a rock | `sam_set_item_action("GEM_ROCK", "Consume", player)`, then `player.on_item_action` |
+| A gun | a bow or crossbow of your own, and `player.on_before_shot` |
+| Servants with arms and legs of their own | `limb_models` in the monster's `body` ([custom models](custom-models.md)) |
+| Damage that counts as the player's | the last argument of `sam_deal_damage(uid, amount, player)`: they get the kill, the XP and the enemy bar, and it breaks doors and chests |
+
+A gun that fires three pellets in place of its arrow:
+
+```lua
+function on_event(e)
+    if e.name ~= "player.on_before_shot" or e.weapon_type ~= sam_item_id("mymod:shotgun") then return end
+    local x, y = sam_get_position(sam_get_player_uid(e.player))
+    for i = -1, 1 do
+        local a = sam_get_facing(e.player) + i * 0.15
+        sam_spawn_projectile(x, y, a, 8, 6, 50, "mymod:pellet", e.player)
+    end
+    return false   -- no arrow, no sound, and none taken from the quiver
+end
+```
+
+Speed, weight, size and the menu entry are not in the save. Set them in `game.on_game_start`, which also
+fires when a save is continued. The size also goes at every floor change, so set it again in
+`game.on_level_entered`.
+
+---
+
+## When a script goes wrong (new in 3.17.0)
+
+An error skips the one call it happened in, and the script goes on. After three errors in the same
+event, that event is switched off for that script until the next floor. A loop that never ends, or
+full memory, still stops the whole script. A message in the game names the
+mod when that happens, and the main menu's S.A.M badge says when a mod did not load fully;
+`sam_log.txt` has the file and the line. A misspelt `sam_` function or event name is warned about when
+the mod loads, with the real one when it is close.
+
+---
+
 ## Item traits
 
 Barony decides what an item *is* from hardcoded lists of vanilla items. A custom item is
@@ -738,6 +845,9 @@ you configure it. Traits put it on the list.
 | `tinker_throwable` | Throwable/deployable, like a bomb or trap |
 | `usable` | Offer a **Use** option in the inventory |
 | `unbreakable` (new in 3.6.0) | Is not worn down by use, hits, blocks or burning, and is safe from a cursed Scroll of Repair, a cursed Scroll of Charging and a Scroll of Destroy Armor that is not cursed. Weapons, armour, shields, cloaks and spellbooks all count; a magic staff with it never runs out of charges. It only stops FUTURE wear, so an item that is already broken stays broken. A script can still set its condition with `sam_set_item_status`, and an Automaton monster that recycles items from its pack can still wear it down. A player running an older S.A.M ignores the trait |
+| `cannot_unequip` (new in 3.17.0) | Stays on once worn or held, as a cursed item does but without the curse: it cannot be taken off, swapped, dropped or put in a chest, and `sam_can_unequip` answers false. |
+| `hides_identity` (new in 3.17.0) | Shopkeepers do not know the wearer, as with a bandit's mask: they refuse to trade, and what the wearer does is not held against their own face. Works from any slot. |
+| `dual_wield` (new in 3.17.0) | For a weapon: with one in the weapon hand, equipping a second of the same item puts it in the shield hand. It is only held there; what the second blade does is up to your script. |
 | `beatitude_ac` | Blessing or cursing it raises or lowers its AC. This is what a custom **mask** needs to gain armour from being blessed, and it also makes the mask breakable like a real one |
 
 A trait puts the item on one of the game's lists, and the game then treats it the way it treats the vanilla items on that list: a `ranged` item fires like a bow, a `quiver` holds ammo, an `unbreakable` item is not worn down, and none of that needs a script. Some traits only open the door and leave the work to your script — pair
@@ -1047,7 +1157,7 @@ races loaded at that moment.
   the game's figures for a monster you fight, so a race page shows a dash. The damage row is the host body's,
   because a player of the race takes damage as that body does (as a human, with "disable monster abilities" ticked).
 - ABILITIES lists what the race changes: its body, its stat changes, `vision`, `sneak_vision`, `blood_diet`,
-  `can_open_tins`, `starting_spells`, `recruits`, `allies`, `enemies` and `neutral`. INVENTORY shows a dash. There
+  `can_open_tins`, `can_push_boulders`, `starting_spells`, `recruits`, `allies`, `enemies` and `neutral`. INVENTORY shows a dash. There
   is no RECORDS box: the game counts kills by monster type, so they would be the host body's.
 - A race page is always unlocked, costs no lore points, counts for nothing in the completion figures and is never
   written into the game's compendium save, so taking the mod out leaves that save as it was.
