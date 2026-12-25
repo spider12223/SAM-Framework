@@ -4,7 +4,7 @@
   "name": "Pocket Test",
   "author": "S.A.M Framework",
   "version": "1.0.0",
-  "framework_min_version": "3.15.0",
+  "framework_min_version": "3.16.0",
   "spells": [ "spells/turn.json" ],
   "description": "An unattended test of what an ally carries: attack, ac and keep in the inventory rows, sam_monster_keep_item, Barony's own creatures leaving kept items alone, scrolls in sam_monster_use_item, and sam_move_ally_item. Run it with tools/run_mod_test.sh PocketTest --timeout 300."
 }

@@ -339,12 +339,12 @@ A mod can put a creature in the party the way a player is (a class's kit and gro
 exits, back next floor if it falls), add links and cards of its own to empty player slots in the
 lobby, and, while a party member it set to `carry_on` still stands, keep the run going after every
 player is down.
-`examples/PartyTest` runs party members in a real game (lobby cards, carry_on and online play are not in it), and
-companion mods are the obvious use. (New in 3.14.0.)
+`examples/PartyTest` runs party members in a real game and `examples/PartyCarryTest` a party that carries the run.
+Companion mods are the obvious use. (New in 3.14.0; a card's character and note in 3.16.0.)
 
 **[docs/party-and-lobby.md](docs/party-and-lobby.md)**
 
-**[docs/ally-items.md](docs/ally-items.md)** (new in 3.14.0): read what an ally carries and wears, dress it, and move items between a player and it. `examples/ItemMoveTest` runs it in a real game, on the host's own player.
+**[docs/ally-items.md](docs/ally-items.md)** (new in 3.14.0): read what an ally carries and wears, dress it, and move items between a player and it. `examples/ItemMoveTest` runs it in a real game, on the host's own player. From 3.16.0 a mod can also lock a gear slot, move items between allies, and make one drink or read (`examples/GearLockTest`, `examples/PocketTest`).
 
 ## Testing a mod without playing it
 
@@ -421,7 +421,8 @@ release-notes/   One file per release
 ## Contributors
 
 - **[RumpleIVSkin](https://github.com/RumpleIVSkin)**: party members, lobby cards and gear on allies
-  (`sam_party_*`, `sam_lobby_*` and the ally item functions; 3.14.0).
+  (`sam_party_*`, `sam_lobby_*` and the ally item functions; 3.14.0), and the companion tools: gear locks,
+  potions and scrolls, tactics, nametags, colours, speech bubbles and item buttons (3.16.0).
 
 Want your name here? [CONTRIBUTING.md](CONTRIBUTING.md) is the map of where things live and how a
 feature reaches a mod.

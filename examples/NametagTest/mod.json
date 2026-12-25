@@ -4,6 +4,6 @@
   "name": "Nametag Test",
   "author": "S.A.M Framework",
   "version": "1.0.0",
-  "framework_min_version": "3.1.0",
+  "framework_min_version": "3.16.0",
   "description": "Checks sam_set_monster_nametag and sam_clear_monster_nametag: one tag per creature, set, renamed, cleared, refused, gone on death, set again on the next floor. Run it with tools/run_mod_test.sh NametagTest. The look (colour, font, glow, range, walls, the setting, a second machine) is checked by hand. fonts/IBMPlexSerif-Regular.ttf is under the SIL Open Font License 1.1 (fonts/OFL.txt)."
 }

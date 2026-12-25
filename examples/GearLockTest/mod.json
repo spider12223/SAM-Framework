@@ -4,6 +4,6 @@
   "name": "Gear Lock Test",
   "author": "S.A.M Framework",
   "version": "1.0.0",
-  "framework_min_version": "3.13.0",
+  "framework_min_version": "3.16.0",
   "description": "An unattended test of sam_monster_lock_slot: an ally keeps a locked helmet when a better one lies nearby, while an unlocked ally swaps; checks the refusals, unlocking, that a lock does not travel with an item that leaves its slot, and that no item the game makes reads as locked. Run it with tools/run_mod_test.sh GearLockTest."
 }

@@ -4,6 +4,6 @@
   "name": "Color Test",
   "author": "S.A.M Framework",
   "version": "1.0.0",
-  "framework_min_version": "3.1.0",
+  "framework_min_version": "3.16.0",
   "description": "Checks sam_set_entity_color, sam_clear_entity_color and sam_get_entity_color: set, read back, replaced, fill mode, fire only, a burning creature, cleared, refused, gone with its entity; a \"game:\" picture and a picture on an ally bar. Run it with tools/run_mod_test.sh ColorTest. The look (the colour on the model and its limbs, the flames, a second machine) is checked by hand."
 }

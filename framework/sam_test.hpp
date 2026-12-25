@@ -50,13 +50,31 @@ namespace SAMTest
 	//   -samtesttimeout=<seconds>   the watchdog (default 180, 0 disables it)
 	//   -samtestfloor=<n>           descend to this floor before leaving the mod to it
 	//                               (default 0, stay where the game starts)
-	//   -samtestmodifiers=<list>    stand-in for held modifier keys (unreleased): shift, ctrl, alt or
+	//   -samtestmodifiers=<list>    stand-in for held modifier keys (3.16.0): shift, ctrl, alt or
 	//                               none per entry, e.g. shift,none,shift; see heldModifiers
-	//   -samtestescape=<list>       the game ticks on which Escape is pressed (unreleased), e.g.
+	//   -samtestescape=<list>       the game ticks on which Escape is pressed (3.16.0), e.g.
 	//                               300,400,500,600; see onGameTick
-	//   -samtestorders=<list>       orders to every party member (unreleased), <tick>:wait, move,
+	//   -samtestorders=<list>       orders to every party member (3.16.0), <tick>:wait, move,
 	//                               attack or follow, e.g. 100:wait,300:follow; see onGameTick
+	//   -samtesthost=<port>         play the test as a real two-machine game (3.16.0): host a LAN
+	//                               lobby on this port, wait for one joiner, start when both are ready
+	//   -samtestjoin=<addr:port>    the other copy: join that lobby and stand ready. Each copy needs
+	//                               its own game folder (they write the same logs and saves). The
+	//                               joiner's mod ends its own run, from on_packet
 	bool parseArg(const char* arg);
+
+	// -samtesthost / -samtestjoin: which half of a two-machine test this copy is, and where. The menu
+	// walk itself is MainMenu::samTestLobby.
+	enum class Lobby { None, Host, Join };
+	Lobby lobbyRole();
+	const std::string& joinAddress();
+	// -samtestprobe=screen on the joiner: what its own screen shows of the mods' work (nametags, speech
+	// bubbles, follower pictures, item buttons, lobby cards, the companion menu). Each change goes to the
+	// host's scripts as on_packet { tag = "screen", payload = "<number>:<what>=<state>" }, "gone" when it is no
+	// longer there. The first item button of a modal panel is right-clicked, clicked, then Escape is
+	// pressed, all as SDL events through the engine's own input. see() is for what only the menu knows.
+	bool seesScreen();
+	void see(const std::string& what, const std::string& state);
 
 	// Hand the test's class to the engine's own quickstart, which is the path that starts a
 	// game with no menus. Called once after the whole argument loop rather than from
@@ -104,7 +122,7 @@ namespace SAMTest
 	// No-op outside test mode.
 	void onGameTick();
 
-	// ---- held modifier keys (unreleased) ----------------------------------------------
+	// ---- held modifier keys (3.16.0) ----------------------------------------------
 	//
 	// The modifiers a claimed use reads (SAMMpInput::takeClaimedUse), as HELD_* bits. During a test
 	// run with -samtestmodifiers each call takes the next entry of the list (none = nothing held;

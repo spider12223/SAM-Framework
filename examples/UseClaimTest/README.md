@@ -1,6 +1,6 @@
 # Use Claim Test
 
-An unattended in-game test of `sam_claim_use` and `player.on_use_entity` (unreleased).
+An unattended in-game test of `sam_claim_use` and `player.on_use_entity` (new in 3.16.0).
 
 ```
 tools/run_mod_test.sh UseClaimTest --modifiers shift,none,shift

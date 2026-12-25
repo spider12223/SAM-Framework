@@ -99,7 +99,7 @@ namespace SAMLobby
 		std::vector<std::string> labels;     // Buttons: what each says (defaults to the id)
 	};
 
-	// (unreleased) The character drawn above the card: the slot's lobby figure, dressed as this.
+	// (3.16.0) The character drawn above the card: the slot's lobby figure, dressed as this.
 	constexpr int MAX_PREVIEW_ID = 63;   // a race or class id
 	struct Preview
 	{
@@ -110,7 +110,7 @@ namespace SAMLobby
 		int raceNum = -1, classNum = -1;     // resolved on THIS machine; -1 = not here: no figure
 	};
 
-	// (unreleased) A few short lines drawn in a strip under the card, for whatever the card's
+	// (3.16.0) A few short lines drawn in a strip under the card, for whatever the card's
 	// choices mean. Each line is a row's length.
 	constexpr int MAX_NOTE_LINES = 3;
 
@@ -121,7 +121,7 @@ namespace SAMLobby
 		bool editTitle = false;              // host: the title is a text box, sent as control "title"
 		std::vector<Row> rows;
 		Preview preview;
-		std::vector<std::string> note;       // (unreleased) lines under the card
+		std::vector<std::string> note;       // (3.16.0) lines under the card
 	};
 
 	struct SlotAction

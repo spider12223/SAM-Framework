@@ -22,7 +22,7 @@ local inv = sam_monster_get_inventory(uid)
 -- inv.worn    = { helmet = { ...same fields... }, weapon = { ... } }   only the slots that are filled
 ```
 
-Each row also has the number Barony's own AI compares (unreleased): `attack` for what goes in the weapon
+Each row also has the number Barony's own AI compares (new in 3.16.0): `attack` for what goes in the weapon
 slot, `ac` for what goes in any other, with blessing and condition in it. The tooltip's numbers differ for
 some gear, so compare these. A pocket row also has `keep` (see "Only carrying" below).
 
@@ -140,7 +140,7 @@ can be that late), it fails with `no_answer`. Either way an answer that still co
 leaves gives `player_gone`, and a new run drops the question with no event; those are the cases
 where "nothing is lost" does not hold.
 
-## Between two allies (unreleased)
+## Between two allies (new in 3.16.0)
 
 ```lua
 local r = sam_move_ally_item(uid, to_uid, item_uid, count)   -- { ok, reason, text, item_uid }
@@ -152,11 +152,11 @@ a part is a new item, and `item_uid` names it. Refused with nothing changed, in 
 `same_ally`, `not_owner` (they follow different players), `equipped`, `not_in_pockets`, `busy` (a give or take
 is out on it), `bad_count`, `pockets_full`.
 
-## Keeping gear on (unreleased)
+## Keeping gear on (new in 3.16.0)
 
 Barony's ally AI picks up gear it rates higher than what it wears and throws the old item on the floor. A mod that
 dressed an ally can stop that for one slot (a player's own pickup order, given through Barony's follower menu, still
-overrides a lock):
+overrides a lock, and creatures that change weapons in a fight, such as goatmen and insectoids, still do):
 
 ```lua
 sam_monster_lock_slot(uid, "helmet", true)    -- the ally keeps what it wears there
@@ -164,7 +164,7 @@ sam_monster_lock_slot(uid, "helmet", false)   -- back to Barony's own choices
 ```
 
 A lock belongs to the slot, not the item. It stays when the ally follows its player to another floor (run in game). It
-is meant to survive a save and load too: that is read in the code, not yet run in game. An item equipped into a locked slot with `sam_monster_equip_item` is kept just the same, and an item
+is meant to survive a save and load too: that is read in the code, not run here. An item equipped into a locked slot with `sam_monster_equip_item` is kept just the same, and an item
 that leaves the slot comes out unlocked. Emptying the slot (`sam_monster_unequip_to_inventory`, or the item going away)
 drops the lock at the end of that frame, and an empty slot cannot be locked (`empty_slot`). A worn item's `locked` in `sam_monster_get_inventory`
 says whether its slot is locked.
@@ -173,7 +173,7 @@ Underneath it is Barony's own rule for an item a player handed over (the same ru
 framework sets that flag on the item in every locked slot each tick. The locks are kept in the ally's attribute `samlk`,
 which is reserved; a mod must not write it.
 
-## Only carrying (unreleased)
+## Only carrying (new in 3.16.0)
 
 ```lua
 sam_monster_keep_item(uid, item_uid, true)    -- carry this, do not use it
@@ -192,7 +192,7 @@ the player's own order to a gyrobot to drop its equipment.
 
 The mark is kept in the item's `x` and `y`, which a creature's pockets have no other use for.
 
-## Drinking and reading (unreleased)
+## Drinking and reading (new in 3.16.0)
 
 `sam_monster_use_item(uid, item_uid)` makes a monster drink one potion from its pockets. It works
 on any monster, ally or not, and runs the game's own potion code with the monster as the drinker,
@@ -248,6 +248,9 @@ The no-answer timeout and the matching answer are read in the code, not run. `ex
 checks) also passes on a Windows build: the lock, a locked slot refusing a swap that an unlocked one allows, and the
 lock after a floor change.
 
+With two copies of the game online (3.16.0): a give and a take with a joiner's own backpack, a move between two allies,
+an ally drinking, and a lock on a joiner's ally after a floor change.
+
 Not run: the lock after a save and load (read in the code, not watched); what a client sees of a lock (read in the code);
-anything online with two machines; whether other players see an ally's new helmet after the ally is relinked or the game
+the `no_answer` timeout; whether other players see an ally's new helmet after the ally is relinked or the game
 is saved and loaded (read in the code, not watched).

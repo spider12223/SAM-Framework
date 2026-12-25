@@ -394,7 +394,7 @@ fires once, on the host, when the spell is actually learned.
 - `ui.on_click`, `ui.on_select` and `ui.on_submit` now carry `player` (who clicked). In
   multiplayer they fire **on the host** for every player's click, and a client's own scripts no
   longer see its clicks.
-- `ui.on_cancel` (Escape over a modal panel, unreleased) fires on the host with `player` = whoever pressed
+- `ui.on_cancel` (Escape over a modal panel, from 3.16.0) fires on the host with `player` = whoever pressed
   it, like a click; a client's press is sent to the host. Only the seat with the keyboard can press it.
 - **In splitscreen there is one shared set of panels**, and only the seat holding the keyboard can
   interact with them: `ui.on_click`, `ui.on_select` and `ui.on_submit` report *that* seat as
@@ -514,7 +514,7 @@ gives a slightly different answer on each machine; decide it on the host and sen
 - `sam_get_entity_facing` always returns a value in [0, 2*pi), and now returns one for entities
   whose raw yaw was negative (it used to return nil for them).
 
-**Styled nametags (unreleased).** `sam_set_monster_nametag` runs on the host, which sends the style
+**Styled nametags (new in 3.16.0).** `sam_set_monster_nametag` runs on the host, which sends the style
 to every player whose game runs S.A.M (with `everyone = false`, only to the machine of the player
 the creature follows). Each machine restyles its own tag sprite, or makes one for a creature it
 has no tag for, and draws the creature's name with its own "show player nametags" setting and its
@@ -643,7 +643,7 @@ for whom. The rules that matter most:
   handler it is works in the host's game and in a joiner's alike, because it draws on the machine
   the handler is running on; `sam_message` is a **host** function and is refused in a joiner's
   game, so it is the wrong tool here even though it reads like the right one.
-- `player.on_use_entity` (unreleased) fires on the host, only for a use some mod claimed with
+- `player.on_use_entity` (new in 3.16.0) fires on the host, only for a use some mod claimed with
   `sam_claim_use` (Shift, Ctrl or Alt plus Use on the player's own follower). Call `sam_claim_use` at
   top level: that code runs on every machine, so each game skips Barony's companion menu for its own
   player at once, with no wait. A call on the host during a game reaches every S.A.M player and is

@@ -4,6 +4,6 @@
   "name": "Monster Tactics Test",
   "author": "S.A.M Framework",
   "version": "1.0.0",
-  "framework_min_version": "3.14.0",
+  "framework_min_version": "3.16.0",
   "description": "Checks sam_set_monster_tactics (keep a distance, walk closer, retreat when hurt), the attack_now argument of sam_set_monster_target_uid, and the order fields of sam_party_get_info. Run it with tools/run_mod_test.sh MonsterTacticsTest --orders 100:wait,300:move,600:attack,760:follow"
 }

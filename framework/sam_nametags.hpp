@@ -2,7 +2,7 @@
 
 	S.A.M Framework (Support All Mods)
 	File: sam_nametags.hpp
-	Desc: a styled nametag over a creature (sam_set_monster_nametag, unreleased).
+	Desc: a styled nametag over a creature (sam_set_monster_nametag, from 3.16.0).
 
 	Barony draws a follower's name as a text sprite (actSpriteNametag) on its leader's machine
 	only, in that player's colour. A mod can give one creature its own colour, font, a soft

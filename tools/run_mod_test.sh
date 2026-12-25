@@ -20,6 +20,8 @@ FLOOR=""
 MODIFIERS=""
 ESCAPE=""
 ORDERS=""
+HOST=""
+JOIN=""
 TIMEOUT="180"
 SIZE="640x480"
 GAME="${BARONY_DIR:-/c/Program Files (x86)/Steam/steamapps/common/Barony}"
@@ -41,6 +43,8 @@ usage() {
 	echo "                     (e.g. 300,400,500,600), for a test of ui.on_cancel"
 	echo "  --orders <list>    orders to every party member, <tick>:wait, move, attack or follow"
 	echo "                     (e.g. 100:wait,300:follow), ticks counted as for --escape"
+	echo "  --host <port>      one half of a two-machine test: host a LAN game on this port and wait for"
+	echo "  --join <addr:port> the other half: join it. Run each from its own game folder."
 	echo "  --timeout <s>      watchdog, default 180. 0 disables it (do not, unattended)."
 	echo "  --size <WxH>       window size, default 640x480"
 	echo "  --game <path>      the Barony folder (or set BARONY_DIR)"
@@ -58,6 +62,8 @@ while [ $# -gt 0 ]; do
 		--modifiers) MODIFIERS="$2"; shift 2;;
 		--escape)   ESCAPE="$2"; shift 2;;
 		--orders)   ORDERS="$2"; shift 2;;
+		--host)     HOST="$2"; shift 2;;
+		--join)     JOIN="$2"; shift 2;;
 		--timeout)  TIMEOUT="$2"; shift 2;;
 		--size)     SIZE="$2"; shift 2;;
 		--game)     GAME="$2"; shift 2;;
@@ -95,6 +101,8 @@ ARGS=(-samtest="$MODS" -samtesttimeout="$TIMEOUT" -windowed -size="$SIZE")
 [ -n "$MODIFIERS" ] && ARGS+=(-samtestmodifiers="$MODIFIERS")
 [ -n "$ESCAPE" ] && ARGS+=(-samtestescape="$ESCAPE")
 [ -n "$ORDERS" ] && ARGS+=(-samtestorders="$ORDERS")
+[ -n "$HOST" ] && ARGS+=(-samtesthost="$HOST")
+[ -n "$JOIN" ] && ARGS+=(-samtestjoin="$JOIN")
 
 echo "running $MODS (timeout ${TIMEOUT}s)..."
 started=$(date +%s)

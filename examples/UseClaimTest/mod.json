@@ -4,6 +4,6 @@
   "name": "Use Claim Test",
   "author": "S.A.M Framework",
   "version": "1.0.0",
-  "framework_min_version": "3.13.0",
+  "framework_min_version": "3.16.0",
   "description": "An unattended test of sam_claim_use and player.on_use_entity: claims Shift + use on the player's own follower, checks the refusals, then presses Use on a follower with and without Shift and on a shopkeeper that is not yours. Run it with tools/run_mod_test.sh UseClaimTest --modifiers shift,none,shift."
 }

@@ -4,6 +4,6 @@
   "name": "Speech Bubble JS Test",
   "author": "S.A.M Framework",
   "version": "1.0.0",
-  "framework_min_version": "3.1.0",
+  "framework_min_version": "3.16.0",
   "description": "The JavaScript twin of SpeechBubbleTest: shown, shown again at once, a percent sign in the text, a long text, and the refusals. Run it with tools/run_mod_test.sh SpeechBubbleJsTest. How the bubble looks, and a second machine, are checked by hand."
 }

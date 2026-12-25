@@ -1,6 +1,6 @@
 # Pocket Test
 
-An unattended in-game test of what an ally carries (unreleased).
+An unattended in-game test of what an ally carries (new in 3.16.0).
 
 ```
 tools/run_mod_test.sh PocketTest --timeout 300

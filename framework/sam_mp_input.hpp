@@ -35,7 +35,7 @@
 	  client -> host  EventFirst+0  USE     [u32 uid][u32 type][u32 status][u32 beatitude][u32 count][u32 appearance][u8 identified]
 	  host -> client  EventFirst+0  VERDICT [u32 uid][u8 allow]
 	  host -> client  EventFirst+1  UNPING  [u32 callout key]
-	  client -> host  EventFirst+1  CLAIMED [u32 uid][u8 modifiers: 1 shift, 2 ctrl, 4 alt]   (unreleased)
+	  client -> host  EventFirst+1  CLAIMED [u32 uid][u8 modifiers: 1 shift, 2 ctrl, 4 alt]   (3.16.0)
 	  (on_item_identified, on_spell_learned and on_spell_failed ride SAMNet's own Event op.)
 
 -------------------------------------------------------------------------------*/
@@ -139,7 +139,7 @@ namespace SAMMpInput
 	// rather than leave a phantom item in the host's list (and the host's save).
 	void dropVetoedUseCopy(int player, Item* item);
 
-	// ------------------------------------------------------------------ claimed use (unreleased)
+	// ------------------------------------------------------------------ claimed use (3.16.0)
 	//
 	// Use on your own companion opens Barony's companion menu on your own machine and never reaches
 	// the host, so a mod that wants "Shift + use" on a companion claims it at load (top-level code runs

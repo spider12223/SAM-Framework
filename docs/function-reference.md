@@ -1048,7 +1048,7 @@ Rewrite the number the engine is about to use, from inside any hook that offers 
 
 ### `sam_claim_use(target, modifier)`
 
-Take over Use with a modifier key held on a creature: with this claim, Use with Shift (or Ctrl, or Alt) on a monster that follows the player who pressed it no longer opens Barony's companion menu, and player.on_use_entity fires instead. "own_follower" is the only target so far. Claiming the same pair twice is fine. Every loaded mod gets every claimed use, not only the mod that claimed that key, so a handler checks e.shift / e.ctrl / e.alt for the key it claimed. Call it at top level: a claim lasts until the mods are loaded again. (unreleased)
+Take over Use with a modifier key held on a creature: with this claim, Use with Shift (or Ctrl, or Alt) on a monster that follows the player who pressed it no longer opens Barony's companion menu, and player.on_use_entity fires instead. "own_follower" is the only target so far. Claiming the same pair twice is fine. Every loaded mod gets every claimed use, not only the mod that claimed that key, so a handler checks e.shift / e.ctrl / e.alt for the key it claimed. Call it at top level: a claim lasts until the mods are loaded again. (new in 3.16.0)
 
 The keys are read from the keyboard, so only the player with the keyboard can make a claimed use; a controller's Use is never claimed. Anything else you need (not in a fight, close enough) goes in your handler, after the fact: the companion menu has already been skipped.
 
@@ -1702,11 +1702,11 @@ Only while a lobby is open: from lobby.on_lobby_opened, lobby.on_slot_action, lo
 | argument | type |
 |---|---|
 | `slot` | int (1-3) |
-| `card` | table — one of: `title: string (up to 31 bytes)`, `edit_title: boolean (the host can type over the title; sent as control "title", input "text")`, `rows: array of up to 5 rows, each one of { text = "..." } | { cycle = "control", text = "..." } | { buttons = { "control", ... }, labels = { "...", ... } } (1 to 3 buttons; text and labels up to 40 bytes, and a letter outside plain English takes 2 to 4; a control id is letters, digits, _ . -, up to 32)`, `preview: { race = "human", class = "warrior", sex = "male" | "female", appearance = 0-17 } ((unreleased) the slot shows this character above the card, the way a player's slot shows theirs: ids from sam_party_choices, the class's starting gear; left out = no character)`, `note: { "...", ... } ((unreleased) up to 3 lines of up to 40 bytes, drawn in a strip under the card: what the card's choices mean; left out = no strip)` |
+| `card` | table — one of: `title: string (up to 31 bytes)`, `edit_title: boolean (the host can type over the title; sent as control "title", input "text")`, `rows: array of up to 5 rows, each one of { text = "..." } | { cycle = "control", text = "..." } | { buttons = { "control", ... }, labels = { "...", ... } } (1 to 3 buttons; text and labels up to 40 bytes, and a letter outside plain English takes 2 to 4; a control id is letters, digits, _ . -, up to 32)`, `preview: { race = "human", class = "warrior", sex = "male" | "female", appearance = 0-17 } ((new in 3.16.0) the slot shows this character above the card, the way a player's slot shows theirs: ids from sam_party_choices, the class's starting gear; left out = no character)`, `note: { "...", ... } ((new in 3.16.0) up to 3 lines of up to 40 bytes, drawn in a strip under the card: what the card's choices mean; left out = no strip)` |
 
 **Returns:** true when the card is shown (boolean); false, with the reason in the log, for a slot with a player in it, a slot the lobby has closed, a slot another mod holds, a card that breaks a limit or is too long in all to send (about 430 bytes of text), no lobby open, a saved game's lobby, or a call on a client
 
-**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A S.A.M player in the lobby sees the card read-only and follows every change; a player on a stock game sees a locked slot. (unreleased) The preview is drawn on every S.A.M machine that has that race and class; one that does not shows the card without a character.
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A S.A.M player in the lobby sees the card read-only and follows every change; a player on a stock game sees a locked slot. (new in 3.16.0) The preview is drawn on every S.A.M machine that has that race and class; one that does not shows the card without a character.
 
 
 ## Logging
@@ -2034,7 +2034,7 @@ Apply a status effect to a monster by UID for N ticks.
 
 ### `sam_clear_monster_nametag(uid)`
 
-Put Barony's own nametag back on a creature styled with sam_set_monster_nametag: its leader sees it in the player colour again, and a creature that had no tag before has none. True for a monster that was not styled. (unreleased)
+Put Barony's own nametag back on a creature styled with sam_set_monster_nametag: its leader sees it in the player colour again, and a creature that had no tag before has none. True for a monster that was not styled. (new in 3.16.0)
 
 | argument | type |
 |---|---|
@@ -2331,7 +2331,7 @@ Rename a living monster. The name is what the player sees when targeting it and 
 
 ### `sam_set_monster_nametag(uid, [opts])`
 
-Give one creature a styled nametag: its own colour, font, glow and range, shown to every player. The tag shows the creature's current name, so a rename (sam_set_monster_name) shows at once. It replaces Barony's own tag for that creature (one is made when it has none), so there is never a second name over it, and it keeps that tag's hide rules: a wall between hides it, and so does each player's "show player nametags" setting. Calling it again restyles the same tag. (unreleased)
+Give one creature a styled nametag: its own colour, font, glow and range, shown to every player. The tag shows the creature's current name, so a rename (sam_set_monster_name) shows at once. It replaces Barony's own tag for that creature (one is made when it has none), so there is never a second name over it, and it keeps that tag's hide rules: a wall between hides it, and so does each player's "show player nametags" setting. Calling it again restyles the same tag. (new in 3.16.0)
 
 A style is not kept in the save file: set it again after a load. A follower that changes floor with its leader keeps its style on its own (it has a new uid there; sam_party_list gives it); any other creature's style is dropped at a floor change. A style is dropped when its creature dies or is removed. The font is the size it says, 8 to 128: "#32" matches Barony's own tag; a bigger number draws a bigger tag.
 
@@ -2360,7 +2360,7 @@ Set a monster's stat by UID (bounded). MAXHP is capped at 32767, the enemy HP ba
 
 ### `sam_set_monster_tactics(uid, [tactics])`
 
-(unreleased) Tell one creature how to fight, a follower or an enemy. With keep_distance it steps back from a target closer than that, facing it, at Barony's own backing-up speed, round an obstacle when it can; with no way out it stands and fights. It never steps back farther than it can see its target in the dark. With approach_to it walks closer to a target farther than that, and stays put in between; without it, it walks closer when its weapon does not reach (10 tiles for one that holds no ranged weapon). With retreat_below it backs away while its health is under that part of the maximum, also when it follows a player, which Barony otherwise never allows. Each call replaces what was set, and nil (or an empty table) puts the creature back to normal.
+(new in 3.16.0) Tell one creature how to fight, a follower or an enemy. With keep_distance it steps back from a target closer than that, facing it, at Barony's own backing-up speed, round an obstacle when it can; with no way out it stands and fights. It never steps back farther than it can see its target in the dark. With approach_to it walks closer to a target farther than that, and stays put in between; without it, it walks closer when its weapon does not reach (10 tiles for one that holds no ranged weapon). With retreat_below it backs away while its health is under that part of the maximum, also when it follows a player, which Barony otherwise never allows. Each call replaces what was set, and nil (or an empty table) puts the creature back to normal.
 
 It only changes how the creature moves in a fight. It still attacks with what it holds when a target is in reach, so give a melee creature a reason to stand back: a ranged weapon, or spells your mod casts for it. Barony's own rules win: a rooted, frightened or knocked back creature ignores its tactics, and so does a follower told to wait (and not ordered to attack since). Gone when the creature dies or the floor changes, and not saved: set it again after either.
 
@@ -2388,7 +2388,7 @@ Make a monster acquire a player as its attack target.
 
 ### `sam_set_monster_target_uid(uid, target_uid, [was_hit], [attack_now])`
 
-Point a monster at ANY entity, not just a player: another monster, a companion, anything with a body. With attack_now (unreleased) it starts fighting that target at once, the way an attack order to a follower does; without it the monster goes looking first and may settle on someone nearer.
+Point a monster at ANY entity, not just a player: another monster, a companion, anything with a body. With attack_now (new in 3.16.0) it starts fighting that target at once, the way an attack order to a follower does; without it the monster goes looking first and may settle on someone nearer.
 
 sam_set_monster_target takes a player INDEX and can only ever aim at a player, so monster-versus-monster aggro was unreachable even though the engine method itself accepts any entity.
 
@@ -2397,7 +2397,7 @@ sam_set_monster_target takes a player INDEX and can only ever aim at a player, s
 | `uid` | uid |
 | `target_uid` | uid |
 | `was_hit` *(optional)* | boolean |
-| `attack_now` *(optional)* | boolean (unreleased) |
+| `attack_now` *(optional)* | boolean (new in 3.16.0) |
 
 **Returns:** true if the call ran (boolean); a monster may still refuse, so read it back with sam_get_monster_target_uid when it matters
 
@@ -2405,7 +2405,7 @@ sam_set_monster_target takes a player INDEX and can only ever aim at a player, s
 
 ### `sam_show_speech_bubble(player, uid, text)`
 
-A creature says a line in Barony's own speech bubble, the one a follower answers an order with. Only that player sees it, and the line goes in their message log too (in splitscreen, only the first player's: Barony's own rule). It types itself out, follows the creature, fades out beyond 8 tiles and stays 3 seconds, plus 2 for each extra line of text. (unreleased)
+A creature says a line in Barony's own speech bubble, the one a follower answers an order with. Only that player sees it, and the line goes in their message log too (in splitscreen, only the first player's: Barony's own rule). It types itself out, follows the creature, fades out beyond 8 tiles and stays 3 seconds, plus 2 for each extra line of text. (new in 3.16.0)
 
 A creature has one bubble at a time: a new line replaces the one that is up, and so does Barony's own answer to an order. Text past 255 bytes is cut. A percent sign is safe, but Barony draws it doubled in the bubble.
 
@@ -2546,7 +2546,7 @@ Change the font of one widget, or of an entire panel by passing an empty id -- w
 
 ### `sam_ui_image(panel, id, x, y, w, h, image, [color], [player])`
 
-Put one of your mod's pictures in a panel, scaled to w by h. Resolves the same way sam_show_image does; "game:" and a path draws one of Barony's own pictures ("game:images/ui/HUD/..."), read where it is so your mod never ships a copy ("game:" is unreleased). The colour argument tints the picture and its alpha fades it, so the same file can be reused greyed-out for a locked entry.
+Put one of your mod's pictures in a panel, scaled to w by h. Resolves the same way sam_show_image does; "game:" and a path draws one of Barony's own pictures ("game:images/ui/HUD/..."), read where it is so your mod never ships a copy ("game:" is new in 3.16.0). The colour argument tints the picture and its alpha fades it, so the same file can be reused greyed-out for a locked entry.
 
 | argument | type |
 |---|---|
@@ -2612,7 +2612,7 @@ Ask whether one of your panels is on screen. Useful to make a key or an item tog
 
 ### `sam_ui_item_button(panel, id, x, y, w, h, item, [player])`
 
-Put a button in a panel that shows an item with Barony's own icon (right for unidentified items and appearances), and its stack count bottom-right when more than 1. Clicks fire "ui.on_click" and "ui.on_right_click" exactly as sam_ui_button's do. A uid is looked up when you call: any player's backpack or worn items and any monster's pockets or worn slots. A uid that names nothing, or a row with no type, draws an empty slot that is still clickable. The button does not follow the item: call it again when the item changes. Re-declaring the same id keeps its style. A row's beatitude, status and identified are carried, but the button draws only the icon and the count: no identified label, no curse colouring. In a modal panel, Barony's own item box appears beside the button while the mouse is over it, with the numbers of the player who looks, as in their own inventory; an unidentified item stays unidentified. A player with a controller does not get the box. (unreleased)
+Put a button in a panel that shows an item with Barony's own icon (right for unidentified items and appearances), and its stack count bottom-right when more than 1. Clicks fire "ui.on_click" and "ui.on_right_click" exactly as sam_ui_button's do. A uid is looked up when you call: any player's backpack or worn items and any monster's pockets or worn slots. A uid that names nothing, or a row with no type, draws an empty slot that is still clickable. The button does not follow the item: call it again when the item changes. Re-declaring the same id keeps its style. A row's beatitude, status and identified are carried, but the button draws only the icon and the count: no identified label, no curse colouring. In a modal panel, Barony's own item box appears beside the button while the mouse is over it, with the numbers of the player who looks, as in their own inventory; an unidentified item stays unidentified. A player with a controller does not get the box. (new in 3.16.0)
 
 | argument | type |
 |---|---|
@@ -2631,7 +2631,7 @@ Put a button in a panel that shows an item with Barony's own icon (right for uni
 
 ### `sam_ui_item_button_style(panel, id, [outline], [corner_image], [player])`
 
-Mark an item button: an outline around it (selected, say) and a small picture in its corner (a lock, say). While a corner picture is set the count moves to the bottom-left. nil clears either one. (unreleased)
+Mark an item button: an outline around it (selected, say) and a small picture in its corner (a lock, say). While a corner picture is set the count moves to the bottom-left. nil clears either one. (new in 3.16.0)
 
 | argument | type |
 |---|---|
@@ -2846,13 +2846,13 @@ What a monster carries in its pockets and what it wears, with the uid of each it
 |---|---|
 | `uid` | uid |
 
-**Returns:** a table { pockets, worn }, or nil/undefined for a creature that is not a monster. pockets is an array of items; worn is a table keyed by slot (helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask) holding only the slots that are filled. An item is { uid, type, name, count, beatitude, status, identified, equipped, appearance }: the same fields sam_get_inventory gives (appearance included). A worn item also has locked (see sam_monster_lock_slot). (unreleased) What goes in the weapon slot also has attack, what goes in another slot ac: the numbers Barony's own AI compares, blessing and condition included. A pocket item also has keep (see sam_monster_keep_item).
+**Returns:** a table { pockets, worn }, or nil/undefined for a creature that is not a monster. pockets is an array of items; worn is a table keyed by slot (helmet, breastplate, gloves, shoes, shield, weapon, cloak, amulet, ring, mask) holding only the slots that are filled. An item is { uid, type, name, count, beatitude, status, identified, equipped, appearance }: the same fields sam_get_inventory gives (appearance included). A worn item also has locked (see sam_monster_lock_slot). (new in 3.16.0) What goes in the weapon slot also has attack, what goes in another slot ac: the numbers Barony's own AI compares, blessing and condition included. A pocket item also has keep (see sam_monster_keep_item).
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 
 ### `sam_monster_keep_item(uid, item_uid, keep)`
 
-Marks an item in an ally's pockets as only carried, or takes the mark off. Barony's own creatures leave a kept item alone: an automaton does not melt it, a goatman does not throw it, and nobody takes it in hand or casts from it. The pocket rows of sam_monster_get_inventory say keep, so a mod can leave it alone too. The mark is the item's: it stays across floor changes and is saved with the game, a whole stack keeps it when it goes to another ally, and putting the item on or taking it back clears it. (unreleased)
+Marks an item in an ally's pockets as only carried, or takes the mark off. Barony's own creatures leave a kept item alone: an automaton does not melt it, a goatman does not throw it, and nobody takes it in hand or casts from it. The pocket rows of sam_monster_get_inventory say keep, so a mod can leave it alone too. The mark is the item's: it stays across floor changes and is saved with the game, a whole stack keeps it when it goes to another ally, and putting the item on or taking it back clears it. (new in 3.16.0)
 
 Your own calls still work on a kept item: sam_monster_equip_item, sam_monster_use_item and the rest do not look at the mark. An ally that dies drops kept items like the others.
 
@@ -2868,7 +2868,7 @@ Your own calls still work on a kept item: sam_monster_equip_item, sam_monster_us
 
 ### `sam_monster_lock_slot(uid, slot, locked)`
 
-Locks or unlocks an ally's slot. Barony's ally AI picks up gear it rates higher and throws what it wore on the floor; it does not do that with what a locked slot holds, the same rule it applies to cursed gear and to an item a player handed over by hand (a player's own pickup order through Barony's follower menu still overrides it). The lock belongs to the slot: it stays across floor changes (run in game) and is meant to survive a save and load (read in the code, not yet run in game), an item put on with sam_monster_equip_item into a locked slot is kept too, and an item that leaves the slot comes out unlocked. Emptying the slot drops the lock, and an empty slot cannot be locked. The worn rows of sam_monster_get_inventory say locked for a locked slot. (unreleased)
+Locks or unlocks an ally's slot. Barony's ally AI picks up gear it rates higher and throws what it wore on the floor; it does not do that with what a locked slot holds, the same rule it applies to cursed gear and to an item a player handed over by hand (a player's own pickup order through Barony's follower menu still overrides it, and creatures that change weapons in a fight, such as goatmen and insectoids, still do). The lock belongs to the slot: it stays across floor changes (run in game) and is meant to survive a save and load (read in the code, not yet run in game), an item put on with sam_monster_equip_item into a locked slot is kept too, and an item that leaves the slot comes out unlocked. Emptying the slot drops the lock, and an empty slot cannot be locked. The worn rows of sam_monster_get_inventory say locked for a locked slot. (new in 3.16.0)
 
 The lock is kept in the ally's attributes under the key samlk; that key is reserved.
 
@@ -2899,7 +2899,7 @@ item.on_before_monster_equip does not fire here: taking something off is not wea
 
 ### `sam_monster_use_item(uid, item_uid, [slot])`
 
-A monster drinks one potion from its pockets, any monster, ally or not. The engine's own potion code runs with the monster as the drinker, so the effect and the sound are the ones a player gets; one is used up and the rest of the stack stays. Bad potions work too: what to drink is the mod's choice. It also reads four scrolls on what it wears in slot, with the result a player gets: SCROLL_REPAIR, SCROLL_REMOVECURSE, SCROLL_ENCHANTARMOR and SCROLL_ENCHANTWEAPON (the last also on knuckles and spiked gauntlets). (unreleased)
+A monster drinks one potion from its pockets, any monster, ally or not. The engine's own potion code runs with the monster as the drinker, so the effect and the sound are the ones a player gets; one is used up and the rest of the stack stays. Bad potions work too: what to drink is the mod's choice. It also reads four scrolls on what it wears in slot, with the result a player gets: SCROLL_REPAIR, SCROLL_REMOVECURSE, SCROLL_ENCHANTARMOR and SCROLL_ENCHANTWEAPON (the last also on knuckles and spiked gauntlets). (new in 3.16.0)
 
 Anything else is unsupported, and so are polymorph, an empty bottle and the storm potions. Worn items are not_in_pockets. refused means the game would not let it drink (it is vomiting, or a strangulation amulet chokes it), and nothing was used up. A scroll needs slot and says wrong_target when it would do nothing for that item; a cursed one is never read; whether the worn item is identified does not matter, because creatures identify nothing. A refusal uses nothing up. There is no message: no player drank or read. The item uid is gone once the last one is drunk.
 
@@ -2915,7 +2915,7 @@ Anything else is unsupported, and so are polymorph, an empty bottle and the stor
 
 ### `sam_move_ally_item(uid, to_uid, item_uid, [count])`
 
-Moves an item from one ally's pockets to another's. Both must follow the same player. It is done when the call returns, with no ticket and no event. A whole stack is the same item: it keeps its uid and its keep mark. A part of a stack becomes a new item without the mark. (unreleased)
+Moves an item from one ally's pockets to another's. Both must follow the same player. It is done when the call returns, with no ticket and no event. A whole stack is the same item: it keeps its uid and its keep mark. A part of a stack becomes a new item without the mark. (new in 3.16.0)
 
 Only pocket items: take worn gear off first with sam_monster_unequip_to_inventory. busy means a give or take between a player and an ally is still out on that item.
 
@@ -2955,7 +2955,7 @@ The classes and races this game can give a party member, vanilla first and then 
 
 The party members who died with respawn on and will rejoin beside their leaders when the party reaches the next floor. One that has nowhere to stand there waits another floor.
 
-(unreleased) Kept in a save: the game saves at the start of a floor, after the waiting members have rejoined, and one that had nowhere to stand is saved with its leader's followers. A reload brings it back beside its leader, or, if there is no room there or its leader is not in the loaded game, it waits for the next floor. Living members are saved as followers, as usual.
+(new in 3.16.0) Kept in a save: the game saves at the start of a floor, after the waiting members have rejoined, and one that had nowhere to stand is saved with its leader's followers. A reload brings it back beside its leader, or, if there is no room there or its leader is not in the loaded game, it waits for the next floor. Living members are saved as followers, as usual.
 
 **Returns:** array of { name, class, race, tag, mod, leader } tables, one per party member waiting to come back on the next floor (array)
 
@@ -2969,7 +2969,7 @@ Everything about one party member: class and race as the ids sam_party_spawn tak
 |---|---|
 | `uid` | uid |
 
-**Returns:** a table { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit (unreleased), order (unreleased), ordered_target (unreleased) }, or nil/undefined for a creature that is not a party member
+**Returns:** a table { uid, name, class, class_id, race, race_id, sex, appearance, leader, tag, mod, level, hp, max_hp, wait_at_exit, respawn, grow_like_class, carry_on, move_to_exit (new in 3.16.0), order (new in 3.16.0), ordered_target (new in 3.16.0) }, or nil/undefined for a creature that is not a party member
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript).
 
@@ -3026,7 +3026,7 @@ Change a party member's options after it exists. Only the keys you give change. 
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `options` | table — one of: `wait_at_exit: boolean`, `respawn: boolean`, `grow_like_class: boolean`, `carry_on: boolean`, `move_to_exit: boolean (unreleased)`, `tag: string (up to 31 characters)` |
+| `options` | table — one of: `wait_at_exit: boolean`, `respawn: boolean`, `grow_like_class: boolean`, `carry_on: boolean`, `move_to_exit: boolean (new in 3.16.0)`, `tag: string (up to 31 characters)` |
 
 **Returns:** true when the options are set (boolean); false, with the reason in the log, for a creature that is not a party member, a value of the wrong kind, a tag over 31 characters, carry_on turned on once every player is down, or a call that does not run on the host (nothing changes then)
 
@@ -3041,7 +3041,7 @@ Spawn from game.on_game_start or later (a timer of a tick is safest): before the
 | argument | type |
 |---|---|
 | `leader` | int (the player it follows, 0-3) |
-| `spec` | table — one of: `name: string (up to 31 characters; a random player name when left out)`, `race: string | int (an id from sam_party_choices, e.g. "human", "goblin", "mymod:lizardfolk"; default "human")`, `class: string | int (an id from sam_party_choices, e.g. "warrior", "mymod:knight"; default "warrior")`, `sex: "male" | "female" (random when left out)`, `appearance: int (0-17, humans only; default 0)`, `tag: string (up to 31 characters; yours to read back, e.g. "mymod:2"; default your namespace)`, `wait_at_exit: boolean (default true)`, `respawn: boolean (default true)`, `grow_like_class: boolean (default true)`, `carry_on: boolean (default false: when every player is down and a member with this on still stands, the run goes on instead of ending)`, `move_to_exit: boolean ((unreleased) default true: while it carries the run, 20 s with no exit it can reach places it at the nearest exit)`, `pickup: "unowned" | "all" | "none" (what it picks up off the floor; default "unowned")` |
+| `spec` | table — one of: `name: string (up to 31 characters; a random player name when left out)`, `race: string | int (an id from sam_party_choices, e.g. "human", "goblin", "mymod:lizardfolk"; default "human")`, `class: string | int (an id from sam_party_choices, e.g. "warrior", "mymod:knight"; default "warrior")`, `sex: "male" | "female" (random when left out)`, `appearance: int (0-17, humans only; default 0)`, `tag: string (up to 31 characters; yours to read back, e.g. "mymod:2"; default your namespace)`, `wait_at_exit: boolean (default true)`, `respawn: boolean (default true)`, `grow_like_class: boolean (default true)`, `carry_on: boolean (default false: when every player is down and a member with this on still stands, the run goes on instead of ending)`, `move_to_exit: boolean ((new in 3.16.0) default true: while it carries the run, 20 s with no exit it can reach places it at the nearest exit)`, `pickup: "unowned" | "all" | "none" (what it picks up off the floor; default "unowned")` |
 
 **Returns:** the new party member's uid (int), or nil/undefined when refused (the reason is in the log)
 
@@ -3217,7 +3217,7 @@ Save a value inside the CURRENT character's savegame. A brand new character star
 
 ### `sam_clear_entity_color(uid)`
 
-Put an entity's own look back after sam_set_entity_color: its model and its flames. (unreleased)
+Put an entity's own look back after sam_set_entity_color: its model and its flames. (new in 3.16.0)
 
 | argument | type |
 |---|---|
@@ -3241,7 +3241,7 @@ Drop a script-set model and go back to whatever the entity would otherwise draw.
 
 ### `sam_get_entity_color(uid)`
 
-Read back the colour a mod set on an entity with sam_set_entity_color. (unreleased)
+Read back the colour a mod set on an entity with sam_set_entity_color. (new in 3.16.0)
 
 | argument | type |
 |---|---|
@@ -3314,7 +3314,7 @@ Take the overlay away early. With no player it hides the overlay of the player t
 
 ### `sam_hud_follower_image(id, uid, dx, dy, w, h, image, [color], [player])`
 
-A PERSISTENT picture that rides on one follower's bar in Barony's own ally list (top right of the screen): dx and dy are from that bar's top-left corner, in virtual screen pixels, so a negative dx puts it just left of the bar. It moves with the list as it scrolls and animates, fades with it, and is hidden while that follower's bar is not shown (scrolled away, the list closed, the follower gone), then comes back on its own. The image takes the same names as sam_hud_image, "game:" paths included. Cleared with sam_hud_clear(id), like any HUD element. Use it for anything about one follower that belongs beside its health bar: a rank, a mood, a marker. (unreleased)
+A PERSISTENT picture that rides on one follower's bar in Barony's own ally list (top right of the screen): dx and dy are from that bar's top-left corner, in virtual screen pixels, so a negative dx puts it just left of the bar. It moves with the list as it scrolls and animates, fades with it, and is hidden while that follower's bar is not shown (scrolled away, the list closed, the follower gone), then comes back on its own. The image takes the same names as sam_hud_image, "game:" paths included. Cleared with sam_hud_clear(id), like any HUD element. Use it for anything about one follower that belongs beside its health bar: a rank, a mood, a marker. (new in 3.16.0)
 
 | argument | type |
 |---|---|
@@ -3334,7 +3334,7 @@ A PERSISTENT picture that rides on one follower's bar in Barony's own ally list 
 
 ### `sam_hud_image(id, x, y, w, h, image, [color], [player])`
 
-The image is a name from your mod.json "images" list, a path inside your mod folder, or "game:" and a path to one of Barony's own pictures ("game:images/ui/HUD/..."), which is read where it is so your mod never ships a copy ("game:" is unreleased). A PERSISTENT picture in the script HUD — a portrait, a custom gauge, a marker. Stays until sam_hud_clear(id) or the mod unloads, unlike the overlay. w/h of 0 means the picture's own pixel size. The colour is MIXED into the art, so white (the default) leaves it untouched and the alpha byte fades it.
+The image is a name from your mod.json "images" list, a path inside your mod folder, or "game:" and a path to one of Barony's own pictures ("game:images/ui/HUD/..."), which is read where it is so your mod never ships a copy ("game:" is new in 3.16.0). A PERSISTENT picture in the script HUD — a portrait, a custom gauge, a marker. Stays until sam_hud_clear(id) or the mod unloads, unlike the overlay. w/h of 0 means the picture's own pixel size. The colour is MIXED into the art, so white (the default) leaves it untouched and the alpha byte fades it.
 
 | argument | type |
 |---|---|
@@ -3378,7 +3378,7 @@ Set how high an entity floats. This is the engine's raw z, the third value sam_g
 
 ### `sam_set_entity_color(uid, color, [opts])`
 
-Colour one entity (0xRRGGBBAA; the last byte, AA, is the strength: FF the full colour, 80 half-way): its model (and a creature's limbs and gear) and the flames it gives off while it burns. "tint" keeps the model's shading, so a light model takes the colour best; "fill" repaints it, so a brown model becomes a clean blue one. Flames are washed toward the colour, so a prop set BURNABLE and lit with sam_set_on_fire burns in your colour; a dark colour gives a dark, smoky flame rather than true black. The entity itself does not change: sam_clear_entity_color puts its own look back exactly. Calling it again replaces the colour, so a script can pulse or fade one. (unreleased)
+Colour one entity (0xRRGGBBAA; the last byte, AA, is the strength: FF the full colour, 80 half-way): its model (and a creature's limbs and gear) and the flames it gives off while it burns. "tint" keeps the model's shading, so a light model takes the colour best; "fill" repaints it, so a brown model becomes a clean blue one. Flames are washed toward the colour, so a prop set BURNABLE and lit with sam_set_on_fire burns in your colour; a dark colour gives a dark, smoky flame rather than true black. The entity itself does not change: sam_clear_entity_color puts its own look back exactly. Calling it again replaces the colour, so a script can pulse or fade one. (new in 3.16.0)
 
 Not kept in the save file and dropped at a floor change (uids are not kept across floors): set it again after a load or on the new floor. Dropped when the entity is removed.
 
@@ -4907,7 +4907,7 @@ List a player's inventory. Use each item's uid with the item functions and sam_r
 |---|---|
 | `player` | int |
 
-**Returns:** a list of items, each { uid, type, name, count, beatitude, status, identified, equipped, appearance (unreleased) }; empty for an invalid player; nil if this machine cannot see that player's backpack
+**Returns:** a list of items, each { uid, type, name, count, beatitude, status, identified, equipped, appearance (new in 3.16.0) }; empty for an invalid player; nil if this machine cannot see that player's backpack
 
 **Multiplayer:** `read`. The host can read every player; a client can read only its own player (`player`), and asking about another is refused with a one-time warning and returns nil (undefined in JavaScript). On the host, a player on another machine is answered from a copy their own game sends a moment after joining and whenever it changes (at most five times a second). nil means this machine cannot see that player's things: the host before their game has reported, or a player whose game does not run S.A.M. That 'not reported yet' moment comes at the start of EVERY run, not only after a join: the host drops the last character's copy when a new run starts and that player's game sends the new one a moment later, so read another player's backpack or spells from a timer or a later event, never from game.on_game_start. A removal is no more visible than any other change until that next report, so never write 'if they still have it, give the reward' without a flag of your own. The uids a remote player's list gives you work with every item function: readers answer from the host's copy, writers are carried to that player's machine. A remote player's item crosses as a type NUMBER, and a mod's item numbers follow the order that machine's mods loaded, so the host names it from its own table: right when both machines load the same mods in the same order, wrong otherwise. An item whose type this host has no definition for is left out of that player's list entirely rather than guessed at.
 
@@ -6311,7 +6311,7 @@ Fires a player unequips an item.
 
 ### `player.on_use_entity`
 
-Fires a player uses a creature with a modifier key held, and a mod claimed that with sam_claim_use (unreleased).
+Fires a player uses a creature with a modifier key held, and a mod claimed that with sam_claim_use (new in 3.16.0).
 
 | field | type |
 |---|---|
@@ -6343,7 +6343,7 @@ The engine's one value-rewrite hook: set event.amount (or use sam_modify_value) 
 
 ### `ui.on_cancel`
 
-Fires the player presses Escape while a panel you opened with modal = true is on their screen (unreleased). It fires once for each modal panel open there, to that panel's owner. With no modal panel open, or while the inventory, a chest or a shop is open, Escape is left to the game.
+Fires the player presses Escape while a panel you opened with modal = true is on their screen (new in 3.16.0). It fires once for each modal panel open there, to that panel's owner. With no modal panel open, or while the inventory, a chest or a shop is open, Escape is left to the game.
 
 | field | type |
 |---|---|
@@ -6359,7 +6359,7 @@ S.A.M does not close the panel: call sam_ui_close from your handler, or the pres
 
 ### `ui.on_click`
 
-Fires the player clicks a button you placed with sam_ui_button or sam_ui_item_button (unreleased).
+Fires the player clicks a button you placed with sam_ui_button or sam_ui_item_button (new in 3.16.0).
 
 | field | type |
 |---|---|
@@ -6368,7 +6368,7 @@ Fires the player clicks a button you placed with sam_ui_button or sam_ui_item_bu
 | `panel` | string |
 | `widget` | string (the button id) |
 | `value` | string (empty for a button) |
-| `shift` | int (1 if a Shift key was held, else 0; nil/undefined from a game older than this field; unreleased) |
+| `shift` | int (1 if a Shift key was held, else 0; nil/undefined from a game older than this field, 3.16.0) |
 
 only reachable while the panel is open with modal = true: a non-modal panel gives the player no cursor to click with. Answer the clicking player by passing .player to the panel calls (or leave the player out: inside this event it defaults to the clicker).
 
@@ -6376,7 +6376,7 @@ only reachable while the panel is open with modal = true: a non-modal panel give
 
 ### `ui.on_right_click`
 
-Fires the player right-clicks a button you placed with sam_ui_button or sam_ui_item_button, in a panel opened with modal = true (unreleased). A controller's alternate action button on the button it has focused counts too (read in the code, not tested). A right-click anywhere else is left to the game..
+Fires the player right-clicks a button you placed with sam_ui_button or sam_ui_item_button, in a panel opened with modal = true (new in 3.16.0). A controller's alternate action button on the button it has focused counts too (read in the code, not tested). A right-click anywhere else is left to the game..
 
 | field | type |
 |---|---|
@@ -6679,7 +6679,7 @@ For the floor items placed while a level is generated this event does not fire (
 
 ### `world.on_monster_healed`
 
-Fires a creature that is not a player gets HP back from a healing spell or a thrown healing potion (unreleased).
+Fires a creature that is not a player gets HP back from a healing spell or a thrown healing potion (new in 3.16.0).
 
 | field | type |
 |---|---|
@@ -6729,7 +6729,7 @@ Fires a monster is summoned at runtime.
 
 ### `world.on_monster_spell_cast`
 
-Fires a monster casts a spell (unreleased).
+Fires a monster casts a spell (new in 3.16.0).
 
 | field | type |
 |---|---|

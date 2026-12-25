@@ -1,6 +1,6 @@
 # Ui Cancel Test
 
-An unattended in-game test of `ui.on_cancel` (unreleased): Escape pressed while a mod's modal panel is on screen.
+An unattended in-game test of `ui.on_cancel` (new in 3.16.0): Escape pressed while a mod's modal panel is on screen.
 
 ```
 tools/run_mod_test.sh UiCancelTest --escape 300,400,500,600

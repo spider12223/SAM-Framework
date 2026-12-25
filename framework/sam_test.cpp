@@ -34,6 +34,13 @@
 #include "sam_party.hpp"   // -samtestorders: the party members an order goes to
 #include "monster.hpp"     // ALLY_CMD_*
 #include "collision.hpp"   // entityDist
+#include "sam_colors.hpp"  // -samtestprobe=colors: what a colour reaches
+#include "sam_nametags.hpp" // -samtestprobe=screen: the nametags a joiner draws
+#include "sam_lua_runtime.hpp" // sendModPacket: what the joiner saw, to the host's test
+#include "interface/interface.hpp" // FollowerMenu
+#include "ui/Frame.hpp"
+#include "ui/Button.hpp"
+#include "ui/Field.hpp"
 #include <algorithm>       // std::max
 
 #include <cstdio>
@@ -50,6 +57,9 @@ namespace
 	bool s_active = false;
 	std::vector<std::string> s_mods;
 	std::string s_class = "barbarian";
+	Lobby s_lobbyRole = Lobby::None;
+	std::string s_joinAddress;
+	int s_hostPort = 0;
 	// (v3.2.0) -samtestrace: a custom race's "namespace:race", or empty for the class's own.
 	std::string s_race;
 	// A fixed default, not a random one: the whole point is that the same command twice
@@ -124,6 +134,150 @@ namespace
 		loadnextlevel = true;
 		SAM_INFO(MOD, "Test run: taking the stairs down to floor " + std::to_string(currentlevel + 1)
 			+ " of " + std::to_string(s_floor) + ".");
+	}
+
+	// ---- -samtestprobe=screen ---------------------------------------------------------
+	std::map<std::string, std::string> s_seen, s_seenNow;   // reported so far; this frame's
+
+	// Numbered: two messages can arrive the wrong way round, and the host keeps the later one. Logged here too.
+	void report(const std::string& what, const std::string& value)
+	{
+		static int count = 0;
+		SAM_INFO(MOD, "screen " + what + "=" + value);
+		SAMLua::sendModPacket(0, "screen", std::to_string(++count) + ":" + what + "=" + value);
+	}
+
+	// "w~ns~panel~id|o" -> "panel/id" and 'o' (sam_ui.cpp names an item button's parts so).
+	bool itemPart(const char* name, std::string& id, char& part)
+	{
+		const std::string n = name ? name : "";
+		const std::size_t a = n.find('~', 2), bar = n.rfind('|');
+		if ( n.compare(0, 2, "w~") != 0 || a == std::string::npos || bar == std::string::npos || bar + 2 != n.size() ) { return false; }
+		id = n.substr(a + 1, bar - a - 1);
+		std::replace(id.begin(), id.end(), '~', '/');
+		part = n[bar + 1];
+		return true;
+	}
+
+	void pushMouse(Uint32 type, SDL_Rect at, Uint8 button)
+	{
+		SDL_Event e;
+		SDL_zero(e);
+		e.type = type;
+		const int x = (at.x + at.w / 2) * xres / Frame::virtualScreenX, y = (at.y + at.h / 2) * yres / Frame::virtualScreenY;
+		if ( type == SDL_MOUSEMOTION ) { e.motion.timestamp = SDL_GetTicks(); e.motion.x = x; e.motion.y = y; }
+		else { e.button.button = button; e.button.x = x; e.button.y = y; }
+		SDL_PushEvent(&e);
+	}
+
+	void pushEscape(Uint32 type)
+	{
+		SDL_Event e;
+		SDL_zero(e);
+		e.type = type;
+		e.key.keysym.sym = SDLK_ESCAPE;
+		e.key.keysym.scancode = SDL_SCANCODE_ESCAPE;
+		SDL_PushEvent(&e);
+	}
+
+	// The hands: once per run, on the first item button that shows.
+	void clickThrough(Button* b)
+	{
+		// Ticks after the step before: a slow frame can pass several ticks at once, and must not skip a step.
+		static const Uint32 wait[] = { 25, 3, 7, 5, 15, 5, 20, 5 };
+		static Uint32 last = 0;
+		static std::size_t step = 0;
+		if ( !last ) { last = ticks; }
+		if ( step >= sizeof wait / sizeof wait[0] || ticks - last < wait[step] ) { return; }
+		last = ticks;
+		const SDL_Rect at = b->getAbsoluteSize();
+		switch ( step++ )
+		{
+			case 0: case 1: pushMouse(SDL_MOUSEMOTION, at, 0); break;   // the engine swallows a session's first
+			case 2: pushMouse(SDL_MOUSEBUTTONDOWN, at, SDL_BUTTON_RIGHT); break;
+			case 3: pushMouse(SDL_MOUSEBUTTONUP, at, SDL_BUTTON_RIGHT); break;
+			case 4: pushMouse(SDL_MOUSEBUTTONDOWN, at, SDL_BUTTON_LEFT); break;
+			case 5: pushMouse(SDL_MOUSEBUTTONUP, at, SDL_BUTTON_LEFT); break;
+			case 6: pushEscape(SDL_KEYDOWN); break;
+			case 7: pushEscape(SDL_KEYUP); break;
+			default: break;
+		}
+	}
+
+	void watchScreen()
+	{
+		if ( intro || loading || clientnum < 0 || clientnum >= MAXPLAYERS || !players[clientnum] || !gui || !map.entities ) { return; }
+		for ( node_t* node = map.entities->first; node; node = node->next )
+		{
+			Entity* tag = (Entity*)node->element;
+			const SAMNametags::Style* st = tag->behavior == &actSpriteNametag ? SAMNametags::styleForTag(tag) : nullptr;
+			if ( !st ) { continue; }
+			char buf[96];
+			Uint8 r, g, b, a;
+			getColor((Uint32)tag->skill[1], &r, &g, &b, &a);
+			Entity* of = uidToEntity(tag->parent);
+			snprintf(buf, sizeof buf, "|%02X%02X%02X%02X|%d|%.1f", r, g, b, a, st->glow ? 1 : 0, of ? of->z - 6 - tag->z : -99.0);
+			s_seenNow["tag:" + std::to_string(tag->parent)] = st->name + buf;
+		}
+		for ( auto& kv : players[clientnum]->worldUI.worldTooltipDialogue.sharedDialogues )
+		{
+			if ( kv.second.active ) { s_seenNow["bubble:" + std::to_string(kv.first)] = kv.second.dialogueStrFull; }
+		}
+		for ( node_t* node = map.worldUI ? map.worldUI->first : nullptr; node; node = node->next )
+		{
+			Entity* tip = (Entity*)node->element;   // what a press of Use would act on
+			if ( tip && tip->behavior == &actSpriteWorldTooltip && players[clientnum]->worldUI.bTooltipActiveForPlayer(*tip) )
+			{
+				s_seenNow["aim"] = std::to_string(tip->parent);
+			}
+		}
+		if ( FollowerMenu[clientnum].followerMenuIsOpen() ) { s_seenNow["menu"] = "open"; }
+		if ( Frame* hud = gui->findFrame("sam_hud") )
+		{
+			for ( Frame* cell : hud->getFrames() )
+			{
+				Frame::image_t* img = cell->findImage("i");
+				if ( img && !cell->isInvisible() && !cell->isToBeDeleted() ) { s_seenNow["hud:" + img->path] = "shown"; }
+			}
+		}
+		if ( Frame* ui = gui->findFrame("sam_ui") )
+		{
+			for ( Frame* panel : ui->getFrames() )
+			{
+				if ( panel->isToBeDeleted() ) { continue; }
+				std::map<std::string, std::string> parts[4];
+				std::string id;
+				char part;
+				for ( Frame::image_t* img : panel->getImages() )
+				{
+					if ( !itemPart(img->name.c_str(), id, part) || img->disabled ) { continue; }
+					char col[16];
+					Uint8 r, g, b, a;
+					getColor(img->color, &r, &g, &b, &a);
+					snprintf(col, sizeof col, "%02X%02X%02X%02X", r, g, b, a);
+					if ( part == 'i' ) { parts[0][id] = img->path; }
+					if ( part == 'o' ) { parts[2][id] = col; }
+					if ( part == 'c' ) { parts[3][id] = img->path; }
+				}
+				for ( Field* f : panel->getFields() )
+				{
+					if ( itemPart(f->getName(), id, part) && part == 'n' ) { parts[1][id] = f->getText(); }
+				}
+				for ( const auto& n : parts[1] )   // every item button has a count field
+				{
+					s_seenNow["item:" + n.first] = parts[0][n.first] + "|" + n.second + "|" + parts[2][n.first] + "|" + parts[3][n.first];
+				}
+				if ( !parts[1].empty() && !panel->getButtons().empty() ) { clickThrough(panel->getButtons()[0]); }
+			}
+		}
+		for ( const auto& kv : s_seenNow ) { if ( s_seen[kv.first] != kv.second ) { s_seen[kv.first] = kv.second; report(kv.first, kv.second); } }
+		for ( auto it = s_seen.begin(); it != s_seen.end(); )
+		{
+			if ( s_seenNow.count(it->first) || it->first.compare(0, 4, "card") == 0 ) { ++it; continue; }
+			report(it->first, "gone");
+			it = s_seen.erase(it);
+		}
+		s_seenNow.clear();
 	}
 
 	void stop(int code, const std::string& why)
@@ -275,6 +429,66 @@ namespace
 			+ ", part of a stack " + std::to_string(applesLeft) + " of 5 left at once.");
 	}
 
+	// (3.16.0) -samtestprobe=colors: what a creature's colour reaches (sam_set_entity_color). Player 1
+	// is coloured: the limbs must take it; a bolt, a dropped item, blood and a summoned creature, which
+	// also name the player as parent, must not. A prop's part (a chest's lid) must. Then the embers of a
+	// burning player, which may name what burns only while it has a colour.
+	void probeColors()
+	{
+		Entity* me = players[0]->entity;
+		const Uint32 uid = me->getUID();
+		std::string why;
+		auto model = [](const Entity* e) {
+			float was[16] = { 1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  0, 0, 0, 1 }, m[16];
+			std::memcpy(m, was, sizeof(m));
+			if ( e ) { SAMColors::remapModel(e, m); }
+			return std::string(!e ? "missing" : std::memcmp(m, was, sizeof(m)) ? "yes" : "no");
+		};
+		auto sprite = [](const Entity* e) {
+			float f[4], a[4];
+			return std::string(!e ? "missing" : SAMColors::spriteLook(e, f, a) ? "yes" : "no");
+		};
+		auto newest = [](void (*behavior)(Entity*)) -> Entity* {
+			Entity* e = map.entities->last ? (Entity*)map.entities->last->element : nullptr;
+			return e && e->behavior == behavior ? e : nullptr;
+		};
+		// One tick of the burning effect, by hand: it leaves one ember.
+		auto ember = [&]() -> Entity* {
+			Entity* fire = spawnFlameSprites(me, 233);
+			if ( !fire ) { return nullptr; }
+			fire->ticks = 2;
+			actParticleAestheticOrbit(fire);
+			return newest(&actMagicParticle);
+		};
+
+		Entity* plain = ember();
+		const std::string plainParent = plain ? (plain->parent == 0 ? "nothing" : "what burns") : "missing";
+
+		SAMColors::set(uid, 0x3366FFFFu, SamValue(), why);
+		Item* gem = newItem(GEM_RUBY, EXCELLENT, 0, 1, 0, true, &stats[0]->inventory);
+		dropItem(gem, 0, false);
+		Entity* dropped = newest(&actItem);
+		Entity* bolt = castSpell(uid, getSpellFromID(SPELL_FORCEBOLT), true, false);
+		Entity* blood = spawnGib(me);
+		Entity* pet = summonMonster(GOBLIN, (long)me->x, (long)me->y, true);
+		if ( pet ) { pet->parent = uid; }
+		// The last body part: a player's first ones are the first-person hands.
+		std::string line = "limb " + model(me->bodyparts.back()) + ", bolt " + model(bolt) + ", dropped item " + model(dropped)
+			+ ", blood " + model(blood) + ", summoned creature " + model(pet);
+		line += "; sprites: flame " + sprite(spawnFlame(me, SPRITE_FLAME)) + ", ember " + sprite(ember()) + ", bolt " + sprite(bolt);
+		SAMColors::clear(uid, why);
+
+		Entity* box = newEntity(188, 1, map.entities, nullptr);
+		Entity* lid = newEntity(216, 1, map.entities, nullptr);
+		lid->parent = box->getUID();
+		SAMColors::set(box->getUID(), 0x3366FFFFu, SamValue(), why);
+		line += "; a prop's part " + model(lid);
+		SAMColors::clear(box->getUID(), why);
+
+		for ( Entity* e : { dropped, bolt, blood, pet, lid, box } ) { if ( e ) { list_RemoveNode(e->mynode); } }
+		SAM_INFO(MOD, "Colour probe: " + line + "; an ember with no colour set names " + plainParent + ".");
+	}
+
 	// (from 3.14.1) -samtestprobe=select:<spell>: teach player 1 a spell and put it in their hands, as
 	// picking it would, so a test can press Cast Spell and cast it the real way (no script call selects
 	// a spell, and in singleplayer the mana is taken by the casting animation, not by castSpell).
@@ -331,6 +545,18 @@ bool parseArg(const char* arg)
 		splitMods(v);
 		s_active = true;
 		// Everything else has a default, so one flag is enough to run a test.
+		return true;
+	}
+	if ( const char* v = valueOf(arg, "-samtesthost=") )
+	{
+		s_lobbyRole = Lobby::Host;
+		s_hostPort = std::atoi(v);
+		return true;
+	}
+	if ( const char* v = valueOf(arg, "-samtestjoin=") )
+	{
+		s_lobbyRole = Lobby::Join;
+		s_joinAddress = v;
 		return true;
 	}
 	if ( const char* v = valueOf(arg, "-samtestclass=") )
@@ -422,7 +648,7 @@ bool parseArg(const char* arg)
 
 void applyToStartup()
 {
-	if ( !s_active ) { return; }
+	if ( !s_active || s_lobbyRole != Lobby::None ) { return; }   // a two-machine test goes through the menu
 	// -quickstart is the engine's own "start a game, skip every menu" path, and it is gated
 	// on this one string being non-empty. Setting it here is what makes -samtest enough on
 	// its own: the run needs no other flag and no menu.
@@ -431,6 +657,10 @@ void applyToStartup()
 }
 
 bool active() { return s_active; }
+Lobby lobbyRole() { return s_active ? s_lobbyRole : Lobby::None; }
+const std::string& joinAddress() { return s_joinAddress; }
+bool seesScreen() { return s_active && s_probe == "screen"; }
+void see(const std::string& what, const std::string& state) { s_seenNow[what] = state; }
 unsigned int seed() { return s_seedGiven ? s_seed : 0u; }
 const std::string& className() { return s_class; }
 
@@ -541,13 +771,18 @@ void tick()
 	{
 		s_started = true;
 		s_startMs = SDL_GetTicks();
+		if ( s_lobbyRole != Lobby::None ) { skipintro = true; }   // no story screen between the test and the menu
+		if ( s_hostPort ) { ::portnumber = (Uint16)s_hostPort; }   // here: the saved settings are read after the command line
 		return;
 	}
 	driveToFloor();
-	if ( !s_probed && !s_probe.empty() && !intro && !loading && players[0] && players[0]->entity && stats[0] )
+	if ( seesScreen() ) { watchScreen(); s_probed = true; }
+	if ( !s_probed && !s_probe.empty() && !intro && !loading && players[0] && players[0]->entity && stats[0]
+		&& (s_probe != "colors" || !players[0]->entity->bodyparts.empty()) )   // the limbs come on its first tick
 	{
 		s_probed = true;
 		if ( s_probe == "allygive" ) { probeAllyGive(); }
+		else if ( s_probe == "colors" ) { probeColors(); }
 		else if ( s_probe.rfind("select:", 0) == 0 ) { probeSelectSpell(s_probe.substr(7)); }
 		else { SAM_WARN(MOD, "No test probe is called '" + s_probe + "'."); }
 	}

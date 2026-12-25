@@ -6,8 +6,9 @@
 	      sam_get_entity_color.
 
 	WHAT IT COLOURS. The entity's voxel model and, for a creature, the limbs and gear drawn
-	with it (every model whose parent is the entity); and the sprites it gives off -- the
-	flames while it burns -- which name it as their parent. The engine reads the colour while
+	with it (its bodyparts; for a prop, every model that names it as parent, like a chest's
+	lid); and the flames it gives off while it burns. What a creature drops, shoots, bleeds or
+	summons keeps its own colours. The engine reads the colour while
 	it draws (opengl.cpp, uploadLightUniforms for models and glDrawSprite for sprites); nothing
 	about the entity itself changes, so clearing it puts the old look back exactly.
 
@@ -45,7 +46,7 @@ namespace SAMColors
 	{
 		std::uint32_t rgba = 0xFFFFFFFFu;  // 0xRRGGBBAA; the last byte is the strength
 		bool model = true;                 // the model and the models drawn with it
-		bool fire = true;                  // the sprites it gives off (its flames)
+		bool fire = true;                  // the flames it gives off
 		bool fill = false;                 // false: tint (multiply); true: repaint the hue
 	};
 
@@ -54,16 +55,16 @@ namespace SAMColors
 	bool set(std::uint32_t uid, std::uint32_t rgba, const SamValue& opts, std::string& why);
 	// Host. True for an entity that had no colour. False with `why` for a uid that names nothing.
 	bool clear(std::uint32_t uid, std::string& why);
-	// Host. The colour set on it, or false when it has none (or the uid names nothing).
+	// Any machine. The colour set on it, or false when it has none (or the uid names nothing).
 	bool get(std::uint32_t uid, std::uint32_t& rgba);
 
 	// Host and singleplayer (SAMMpEntities::onFloorChange): every colour belonged to the old floor.
 	void onFloorChange();
 
 	// The draw path. `remap` is the model's 4x4 colour matrix (column i = what input channel i
-	// becomes), changed in place when the entity or its parent has a model colour.
+	// becomes), changed in place when the entity, or the one it is part of, has a model colour.
 	void remapModel(const Entity* e, float* remap);
-	// A sprite whose parent has a fire colour: the light factor and colour add it is drawn
+	// A flame whose parent has a fire colour: the light factor and colour add it is drawn
 	// with instead. False (and nothing written) for any other sprite.
 	bool spriteLook(const Entity* e, float lightFactor[4], float colorAdd[4]);
 }

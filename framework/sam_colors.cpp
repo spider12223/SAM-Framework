@@ -19,6 +19,8 @@
 #include "entity.hpp"
 #include "player.hpp"
 #include "net.hpp"
+#include "monster.hpp"      // actMonster
+#include "magic/magic.hpp"  // actMagicParticle: a flame's embers
 
 #include <algorithm>
 #include <map>
@@ -120,6 +122,17 @@ namespace
 	SAMNet::ClearHook s_clearHook(&clearAll);
 	SAMNet::HelloHook s_helloHook(&hello);
 
+	// Is this drawn as part of its parent? A creature's limbs and gear are its bodyparts; what it drops,
+	// shoots, bleeds or summons names it as parent too, and keeps its own colours. A prop has no such
+	// list, so everything that names it (a chest's lid) counts.
+	bool partOfParent(const Entity* e)
+	{
+		const Entity* parent = entityFor((std::uint32_t)e->parent);
+		if ( !parent ) { return false; }
+		if ( parent->behavior != &actMonster && parent->behavior != &actPlayer ) { return true; }
+		return std::find(parent->bodyparts.begin(), parent->bodyparts.end(), e) != parent->bodyparts.end();
+	}
+
 	void channels(std::uint32_t rgba, float& r, float& g, float& b, float& a)
 	{
 		r = (float)((rgba >> 24) & 0xFF) / 255.f;
@@ -162,9 +175,8 @@ bool SAMColors::clear(std::uint32_t uid, std::string& why)
 
 bool SAMColors::get(std::uint32_t uid, std::uint32_t& rgba)
 {
-	if ( !entityFor(uid) ) { return false; }
 	const Color* c = find(uid);
-	if ( !c ) { return false; }
+	if ( !c || !entityFor(uid) ) { return false; }
 	rgba = c->rgba;
 	return true;
 }
@@ -173,7 +185,11 @@ void SAMColors::remapModel(const Entity* e, float* m)
 {
 	if ( s_colors.empty() || !e ) { return; }
 	const Color* c = find((std::uint32_t)e->getUID());
-	if ( !c && e->parent ) { c = find((std::uint32_t)e->parent); }   // a limb, a held item
+	if ( !c && e->parent )   // a limb, a held item
+	{
+		c = find((std::uint32_t)e->parent);
+		if ( c && !partOfParent(e) ) { return; }
+	}
 	if ( !c || !c->model ) { return; }
 	float r, g, b, a;
 	channels(c->rgba, r, g, b, a);
@@ -212,6 +228,8 @@ void SAMColors::remapModel(const Entity* e, float* m)
 bool SAMColors::spriteLook(const Entity* e, float lightFactor[4], float colorAdd[4])
 {
 	if ( s_colors.empty() || !e || !e->parent ) { return false; }
+	// Flames and the embers they leave; a spell bolt is a sprite too, and names its caster as parent.
+	if ( e->behavior != &actFlame && e->behavior != &actMagicParticle ) { return false; }
 	const Color* c = find((std::uint32_t)e->parent);
 	if ( !c || !c->fire ) { return false; }
 	float r, g, b, a;

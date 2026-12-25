@@ -160,7 +160,7 @@ public:
 	static void syncFollowerSheet(Entity* monster);
 	static void syncFollowerName(Entity* monster);
 
-	// ---- how a creature fights (unreleased) ------------------------------------------------
+	// ---- how a creature fights (3.16.0) ------------------------------------------------
 	//
 	// sam_set_monster_tactics: a creature keeps a distance, walks closer from too far, or retreats
 	// when hurt, whoever it follows. Barony's attack walk asks tacticalMove once per tick. Kept per

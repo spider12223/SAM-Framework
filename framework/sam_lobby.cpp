@@ -336,7 +336,7 @@ namespace
 		f += text;
 		f.push_back((char)ns.size());
 		f += ns;
-		// (unreleased) an optional tail an older S.A.M never reads: the figure above the card
+		// (3.16.0) an optional tail an older S.A.M never reads: the figure above the card
 		if ( shown && c.preview.on )
 		{
 			f.push_back((char)1);
@@ -347,7 +347,7 @@ namespace
 			f.push_back((char)(c.preview.female ? 1 : 0));
 			f.push_back((char)c.preview.appearance);
 		}
-		// (unreleased) then another the same way: the note's lines
+		// (3.16.0) then another the same way: the note's lines
 		if ( shown && !c.note.empty() )
 		{
 			f.push_back((char)2);
@@ -693,7 +693,7 @@ namespace SAMLobby
 			Card c = parseDisplayText(in.substr(9, n));
 			c.ns = in.substr(9 + n + 1, nsLen);
 			if ( c.ns.empty() ) { c.ns = "?"; }
-			// (unreleased) the preview tail, when the host sent one
+			// (3.16.0) the preview tail, when the host sent one
 			std::size_t at = 9 + n + 1 + nsLen;
 			if ( at < in.size() && in[at] == 1 && at + 2 <= in.size() )
 			{
@@ -717,7 +717,7 @@ namespace SAMLobby
 				}
 				at = end;
 			}
-			// (unreleased) the note tail
+			// (3.16.0) the note tail
 			if ( at < in.size() && in[at] == 2 && at + 2 <= in.size() )
 			{
 				const int lines = std::min((int)(std::uint8_t)in[at + 1], MAX_NOTE_LINES);

@@ -1,6 +1,6 @@
 # Gear Lock Test
 
-An unattended in-game test of `sam_monster_lock_slot` (unreleased).
+An unattended in-game test of `sam_monster_lock_slot` (new in 3.16.0).
 
 ```
 tools/run_mod_test.sh GearLockTest --timeout 300

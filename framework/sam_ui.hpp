@@ -212,7 +212,7 @@ namespace SAMUi
 	// decide not to act on clicks that belong to the panel.
 	bool modalActive();
 
-	// Escape pressed with this player's screen showing a mod's modal panel (unreleased): fires
+	// Escape pressed with this player's screen showing a mod's modal panel (3.16.0): fires
 	// ui.on_cancel {player, mod, panel} once per modal panel to its owner, and returns true if it
 	// fired at least one. S.A.M never closes the panel: the mod does, from the event. False (nothing
 	// happened, the press is the engine's) for any other player than the one with the keyboard, with

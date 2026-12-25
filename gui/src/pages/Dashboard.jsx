@@ -11,7 +11,7 @@ import { Panel, GoldButton } from '@/components/ui.jsx';
 import { NAV_ICONS } from '@/data/navIcons.js';
 
 /** The framework's own version (mods declare their own framework_min_version). */
-const SAM_FRAMEWORK_VERSION = '3.15.0';
+const SAM_FRAMEWORK_VERSION = '3.16.0';
 
 /** Where players get S.A.M itself (the framework is a dependency, not a mod). */
 const WORKSHOP_URL = 'https://steamcommunity.com/sharedfiles/filedetails/?id=3763844472';
@@ -29,22 +29,20 @@ const TRAVELS = [
  * thing a returning modder sees, and the point is 'here is what you can do now that you
  * could not before', not a changelog. */
 const WHATS_NEW = [
+  ["Companion tools, by RumpleIVSkin (3.16.0)",
+   "Lock an ally's gear slot, have it carry an item without using it, move items between allies, and make it drink a potion or read a scroll. sam_set_monster_tactics tells any creature how far away to fight and when to back off."],
+  ["Nametags, colours and speech (3.16.0)",
+   "Give a creature its own nametag (colour, font, glow, range), colour it or a thing and its flames, have it say a line in Barony's own speech bubble, and put a picture on a follower's bar. Every player whose game runs S.A.M sees the colours, and the nametags unless you keep one to its leader."],
+  ["Item buttons, right-click and Escape (3.16.0)",
+   "sam_ui_item_button shows an item in your panel with Barony's own icon and count, and in a modal panel its item box under the mouse. ui.on_right_click and ui.on_cancel are new events, and sam_claim_use gives your mod Shift + Use on a player's own follower."],
+  ["Lobby cards with a character (3.16.0)",
+   "A card can show a character above it, dressed in its class's starting gear, and up to three short lines under it."],
   ["Refuse a cast before it starts (3.15.0)",
    "Return false from the new player.on_before_spell_cast and the cast never begins: no mana, no animation, in single-player and online. It runs on the caster's own machine, so check what a spell needs there (the armour worn, the ground ahead) and say why with sam_hud_text."],
   ["Race starting items (3.15.0)",
    "A race's \"starting_items\" gives every character who plays the race (not one picked for its look alone) items of its own, whatever class they pick, after the class's kit. The Race Editor has the loadout board for them, and the block builder a new \"is playing a race\" condition."],
   ["A real polymorph, and damage 0 (3.15.0)",
    "An on_hit_effect of EFF_POLYMORPH, on a spell or a weapon, now turns a monster into a random other one (a player takes a random form) instead of only showing the icon. A spell's \"damage_max\": 0 now means no damage; before, 0 kept the payload's own."],
-  ["Spells that send nothing (3.14.1)",
-   "A spell with \"projectile_type\": \"none\" is now cast like any other, spending its mana and firing player.on_spell_cast, but sends no bolt and so plays no cast sound: do the spell's work, and any sound, in that handler and let the cast go on."],
-  ["Party members, by RumpleIVSkin",
-   "sam_party_spawn(0, { name, race, class }) makes a companion that starts with its class's kit, levels up like that class, is left out of the follower count when you recruit with Leadership, waits at exits and comes back on the next floor after it dies. With carry_on, the run goes on while it stands after every player is down. Online play is read in the code, not yet tried."],
-  ["Lobby cards",
-   "sam_lobby_add_slot_action puts a link such as \"+ Add Companion\" on every empty player slot, and sam_lobby_set_card shows a card of your own there, with cycles and buttons the host presses. Players whose game runs S.A.M see it read-only."],
-  ["Gear on allies",
-   "Read what any monster carries and wears, dress an ally under the game's own rules, and move items between a player's backpack and an ally's pockets with sam_give_item_to_ally and sam_take_item_from_ally."],
-  ["Every function in the API Reference",
-   "The API Reference page showed only 15 of its categories, so 191 functions never appeared there. It now lists all 365."],
 ];
 
 /** sam-well stat box: big gold number over a small-caps label. */
