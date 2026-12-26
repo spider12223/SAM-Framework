@@ -12,7 +12,9 @@
 #include "sam_logger.hpp"
 #include "sam_lua_runtime.hpp"   // actionNameForIndex, dispatchAction, isKeyHeld
 #include "sam_mp_inventory.hpp"  // listFor: the host's mirror of a remote player's backpack
-#include "sam_catalog.hpp"       // itemTypeFor: an item by its name
+#include "sam_catalog.hpp"       // itemTypes: items by name or category
+#include "sam_item_data.hpp"     // an item with menu entries of its own
+#include "sam_value.hpp"
 #include "sam_settings.hpp"      // the actions mods registered (sam_register_action), polled by name
 #include "sam_spells.hpp"        // scriptName: a custom spell reports its declared "ns:spell" id
 #include "sam_ally_items.hpp"    // leaderOf: the host re-checks a claimed use's follower
@@ -420,8 +422,7 @@ namespace
 			std::vector<std::string> now(acts.size());
 			for ( std::size_t i = 0; i < acts.size(); ++i )
 			{
-				const char* b = Input::inputs[p].binding(acts[i].c_str());
-				now[i] = b ? b : "";
+				now[i] = SAMLua::actionBinding(p, acts[i]);
 			}
 			if ( now != c.bindingSent )
 			{
@@ -831,9 +832,9 @@ namespace
 
 	// ---------------------------------------------------------------- a mod's entry in the item menu
 
-	// Per player on this machine: item type -> the words. The contract runs sam_set_item_action on the
-	// machine of the player it is for, so nothing is sent for it here.
-	std::map<int, std::string> s_itemActions[MAXPLAYERS];
+	// Per player on this machine: item type -> mod -> the words. The contract runs sam_set_item_action on
+	// the machine of the player it is for, so nothing is sent for it here.
+	std::map<int, std::map<std::string, std::vector<std::string>>> s_itemActions[MAXPLAYERS];
 
 	void fireItemAction(int player, std::uint32_t uid, const std::string& label)
 	{
@@ -959,29 +960,50 @@ namespace
 
 // -------------------------------------------------------------------- keys and actions
 
-bool setItemAction(int player, const std::string& itemName, const std::string& label, std::string& why)
+bool setItemAction(const std::string& ns, int player, const std::string& item, const SamValue& words, std::string& why)
 {
 	if ( player < 0 ) { player = SAMNet::defaultScreenPlayer(); }
 	if ( player < 0 || player >= MAXPLAYERS ) { why = "there is no such player."; return false; }
-	const int type = SAMCatalog::itemTypeFor(itemName);
-	if ( type < 0 ) { why = "there is no item '" + itemName + "'."; return false; }
-	if ( label.size() > 31 ) { why = "the words must be at most 31 bytes."; return false; }
-	if ( label.empty() ) { s_itemActions[player].erase(type); }
-	else { s_itemActions[player][type] = label; }
+	std::set<int> types;
+	if ( !SAMCatalog::itemTypes(item, types) ) { why = "there is no item or category '" + item + "'."; return false; }
+	std::vector<std::string> labels;
+	const std::vector<SamValue> one = { words };
+	for ( const SamValue& w : words.type == SamValue::Type::Arr ? words.arr : one )
+	{
+		if ( w.isNil() || ( w.type == SamValue::Type::Str && w.s.empty() ) ) { continue; }
+		if ( w.type != SamValue::Type::Str || w.s.size() > 31 ) { why = "the words must be a string of at most 31 bytes, or a list of them."; return false; }
+		labels.push_back(w.s);
+	}
+	if ( labels.size() > (std::size_t)MAX_ITEM_ACTIONS ) { why = "the menu has room for " + std::to_string(MAX_ITEM_ACTIONS) + " entries from mods."; return false; }
+	for ( const int type : types )
+	{
+		if ( labels.empty() ) { s_itemActions[player][type].erase(ns); }
+		else { s_itemActions[player][type][ns] = labels; }
+	}
 	return true;
 }
 
-const char* itemActionLabel(int player, int type)
+std::vector<std::string> itemActions(int player, const Item* item)
 {
-	if ( player < 0 || player >= MAXPLAYERS || s_itemActions[player].empty() ) { return nullptr; }
-	const auto it = s_itemActions[player].find(type);
-	return it == s_itemActions[player].end() ? nullptr : it->second.c_str();
+	std::vector<std::string> out;
+	if ( player < 0 || player >= MAXPLAYERS || !item ) { return out; }
+	auto add = [&out](const std::vector<std::string>& more) {
+		for ( const std::string& l : more )
+		{
+			if ( out.size() < (std::size_t)MAX_ITEM_ACTIONS && std::find(out.begin(), out.end(), l) == out.end() ) { out.push_back(l); }
+		}
+	};
+	if ( const auto* c = SAMItemData::custom(item) ) { add(c->actions); }
+	const auto it = s_itemActions[player].find((int)item->type);
+	if ( it != s_itemActions[player].end() ) { for ( const auto& mod : it->second ) { add(mod.second); } }
+	return out;
 }
 
-void activateItemAction(int player, const Item* item)
+void activateItemAction(int player, const Item* item, int which)
 {
-	const char* label = item ? itemActionLabel(player, item->type) : nullptr;
-	if ( !label ) { return; }
+	const std::vector<std::string> labels = itemActions(player, item);
+	if ( which < 0 || which >= (int)labels.size() ) { return; }
+	const std::string& label = labels[which];
 	if ( multiplayer != CLIENT ) { fireItemAction(player, (std::uint32_t)item->uid, label); return; }
 	SAMNet::Writer w;
 	w.u32((std::uint32_t)item->uid);
@@ -1096,9 +1118,8 @@ void pollLocalActions()
 			prev[i] = down;
 			// This seat's own binding: every local player's Input is its own, so a splitscreen
 			// player's prompt names THEIR controller button, not the keyboard's key.
-			const char* b = Input::inputs[p].binding(acts[i].c_str());
 			SamEvent ev(down ? "on_action_pressed" : "on_action_released");
-			ev.i("player", (long long)p).s("action", acts[i]).s("binding", std::string(b ? b : ""));
+			ev.i("player", (long long)p).s("action", acts[i]).s("binding", std::string(SAMLua::actionBinding(p, acts[i])));
 			ev.fire();
 		}
 	}

@@ -50,6 +50,7 @@ public:
 	SamEvent& setName(const char* name);
 
 	SamEvent& i(const char* key, long long value);
+	SamEvent& n(const char* key, double value);   // with its decimals: a mod's own events
 	SamEvent& s(const char* key, const std::string& value);
 
 	// Deliver to every loaded script in both languages. Returns FALSE if any handler asked

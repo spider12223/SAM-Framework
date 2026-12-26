@@ -13,7 +13,8 @@
 	ONLINE. The host announces a move with 'LVLC', and a client throws that packet away when it
 	names the floor the client is on, or floor 0. 'LVLR' is the engine's own form of the same
 	packet that a client always obeys (a stock one too), so those two trips use it
-	(loadingSameLevelAsCurrent).
+	(loadingSameLevelAsCurrent). Either can be lost for good; Barony's reminder every three seconds
+	then brings the client along, so it carries the map's name too (floorNews below).
 
 	SAVES. A save keeps the floor's number, not its map, so quitting in a town and coming back
 	would put the party on the ordinary floor of that number. currentMap() is written into the
@@ -75,11 +76,20 @@ namespace SAMTravel
 	void restoreFromSave(const std::string& customMap);
 	void onNewGame(bool fromSave);   // doNewGame, before anything loads
 
+	// Client. LVLC / LVLR carry the entity counter their floor started with, and it only grows. That tells a trip
+	// this machine never heard of (1) from the floor it is on (0) and from an old packet that comes late (-1), which
+	// the floor number alone cannot: a trip can keep the number. 2 = cannot tell, or no scripts: do as vanilla does.
+	int floorNews(std::uint32_t entityUids, bool sameFloor);
+	void noteFloor(std::uint32_t entityUids);   // changeLevel(), as it obeys one
+	bool reached(std::uint32_t entityUids);     // has this machine loaded that floor, or a later one?
+
 	// sam_spawn_exit(x, y, opts). 0 with `why` when refused.
 	std::uint32_t spawnExit(int tileX, int tileY, const SamValue& opts, std::string& why);
 	// actCustomPortal, once everyone is at the exit. True when it was one of ours (the trip is
 	// armed, or was refused and logged).
 	bool useExit(Entity* exitEntity, int player);
+	// The three portals the story ends its chapters with: after Herx, after Baphomet, and in the Sanctum.
+	bool isStoryPortal(const Entity* e);
 	// The text over an exit a mod labelled; nullptr for every other entity.
 	const char* exitLabel(const Entity* exitEntity);
 	// Model, frames of animation and height for a look sent on the wire.

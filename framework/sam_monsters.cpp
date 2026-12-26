@@ -829,9 +829,11 @@ static void mergeSpawn(json& curve, const std::string& variantFile, const std::s
 
 namespace
 {
+	// never freed, like the tables in sam_bodies.cpp: ~Entity still asks as the program ends
 	struct Order { bool wait = false; std::uint32_t target = 0; };
-	std::unordered_map<std::uint32_t, SAMMonsters::Tactics> s_tactics;   // by creature uid
-	std::unordered_map<std::uint32_t, Order> s_orders;                   // by follower uid
+	std::unordered_map<std::uint32_t, SAMMonsters::Tactics>& s_tactics = *new std::unordered_map<std::uint32_t, SAMMonsters::Tactics>;   // by creature uid
+	std::unordered_map<std::uint32_t, std::uint32_t>& s_shoves = *new std::unordered_map<std::uint32_t, std::uint32_t>;   // uid -> the tick it ends
+	std::unordered_map<std::uint32_t, Order>& s_orders = *new std::unordered_map<std::uint32_t, Order>;                   // by follower uid
 
 	bool toldToWait(Entity* e)
 	{
@@ -856,6 +858,7 @@ void SAMMonsters::clear()
 {
 	s_tactics.clear();
 	s_orders.clear();
+	s_shoves.clear();
 	s_monsterBodies.clear();
 	s_variantsById.clear();
 	s_anyBodyDeclared = false;
@@ -1277,6 +1280,16 @@ void SAMMonsters::forgetTactics(std::uint32_t uid)
 {
 	if ( !s_tactics.empty() ) { s_tactics.erase(uid); }
 	if ( !s_orders.empty() ) { s_orders.erase(uid); }
+	if ( !s_shoves.empty() ) { s_shoves.erase(uid); }
+}
+
+void SAMMonsters::noteShove(std::uint32_t uid, int ticks) { s_shoves[uid] = ::ticks + (std::uint32_t)std::max(0, ticks); }
+
+bool SAMMonsters::shoved(std::uint32_t uid)
+{
+	if ( s_shoves.empty() ) { return false; }
+	const auto it = s_shoves.find(uid);
+	return it != s_shoves.end() && (std::int32_t)(it->second - ::ticks) >= 0;
 }
 
 SAMMonsters::Move SAMMonsters::tacticalMove(Entity* my, Stat* myStats, Entity* target, double weaponReach)

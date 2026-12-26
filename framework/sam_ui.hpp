@@ -39,6 +39,8 @@
 #include <string>
 #include <vector>
 
+class SamValue;
+
 namespace SAMUi
 {
 	// ---- panels --------------------------------------------------------------------
@@ -98,6 +100,24 @@ namespace SAMUi
 	// A real button. Clicking it fires the ui.on_click event with the panel and widget ids.
 	bool button(const std::string& ns, const std::string& panel, const std::string& id,
 		int x, int y, int w, int h, const std::string& text);
+
+	// sam_ui_button_style: a button's own pictures (image, hover, pressed), colours (color, text_color), a
+	// greyed-out look that takes no clicks (disabled), and words beside the mouse (tip). Each call says all
+	// of it; nil or an empty table is a plain button again. False with `why` when refused.
+	bool buttonStyle(const std::string& ns, const std::string& panel, const std::string& id,
+		const SamValue& opts, std::string& why);
+
+	// sam_ui_attach: the panel belongs to one of the game's own windows (sam_windows.hpp). It shows only
+	// while that window does, moves with it, takes clicks without holding the mouse, and has no background
+	// or border unless given one. Its `corner` lies on the window's, moved by (x, y). "" = on its own again.
+	bool attach(const std::string& ns, const std::string& panel, const std::string& window,
+		const std::string& corner, int x, int y, std::string& why);
+
+	// An item was let go: the button (or item button) under the mouse, which takes the press. False: none.
+	bool takeDrop(int player, std::string& ns, std::string& panel, std::string& id);
+
+	// Words at the top of the screen, in the game's own small box, until "" (sam_pick_item).
+	void note(const std::string& text);
 
 	// A picture, resolved by SAMImages the same way sam_hud_image resolves one.
 	bool image(const std::string& ns, const std::string& panel, const std::string& id,

@@ -27,7 +27,8 @@
 	  EntityFirst+5  COLOR  an entity's colour; registered, sent and documented by sam_colors.
 	  EntityFirst+6  EXIT   a spawned exit's label; registered, sent and documented by sam_travel.
 	  EntityFirst+7, +8  SCALE, PLAYER  registered, sent and documented by sam_tuning.
-	  EntityFirst+9..15     free.
+	  EntityFirst+9  GLOW   a light and sparks on an entity; registered, sent and documented by sam_shots.
+	  EntityFirst+10..15    free.
 
 	THE ENTU TAIL. net.cpp already appends one byte to ENTU at ENTITY_PACKET_LENGTH (the
 	race-head marker). A S.A.M-owned entity gets two more after it: [kind][param]. A stock
@@ -44,6 +45,7 @@
 #include "sam_bodies.hpp"     // setBodyById: a spawned mod model crosses by NAME; resetSession
 #include "sam_models.hpp"     // idForModelIndex
 #include "sam_colors.hpp"     // an entity colour's uid is stale on the next floor
+#include "sam_shots.hpp"      // so are a shot's rules and a glow
 #include "sam_tuning.hpp"     // and so is a creature's size
 #include "sam_nametags.hpp"
 #include "sam_mp_input.hpp"
@@ -1415,6 +1417,7 @@ void SAMMpEntities::onFloorChange()
 	// Every entity is freed with the old map, and every edit belonged to it.
 	clearHost();
 	SAMColors::onFloorChange();
+	SAMShots::onFloorChange();
 	SAMTuning::onFloorChange();
 	SAMNametags::onFloorChange();
 	SAMTravel::onFloorChange();

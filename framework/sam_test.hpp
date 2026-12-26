@@ -56,6 +56,15 @@ namespace SAMTest
 	//                               300,400,500,600; see onGameTick
 	//   -samtestreload=<tick>       on this game tick, leave the game and continue it from its save, as
 	//                               the menu's Continue does (the save is the one made on arriving)
+	//   -samtestfast=<n>            play up to n times faster than real time: every frame
+	//                               is exactly 1/60 s of game time, however long it really took, so a
+	//                               busy PC slows the run down but never changes it. No holiday theme,
+	//                               no bards' music, and the window is never shown. 0: all that, at the
+	//                               game's own speed, for a test that measures real time.
+	//   -samtestrecord=<name>       film the run, for a mod's trailer: every finished frame goes, as raw
+	//                               BGRA, bottom row first, 60 to a second, to the pipe \\.\pipe\<name> (a program such
+	//                               as tools/record_mod.mjs has to be listening), and the sound to <name>.wav instead of the
+	//                               speakers, one 50th of a second per tick. Use it with -samtestfast, or time will jump
 	//   -samtestorders=<list>       orders to every party member (3.16.0), <tick>:wait, move,
 	//                               attack or follow, e.g. 100:wait,300:follow; see onGameTick
 	//   -samtesthost=<port>         play the test as a real two-machine game (3.16.0): host a LAN
@@ -78,6 +87,17 @@ namespace SAMTest
 	bool seesScreen();
 	void see(const std::string& what, const std::string& state);
 
+	// -samtestprobe=hands: the mod says with sam_log what a player's mouse should do, one line a step, and
+	// it is done with SDL events through the engine's own input:
+	//   HANDS over button <panel>/<id> | over item <uid> | over menu <words> | over nothing
+	//   HANDS left | right | hold | release | right hold | right release | escape
+	//   HANDS key G | key hold G | key let go G      any key by its SDL name
+	//   HANDS mark <words>   notes in the log which frame of a film (-samtestrecord) this is
+	//   HANDS look [uid]     answers with on_packet { tag = "look", payload = "key=value" lines }: the item
+	//                        box, the item menu, the notes on the screen and that item's own slot
+	// Does nothing without the probe.
+	void hands(const std::string& line);
+
 	// Hand the test's class to the engine's own quickstart, which is the path that starts a
 	// game with no menus. Called once after the whole argument loop rather than from
 	// parseArg, because -samtestclass may be written after -samtest on the command line.
@@ -85,6 +105,18 @@ namespace SAMTest
 
 	// Whether -samtest was given. Every other entry point here is a no-op when this is false.
 	bool active();
+	// -samtestcoroutines: Lua gets its coroutine library, which no player's game gives a mod, for a test
+	// that plays a long game in one function. A mod's own code must not use it: it would pass here only.
+	bool coroutines();
+	// -samtestfast: whether it was given; the game time one frame stands for, and the frame limit. Both hand back what they
+	// are given outside a fast test run.
+	bool fast();
+	double frameMs(double realMs);
+	unsigned int fpsCap(unsigned int limit);
+	// -samtestrecord: the film's name, empty without it; and one finished frame, from GO_SwapBuffers.
+	const std::string& film();
+	void filmFrame();
+	bool filming();   // from the first frame on, filmFrame moves the sound along
 
 	// ---- starting the game ------------------------------------------------------------
 	//

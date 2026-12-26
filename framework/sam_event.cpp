@@ -49,6 +49,16 @@ SamEvent& SamEvent::i(const char* key, long long value)
 	return *this;
 }
 
+SamEvent& SamEvent::n(const char* key, double value)
+{
+	if ( !active || !key ) { return *this; }
+	lua.n(key, value);
+#ifndef SAM_LUA_NO_JS
+	js.n(key, value);
+#endif
+	return *this;
+}
+
 SamEvent& SamEvent::s(const char* key, const std::string& value)
 {
 	if ( !active || !key ) { return *this; }

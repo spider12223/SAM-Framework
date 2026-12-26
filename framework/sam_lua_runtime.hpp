@@ -36,6 +36,8 @@
 class Entity;
 class Stat;   // batch 4: the combat readers hand one back rather than making JS re-fetch it
 
+class SamValue;
+
 namespace SAMLua
 {
 	// An event handed from C++ to a Lua script. It is a bag of COPIED primitives
@@ -44,11 +46,12 @@ namespace SAMLua
 	struct Event
 	{
 		std::string name; // e.g. "player.on_level_up"
-		std::vector<std::pair<std::string, long long>>   ints;    // integer fields (UIDs, amounts, ...)
+		std::vector<std::pair<std::string, double>>      ints;    // number fields (UIDs, amounts, ...): whole, but for a mod's own events
 		std::vector<std::pair<std::string, std::string>> strings; // string fields
 
 		Event& setName(const std::string& n) { name = n; return *this; }
-		Event& i(const std::string& key, long long v) { ints.emplace_back(key, v); return *this; }
+		Event& i(const std::string& key, long long v) { ints.emplace_back(key, (double)v); return *this; }
+		Event& n(const std::string& key, double v) { ints.emplace_back(key, v); return *this; }
 		Event& s(const std::string& key, const std::string& v) { strings.emplace_back(key, v); return *this; }
 	};
 
@@ -81,8 +84,10 @@ namespace SAMLua
 	// The fields of ONE event as its handlers left them. Events nest (a handler that deals damage
 	// fires another event inside the first), so each has its own: openFields() puts `ev`'s in place
 	// and returns the enclosing event's, closeFields() puts those back and returns this one's.
+	// Does this fit a script's integer? The game's own events only ever carry whole numbers.
+	inline bool isWhole(double v) { return v >= -9.2e18 && v <= 9.2e18 && v == (double)(long long)v; }
 	struct EventFields { std::map<std::string, double> numbers; std::map<std::string, std::string> strings; };
-	EventFields openFields(const std::vector<std::pair<std::string, long long>>& ints,
+	EventFields openFields(const std::vector<std::pair<std::string, double>>& ints,
 		const std::vector<std::pair<std::string, std::string>>& strings);
 	EventFields closeFields(EventFields enclosing);
 	// dispatchEvent without the open and close, for SamEvent, which does both languages in one pair.
@@ -328,7 +333,7 @@ namespace SAMLua
 	// from the same stream and the determinism guarantee is a lie.
 	void resetRandomStreams();
 
-	// ---- mod-defined networking ("SAMP") ------------------------------------------
+	// ---- mod-defined networking (SAMNet::Op::Packet) -------------------------------
 	// One generic envelope so a mod can send its own data between host and clients.
 	// Bounded to a single datagram: NET_PACKET_SIZE is 512, and the 4-byte id, the sender
 	// index and the tag length take 6 of it. Oversize is REFUSED, never truncated.
@@ -340,7 +345,7 @@ namespace SAMLua
 	bool sendModPacket(int target, const std::string& tag, const std::string& payload);
 
 	// Deliver a received mod packet to every script as an "on_packet" event.
-	// Called from the net.cpp handlers on both sides. Dispatches to JS too.
+	// Called when one arrives, on both sides. Dispatches to JS too.
 	void dispatchModPacket(int fromPlayer, const std::string& tag, const std::string& payload);
 	// Wire format for 'SAMA' — index into the action table. Returns "" if out of range.
 	const char* actionNameForIndex(int index);
@@ -508,11 +513,14 @@ namespace SAMLua
 	// fired from a Lua event resolved its own id inside the firing Lua mod's namespace.
 	unsigned long long spawnProjectile(int owner, double tileX, double tileY, double angle,
 		double speed, int damage, int lifetimeTicks, const std::string& modelId,
-		const std::string& assetNs = std::string());
+		const std::string& assetNs = std::string(), const SamValue* opts = nullptr);
+	// Change a shot in the air. False, with why, for a uid that is not one or a bad table.
+	bool setProjectile(unsigned long long uid, const SamValue& opts, std::string& why);
 
-	// Fired by the projectile behavior on contact, to Lua and JS alike.
+	// Fired by the projectile behavior on contact, to Lua and JS alike. fliesOn: it bounced,
+	// went through or turned back rather than stopping.
 	void dispatchProjectileHit(unsigned long long projectile, unsigned long long target,
-		int x, int y, int damage);
+		int x, int y, int damage, bool fliesOn = false);
 
 	// Tear down the VM and release all script references.
 	void shutdown();

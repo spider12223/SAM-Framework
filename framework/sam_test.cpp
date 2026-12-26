@@ -19,6 +19,8 @@
 #include "main.hpp"        // mainloop, PHYSFS, datadir, TICKS_PER_SECOND, ticks
 #include "mod_tools.hpp"   // Mods::mountedFilepaths, Mods::loadMods
 #include "game.hpp"        // loadnextlevel, currentlevel, intro
+#include "engine/audio/sound.hpp" // fmod_system: -samtestrecord
+#include "ui/MainMenu.hpp" // master_volume, for the same
 #include "player.hpp"      // players[]
 #include "stat.hpp"        // stats[0]: -samtestrace puts the race on
 #include "sam_classes.hpp"
@@ -29,11 +31,13 @@
 #include "files.hpp"       // openDataFile: models.txt names the game's models in that log
 #include "sam_sounds.hpp"  // idForEngineIndex: names a race's emote sound in the log
 #include "sam_ally_items.hpp" // -samtestprobe=allygive: a player's half of a give to an ally
+#include "sam_event.hpp"   // -samtestprobe=hands: what it saw
 #include "sam_net.hpp"     // SAMNet::Writer: that half's request, as the host would send it
 #include "sam_items.hpp"   // SAMItems::destroyNow: the probe takes its leftovers away again
 #include "items.hpp"       // newItem, uidToItem
 #include "sam_spells.hpp"  // -samtestprobe=select:<spell>: the spell to put in player 1's hands
 #include "magic/magic.hpp" // getSpellFromID
+#include "sam_shots.hpp"  // -samtestprobe=hands: how many glows this machine draws
 #include "sam_party.hpp"   // -samtestorders: the party members an order goes to
 #include "monster.hpp"     // ALLY_CMD_*
 #include "collision.hpp"   // entityDist
@@ -47,6 +51,7 @@
 #include "ui/Frame.hpp"
 #include "ui/Button.hpp"
 #include "ui/Field.hpp"
+#include "ui/Font.hpp"
 #include "ui/Image.hpp"
 #include "menu.hpp"        // doNewGame: -samtestreload
 #include "scores.hpp"      // loadingsavegame
@@ -94,6 +99,8 @@ namespace
 	long long s_reloadTick = 0;
 	// -samtestcontinue: start from the save the last run left instead of a new character.
 	bool s_continue = false;
+	bool s_coroutines = false;   // -samtestcoroutines
+	int s_fast = -1;             // -samtestfast: how many times faster than real time; -1 = not given
 
 	// 0 every check passed, 1 something failed, 2 nothing ever finished, 3 the mods would
 	// not load. Starts at 2: a run that dies without reaching done() has not passed, and
@@ -153,7 +160,7 @@ namespace
 	// ---- -samtestprobe=screen ---------------------------------------------------------
 	std::map<std::string, std::string> s_seen, s_seenNow;   // reported so far; this frame's
 
-	// Numbered: two messages can arrive the wrong way round, and the host keeps the later one. Logged here too.
+	// Numbered, and the host keeps the later one. Logged here too.
 	void report(const std::string& what, const std::string& value)
 	{
 		static int count = 0;
@@ -184,13 +191,13 @@ namespace
 		SDL_PushEvent(&e);
 	}
 
-	void pushEscape(Uint32 type)
+	void pushKey(Uint32 type, SDL_Keycode key)
 	{
 		SDL_Event e;
 		SDL_zero(e);
 		e.type = type;
-		e.key.keysym.sym = SDLK_ESCAPE;
-		e.key.keysym.scancode = SDL_SCANCODE_ESCAPE;
+		e.key.keysym.sym = key;
+		e.key.keysym.scancode = SDL_GetScancodeFromKey(key);
 		SDL_PushEvent(&e);
 	}
 
@@ -212,10 +219,260 @@ namespace
 			case 3: pushMouse(SDL_MOUSEBUTTONUP, at, SDL_BUTTON_RIGHT); break;
 			case 4: pushMouse(SDL_MOUSEBUTTONDOWN, at, SDL_BUTTON_LEFT); break;
 			case 5: pushMouse(SDL_MOUSEBUTTONUP, at, SDL_BUTTON_LEFT); break;
-			case 6: pushEscape(SDL_KEYDOWN); break;
-			case 7: pushEscape(SDL_KEYUP); break;
+			case 6: pushKey(SDL_KEYDOWN, SDLK_ESCAPE); break;
+			case 7: pushKey(SDL_KEYUP, SDLK_ESCAPE); break;
 			default: break;
 		}
+	}
+
+	// ---- -samtestprobe=hands ----------------------------------------------------------
+	std::vector<std::string> s_hands;
+	std::string s_film;          // -samtestrecord
+	long long s_filmFrames = 0;
+	SDL_Rect s_at{ 0, 0, 0, 0 };
+
+	std::string hex(Uint32 color)
+	{
+		Uint8 r, g, b, a;
+		getColor(color, &r, &g, &b, &a);
+		char out[16];
+		snprintf(out, sizeof out, "%02X%02X%02X%02X", r, g, b, a);
+		return out;
+	}
+	std::string words(Frame* f, const char* name)
+	{
+		Field* t = f && !f->isDisabled() ? f->findField(name) : nullptr;
+		return t && !t->isDisabled() && t->getText() ? t->getText() : "";
+	}
+	Button* samButton(const std::string& route)
+	{
+		std::string end = "~" + route;
+		std::replace(end.begin(), end.end(), '/', '~');
+		for ( const char* host : { "sam_ui", "sam_ui_inventory" } )
+		{
+			Frame* ui = gui->findFrame(host);
+			if ( !ui ) { continue; }
+			for ( Frame* panel : ui->getFrames() )
+			{
+				if ( panel->isToBeDeleted() || panel->isDisabled() ) { continue; }
+				for ( Button* b : panel->getButtons() )
+				{
+					const std::string n = b->getName();
+					if ( n.size() > end.size() && n.compare(n.size() - end.size(), end.size(), end) == 0 ) { return b; }
+				}
+			}
+		}
+		return nullptr;
+	}
+	Frame* slotOf(const Item* item) { return item ? players[clientnum]->inventoryUI.getInventorySlotFrame(item->x, item->y) : nullptr; }
+
+	std::string look(const std::string& uid)
+	{
+		auto& inv = players[clientnum]->inventoryUI;
+		Frame* box = inv.tooltipContainerFrame && !inv.tooltipContainerFrame->isDisabled() ? inv.tooltipFrame : nullptr;
+		if ( box && ( box->isDisabled() || box->getOpacity() < 1.0 ) ) { box = nullptr; }
+		std::string out;
+		auto say = [&out](const std::string& k, const std::string& v) { out += k + "=" + v + "\n"; };
+		if ( box )
+		{
+			Frame* attr = box->findFrame("inventory mouse tooltip attributes frame");
+			Frame* values = box->findFrame("inventory mouse tooltip value frame");
+			say("title", words(box, "inventory mouse tooltip header"));
+			say("title_color", hex(box->findField("inventory mouse tooltip header")->getColor()));
+			say("label", words(values, "inventory mouse tooltip identified value"));
+			say("label_color", values ? hex(values->findField("inventory mouse tooltip identified value")->getColor()) : "");
+			for ( const char* part : { "tooltip top left", "tooltip middle background", "tooltip bottom right" } )
+			{
+				Frame::image_t* img = box->findImage(part);
+				say(part, img->path + " " + std::to_string(img->section.x) + "," + std::to_string(img->section.y) + "," + std::to_string(img->section.w) + "," + std::to_string(img->section.h));
+			}
+			Frame* rows = attr ? attr->findFrame("sam rows") : nullptr;
+			int count = 0;
+			for ( ; rows && !rows->isDisabled(); ++count )
+			{
+				Field* t = rows->findField(("row " + std::to_string(count)).c_str());
+				if ( !t || t->isDisabled() ) { break; }
+				Frame::image_t* icon = rows->findImage(("row " + std::to_string(count)).c_str());
+				std::string marked;
+				for ( const auto& w : t->getWordsToHighlight() ) { marked += " " + std::to_string(w.first) + ":" + hex(w.second); }
+				int w = 0, h = 0;
+				if ( Font* f = Font::get(t->getFont()) ) { f->sizeText(t->getLongestLine().c_str(), &w, &h); }
+				const SDL_Rect r = t->getSize();
+				const bool fits = r.x + w <= rows->getSize().w && r.y >= -1 && r.y + r.h <= rows->getSize().h
+					&& rows->getSize().y + rows->getSize().h <= attr->getSize().h;
+				std::string text = t->getText();
+				std::replace(text.begin(), text.end(), '\n', '/');
+				say("row", text + "|" + hex(t->getTextColor()) + "|" + ( icon->disabled ? "" : icon->path ) + "|" + marked + "|" + ( fits ? "fits" : "does not fit" ));
+			}
+			say("rows", std::to_string(count));
+			// the rows push everything below them down: no part of the box lies over another
+			say("parts", attr && values && attr->getSize().y + attr->getSize().h <= values->getSize().y && values->getSize().y + values->getSize().h <= box->getSize().h ? "in order" : "overlap");
+		}
+		if ( inv.interactFrame && !inv.interactFrame->isDisabled() )
+		{
+			int last = 0;
+			bool ordered = true;
+			std::string menu;
+			for ( int row = 1; ; ++row )
+			{
+				Field* t = inv.interactFrame->findField(("interact option " + std::to_string(row)).c_str());
+				if ( !t || t->isDisabled() ) { break; }
+				menu += ( menu.empty() ? "" : "," ) + std::string(t->getText());
+				ordered = ordered && t->getSize().y > last && t->getSize().y + t->getSize().h <= inv.interactFrame->getSize().h + 8;
+				last = t->getSize().y;
+			}
+			say("menu", menu + ( ordered ? "" : " (out of place)" ));
+		}
+		for ( const char* note : { "sam_ui_note", "sam_ui_tip" } )
+		{
+			Frame* f = gui->findFrame(note);
+			say(note, words(f, "text"));
+		}
+		// every line of words on a mod's panel, and whether it fits the width it was given
+		if ( Frame* ui = gui->findFrame("sam_ui") )
+		{
+			for ( Frame* panel : ui->getFrames() )
+			{
+				if ( panel->isToBeDeleted() || panel->isDisabled() ) { continue; }
+				for ( Field* t : panel->getFields() )
+				{
+					Font* font = Font::get(t->getFont());
+					int w = 0, h = 0;
+					if ( font ) { font->sizeText(t->getText(), &w, &h); }
+					say("word", std::string(t->getName()) + "|" + t->getText() + "|" + ( w <= t->getSize().w ? "fits" : "too long" ));
+				}
+			}
+		}
+		if ( Item* item = uid.empty() ? nullptr : uidToItem((Uint32)std::strtoul(uid.c_str(), nullptr, 10)) )
+		{
+			Frame* slot = slotOf(item);
+			Frame* sprite = slot ? slot->findFrame("item sprite frame") : nullptr;
+			Frame* grey = slot ? slot->findFrame("unusable item frame") : nullptr;
+			Frame::image_t* icon = sprite ? sprite->findImage("item sprite img") : nullptr;
+			Frame::image_t* badge = sprite ? sprite->findImage("icon label img") : nullptr;
+			say("icon", icon ? icon->path : "?");
+			say("badge", !badge ? "?" : badge->disabled ? "" : badge->path);
+			say("grey", !grey ? "?" : grey->isDisabled() ? "no" : "yes");
+		}
+		say("held", inputs.getUIInteraction(clientnum)->selectedItem ? "yes" : "no");
+		Widget* focus = gui->findSelectedWidget(clientnum);   // what a controller is on
+		say("focus", focus && !inputs.getVirtualMouse(clientnum)->draw_cursor ? focus->getName() : "");
+		Frame* list = focus && focus->getType() == Widget::WIDGET_FRAME ? static_cast<Frame*>(focus) : nullptr;
+		say("focus_row", list && list->getSelection() >= 0 && list->getSelection() < (int)list->getEntries().size() ? list->getEntries()[list->getSelection()]->text : "");
+		say("cursor", players[clientnum]->shootmode ? "game" : "free");
+		say("glows", std::to_string(SAMShots::glows()));
+		return out;
+	}
+
+	// A controller that is not there, given to this machine's player: the game cannot tell it from a real one.
+	// SDL's functions for it are looked up here, so that the game itself never depends on them.
+	SDL_Joystick* pad()
+	{
+		const auto it = Input::gameControllers.find(0);
+		return it == Input::gameControllers.end() ? nullptr : SDL_GameControllerGetJoystick(it->second);
+	}
+	void* sdlFunction(const char* name)
+	{
+		static void* const dll = SDL_LoadObject("SDL2.dll");
+		return dll ? SDL_LoadFunction(dll, name) : nullptr;
+	}
+	bool padButton(const std::string& name, bool down)
+	{
+		static const std::map<std::string, int> buttons{ { "a", SDL_CONTROLLER_BUTTON_A }, { "b", SDL_CONTROLLER_BUTTON_B }, { "y", SDL_CONTROLLER_BUTTON_Y }, { "lb", SDL_CONTROLLER_BUTTON_LEFTSHOULDER },
+			{ "up", SDL_CONTROLLER_BUTTON_DPAD_UP }, { "down", SDL_CONTROLLER_BUTTON_DPAD_DOWN },
+			{ "left", SDL_CONTROLLER_BUTTON_DPAD_LEFT }, { "right", SDL_CONTROLLER_BUTTON_DPAD_RIGHT } };
+		const auto it = buttons.find(name);
+		const auto set = reinterpret_cast<int (SDLCALL*)(SDL_Joystick*, int, Uint8)>(sdlFunction("SDL_JoystickSetVirtualButton"));
+		return it != buttons.end() && set && pad() && set(pad(), it->second, down ? 1 : 0) == 0;
+	}
+
+	void useHands()
+	{
+		static Uint32 last = 0;
+		static SDL_Rect from{ 0, 0, 0, 0 };
+		static int glide = 0;   // in a film the mouse travels, so that people can follow it
+		constexpr int GLIDE = 26;
+		if ( glide > 0 )
+		{
+			const double t = 1.0 - --glide / (double)GLIDE, s = t * t * (3 - 2 * t);
+			pushMouse(SDL_MOUSEMOTION, SDL_Rect{ (int)(from.x + (s_at.x + s_at.w / 2 - from.x) * s), (int)(from.y + (s_at.y + s_at.h / 2 - from.y) * s), 0, 0 }, 0);
+			if ( glide == 0 ) { last = ticks; }
+			return;
+		}
+		if ( s_hands.empty() || ticks - last < 5 || loading || intro || !gui ) { return; }
+		last = ticks;
+		const std::string now = s_hands.front();
+		s_hands.erase(s_hands.begin());
+		auto next = [](std::initializer_list<const char*> steps) { s_hands.insert(s_hands.begin(), steps.begin(), steps.end()); };
+		auto rest = [&now](const char* start) { return now.compare(0, std::strlen(start), start) == 0 ? now.substr(std::strlen(start)) : std::string(); };
+		if ( now == "move" ) { pushMouse(SDL_MOUSEMOTION, s_at, 0); }
+		else if ( now.compare(0, 5, "over ") == 0 )
+		{
+			bool found = now == "over nothing";
+			from = SDL_Rect{ s_at.x + s_at.w / 2, s_at.y + s_at.h / 2, 0, 0 };
+			if ( !s_film.empty() ) { glide = GLIDE; }
+			if ( found ) { s_at = SDL_Rect{ Frame::virtualScreenX / 2, 4, 2, 2 }; }
+			if ( Button* b = rest("over button ").empty() ? nullptr : samButton(rest("over button ")) ) { s_at = b->getAbsoluteSize(); found = true; }
+			if ( Frame* f = rest("over item ").empty() ? nullptr : slotOf(uidToItem((Uint32)std::strtoul(rest("over item ").c_str(), nullptr, 10))) ) { s_at = f->getAbsoluteSize(); found = true; }
+			const std::string entry = rest("over menu ");
+			Frame* menu = entry.empty() ? nullptr : players[clientnum]->inventoryUI.interactFrame;
+			for ( Field* t : menu ? menu->getFields() : std::vector<Field*>() )
+			{
+				if ( t->isDisabled() || entry != t->getText() ) { continue; }
+				const SDL_Rect f = menu->getAbsoluteSize(), r = t->getSize();
+				s_at = SDL_Rect{ f.x + r.x, f.y + r.y, r.w, r.h };
+				found = true;
+			}
+			if ( !found ) { SAM_INFO(MOD, "hands: nothing there for '" + now + "'"); }
+			next({ "move", "move" });   // the engine swallows a session's first
+		}
+		else if ( now == "left" ) { next({ "hold", "release" }); }
+		else if ( now == "hold" ) { pushMouse(SDL_MOUSEBUTTONDOWN, s_at, SDL_BUTTON_LEFT); }
+		else if ( now == "release" ) { pushMouse(SDL_MOUSEBUTTONUP, s_at, SDL_BUTTON_LEFT); }
+		else if ( now == "right" ) { next({ "right hold", "right release" }); }
+		else if ( now == "right hold" ) { pushMouse(SDL_MOUSEBUTTONDOWN, s_at, SDL_BUTTON_RIGHT); }
+		else if ( now == "right release" ) { pushMouse(SDL_MOUSEBUTTONUP, s_at, SDL_BUTTON_RIGHT); }
+		else if ( now == "escape" ) { pushKey(SDL_KEYDOWN, SDLK_ESCAPE); next({ "escape up" }); }
+		else if ( now == "escape up" ) { pushKey(SDL_KEYUP, SDLK_ESCAPE); }
+		else if ( now.compare(0, 9, "key hold ") == 0 ) { pushKey(SDL_KEYDOWN, SDL_GetKeyFromName(now.substr(9).c_str())); }
+		else if ( now.compare(0, 11, "key let go ") == 0 ) { pushKey(SDL_KEYUP, SDL_GetKeyFromName(now.substr(11).c_str())); }
+		else if ( now.compare(0, 4, "key ") == 0 )
+		{
+			const std::string down = "key hold " + now.substr(4), up = "key let go " + now.substr(4);
+			next({ down.c_str(), up.c_str() });
+		}
+		else if ( now == "pad on" )
+		{
+			SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");   // the window is hidden
+			const auto attach = reinterpret_cast<int (SDLCALL*)(SDL_JoystickType, int, int, int)>(sdlFunction("SDL_JoystickAttachVirtual"));
+			if ( !attach || attach(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0) < 0 ) { SAM_WARN(MOD, "hands: no controller could be made."); }
+			next({ "wait", "pad mine" });   // the game opens it on an event of its own
+		}
+		else if ( now == "wait" ) {}
+		else if ( now == "pad mine" )
+		{
+			if ( !pad() ) { SAM_WARN(MOD, "hands: the game did not take the controller."); return; }
+			inputs.setControllerID(multiplayer == SINGLE ? clientnum : 0, 0);   // as choosing it in the lobby does
+			for ( Input& input : Input::inputs ) { input.refresh(); }
+			Input::waitingToBindControllerForPlayer = -1;   // else the first press would only pair it, as in the lobby
+		}
+		else if ( now.compare(0, 9, "pad hold ") == 0 || now.compare(0, 11, "pad let go ") == 0 )
+		{
+			const bool down = now[4] == 'h';
+			if ( !padButton(now.substr(down ? 9 : 11), down) ) { SAM_WARN(MOD, "hands: '" + now + "' is no controller step."); }
+		}
+		else if ( now.compare(0, 4, "pad ") == 0 )
+		{
+			const std::string down = "pad hold " + now.substr(4), up = "pad let go " + now.substr(4);
+			next({ down.c_str(), up.c_str() });
+		}
+		else if ( now.compare(0, 4, "look") == 0 )
+		{
+			SamEvent ev("on_packet");
+			ev.i("sender", clientnum).s("tag", "look").s("payload", look(rest("look ")));
+			ev.fire();
+		}
+		else { SAM_WARN(MOD, "hands: '" + now + "' is no step."); }
 	}
 
 	// The average colour of a picture as the interface gets it, "RRGGBB".
@@ -269,6 +526,24 @@ namespace
 			}
 		}
 		if ( FollowerMenu[clientnum].followerMenuIsOpen() ) { s_seenNow["menu"] = "open"; }
+		// Whose this machine thinks its companions are, what it knows of them (without it no menu opens), and what is in its hands.
+		for ( node_t* node = stats[clientnum] ? stats[clientnum]->FOLLOWERS.first : nullptr; node; node = node->next )
+		{
+			const Uint32 uid = node->element ? *(Uint32*)node->element : 0;
+			Entity* e = uid ? uidToEntity(uid) : nullptr;
+			Stat* st = e ? e->getStats() : nullptr;
+			s_seenNow["ally:" + std::to_string(uid)] = !e ? "not here" : std::to_string(e->monsterAllyIndex) + "|"
+				+ ( st && st->type != NOTHING ? std::string(monstertypename[st->type]) + "|" + st->name + "|" + std::to_string(st->MAXHP) : "unknown" );
+		}
+		std::set<Uint32> met;   // one creature, twice on this screen
+		for ( node_t* node = map.entities ? map.entities->first : nullptr; node; node = node->next )
+		{
+			Entity* e = (Entity*)node->element;
+			if ( e && e->behavior == &actMonster && !met.insert(e->getUID()).second ) { s_seenNow["double:" + std::to_string(e->getUID())] = "yes"; }
+		}
+		s_seenNow["hands"] = ( players[clientnum]->shootmode ? "free" : "window " + std::to_string((int)players[clientnum]->gui_mode) )
+			+ std::string(stats[clientnum] && stats[clientnum]->defending ? ", blocking" : "")
+			+ ( players[clientnum]->hud.weapon && players[clientnum]->hud.weapon->skill[0] ? ", swinging" : "" );
 		s_seenNow["slot"] = pictureColor(HOTBAR_BOX);
 		s_seenNow["map"] = map.name;
 		if ( Frame* hud = gui->findFrame("sam_hud") )
@@ -584,12 +859,12 @@ namespace
 		for ( node_t* n = s->inventory.first; n; n = n->next )
 		{
 			Item* it = (Item*)n->element;
-			if ( !it || !SAMMpInput::itemActionLabel(me, it->type) ) { continue; }
+			if ( !it || SAMMpInput::itemActions(me, it).empty() ) { continue; }
 			const auto menu = getContextMenuOptionsForItem(me, it);
 			const bool in = std::find(menu.begin(), menu.end(), PROMPT_SAM_ACTION) != menu.end();
 			line += ", menu " + ( in ? std::string(getContextMenuLangEntry(me, PROMPT_SAM_ACTION, *it)) : std::string("no") )
 				+ " of " + std::to_string(menu.size());
-			SAMMpInput::activateItemAction(me, it);
+			SAMMpInput::activateItemAction(me, it, 0);
 			break;
 		}
 		int limbs = 0, scaled = 0;
@@ -750,6 +1025,25 @@ bool parseArg(const char* arg)
 		return true;
 	}
 	if ( !strcmp(arg, "-samtestcontinue") ) { return s_continue = true; }
+	if ( !strcmp(arg, "-samtestcoroutines") ) { return s_coroutines = true; }
+	if ( const char* v = valueOf(arg, "-samtestfast=") )
+	{
+		s_fast = std::atoi(v);
+		// In December and October the base game swaps in a theme folder, and with it every start with a
+		// mod rebuilds all 1,300 models. Read before the folders are mounted; config.json has its own switch.
+		if ( s_fast >= 0 ) { *cvar_disableHoliday = true; }
+		return true;
+	}
+	if ( const char* v = valueOf(arg, "-samtestrecord=") )
+	{
+		s_film = v;
+		if ( s_film.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != std::string::npos )
+		{
+			SAM_WARN(MOD, "-samtestrecord: letters, digits and _ only; not filming.");
+			s_film.clear();
+		}
+		return true;
+	}
 	if ( const char* v = valueOf(arg, "-samtestreload=") )
 	{
 		s_reloadTick = std::atoll(v);
@@ -809,6 +1103,35 @@ void applyToStartup()
 }
 
 bool active() { return s_active; }
+bool coroutines() { return s_active && s_coroutines; }
+// Loading screens stay on the real clock: the loader waits for every one that is drawn.
+bool fast() { return s_active && s_fast >= 0; }
+double frameMs(double realMs) { return fast() && s_fast > 0 && initialized && !loading ? 1000.0 / 60.0 : realMs; }
+const std::string& film() { return s_film; }
+void filmFrame()
+{
+	static FILE* to = nullptr;
+	static std::vector<unsigned char> pixels;
+	if ( !s_active || s_film.empty() || !initialized || loading || intro ) { return; }
+	if ( !to )
+	{
+		to = fopen(("\\\\.\\pipe\\" + s_film).c_str(), "wb");
+		if ( !to ) { SAM_ERROR(MOD, "-samtestrecord: nobody is listening at the pipe '" + s_film + "'."); s_film.clear(); return; }
+		unsigned long long samples = 0;
+		FMOD::ChannelGroup* master = nullptr;
+		if ( fmod_system && fmod_system->getMasterChannelGroup(&master) == FMOD_OK && master ) { master->getDSPClock(&samples, nullptr); }
+		SAM_INFO(MOD, "film: " + std::to_string(xres) + "x" + std::to_string(yres) + ", the sound starts at sample " + std::to_string(samples));
+		// The game turns its sound up when its window gets the focus, which a hidden one never does.
+		setGlobalVolume(MainMenu::master_volume, musvolume, sfxvolume, sfxAmbientVolume, sfxEnvironmentVolume, sfxNotificationVolume);
+		pixels.resize((std::size_t)xres * yres * 4);
+	}
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
+	glReadPixels(0, 0, xres, yres, GL_BGRA, GL_UNSIGNED_BYTE, pixels.data());
+	fwrite(pixels.data(), 1, pixels.size(), to);
+	if ( ++s_filmFrames % 6 != 0 && fmod_system ) { fmod_system->update(); }   // 5 steps of a 50th for 6 frames
+}
+bool filming() { return s_filmFrames > 0; }
+unsigned int fpsCap(unsigned int limit) { return fast() && s_fast > 0 ? 60u * s_fast : limit; }
 Lobby lobbyRole() { return s_active ? s_lobbyRole : Lobby::None; }
 const std::string& joinAddress() { return s_joinAddress; }
 bool seesScreen() { return s_active && s_probe == "screen"; }
@@ -968,6 +1291,7 @@ void tick()
 		doNewGame(false);   // with loadingsavegame set this reads the file, as Continue does
 	}
 	if ( seesScreen() ) { watchScreen(); s_probed = true; }
+	if ( s_probe == "hands" ) { useHands(); s_probed = true; }
 	if ( s_probe == "kit" && !s_probed && !intro && !loading && players[clientnum] && players[clientnum]->entity )
 	{
 		static Uint32 begun = 0;   // here and not in onGameTick, which a joiner's game never calls
@@ -997,6 +1321,12 @@ void tick()
 	stop(2, "No mod called sam_test_done within " + std::to_string(s_timeout)
 		+ " seconds, so the run was stopped. Whatever the mod wrote to the log up to this"
 		" point is still there.");
+}
+
+void hands(const std::string& line)
+{
+	if ( s_active && line.compare(0, 11, "HANDS mark ") == 0 ) { SAM_INFO(MOD, "film: frame " + std::to_string(s_filmFrames) + " " + line.substr(11)); return; }
+	if ( s_active && s_probe == "hands" && line.compare(0, 6, "HANDS ") == 0 ) { s_hands.push_back(line.substr(6)); }
 }
 
 bool done(int passed, int failed)

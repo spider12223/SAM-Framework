@@ -42,36 +42,40 @@ namespace
 		int bent[2] = { -1, -1 };               // right, left arm while that hand is in use
 	};
 
+	// Every table forget() touches is made with `new` and never freed: the engine has a static Entity
+	// (the compendium's item model) whose destructor calls forget() as the program ends, after a
+	// plain static table would already be gone. That crashed a client closing the game.
+
 	// uid -> resolved body. EMPTY in vanilla: that is the whole no-op guarantee, and it is
 	// why modelForEntity() can bail before touching the entity at all.
-	std::unordered_map<uint32_t, Anim> s_bodies;
+	std::unordered_map<uint32_t, Anim>& s_bodies = *new std::unordered_map<uint32_t, Anim>;
 
 	// Host: uids already announced to the clients, so the announce is one lookup per tick
 	// rather than a packet per tick. Emptied by reannounceAll (a join) and by forget (the
 	// entity died or the floor changed), so it can never outlive the uids it holds.
-	std::unordered_set<uint32_t> s_announced;
+	std::unordered_set<uint32_t>& s_announced = *new std::unordered_set<uint32_t>;
 
 	// Client: uid -> the body name the host sent. This is the client's stand-in for the Stat
 	// name it does not have.
-	std::unordered_map<uint32_t, std::string> s_remoteNames;
+	std::unordered_map<uint32_t, std::string>& s_remoteNames = *new std::unordered_map<uint32_t, std::string>;
 
 	// Script-set models, by id. Kept apart from the JSON body so clearing one falls back to
 	// the other rather than to nothing, and so bodyIdFor answers about the script's choice.
-	std::unordered_map<uint32_t, std::string> s_scriptIds;
+	std::unordered_map<uint32_t, std::string>& s_scriptIds = *new std::unordered_map<uint32_t, std::string>;
 
 	// The model a framework SPAWNER gave an entity (sam_spawn_entity and friends), by id. It is
 	// what sam_clear_model falls back to instead of dropping the entity to entity->sprite: sprite
 	// crosses the wire as a raw appended model index and indices follow each machine's own mod
 	// load order, so a client would draw whatever its own table holds at that number -- or
 	// nothing at all, if its table is shorter.
-	std::unordered_map<uint32_t, std::string> s_spawnIds;
+	std::unordered_map<uint32_t, std::string>& s_spawnIds = *new std::unordered_map<uint32_t, std::string>;
 
 	// Entities a SCRIPT deliberately hid (sam_set_visible, sam_set_entity_flag INVISIBLE). The
 	// draw pass asks hiddenByEffect whether a custom model must honour INVISIBLE, and INVISIBLE
 	// means two different things in Barony: a creature's invisibility effect, and "this equipment
 	// slot is empty" on a limb, which the engine rewrites every frame. Only a hide a script asked
 	// for is a real hide; see hiddenByEffect.
-	std::unordered_set<uint32_t> s_scriptHidden;
+	std::unordered_set<uint32_t>& s_scriptHidden = *new std::unordered_set<uint32_t>;
 
 	// WHICH LAYER a name belongs to on the client. A JSON body name (what hostAnnounce sends)
 	// is the client's stand-in for a Stat it cannot read, and only a monster has one; a model id

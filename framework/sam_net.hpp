@@ -61,7 +61,10 @@
 	  * A channel that cannot be followed any more (a frame that never arrived, with 2048
 	    behind it) is thrown away rather than left to stall: the client says HELLO again --
 	    asked to by the host when it is the client->host direction -- and everything above is
-	    re-sent. Both channels are also reset at every run boundary (doNewGame), because the
+	    re-sent. That is the last resort, because a panel, a HUD line or a click happens once
+	    and nothing says it again: first the side that is waiting names the frames it misses
+	    (Again), once a second, ten times at most, and the other sends just those (it keeps the last
+	    megabyte it sent). Both channels are also reset at every run boundary (doNewGame), because the
 	    engine skips doEndgame when a game is restarted in place.
 
 	  * Nothing is sent from inside a packet handler or a script call. Outgoing frames
@@ -193,10 +196,18 @@ namespace SAMNet
 		// host -> client
 		constexpr std::uint8_t Call = 1;       // run a script function: [runtime][ns][name][args]
 		constexpr std::uint8_t Restart = 3;    // say HELLO again: the host is no longer following you
+		constexpr std::uint8_t Floor = 5;      // the party changed floor: [u32 entity counter]. What comes after it waits
+		                                       // until this machine has loaded that floor (SAMTravel::reached)
 
 		// client -> host
 		constexpr std::uint8_t Hello = 1;      // [u16 protocol]
 		constexpr std::uint8_t Event = 2;      // fire an event on the host, about the sender
+
+		// both ways, and acted on as it arrives
+		constexpr std::uint8_t Again = 4;      // send these once more: [u32 session][u32 seq]...
+
+		// both ways: a mod's own message (sam_send_packet): [str8 tag][str16 payload]
+		constexpr std::uint8_t Packet = 6;
 
 		// 16 and up belong to subsystems. Each module owns a block, documents its ops beside
 		// its handlers, and registers them with onClientOp / onHostOp. The two directions are
@@ -208,7 +219,7 @@ namespace SAMNet
 		constexpr std::uint8_t EntityFirst = 56;     // 56..71  entities and world    (sam_mp_entities)
 		constexpr std::uint8_t RulesFirst = 72;      // 72..87  player state, rules   (sam_rules and friends)
 		constexpr std::uint8_t EventFirst = 88;      // 88..103 engine events a client raises (sam_mp_input)
-		constexpr std::uint8_t PartyFirst = 104;     // 104..119 party members and the party carrying on (sam_party: host->client offsets 0 carry, 1 members; sam_ally_items: host->client offset 2 give request, client->host offset 0 give reply)
+		constexpr std::uint8_t PartyFirst = 104;     // 104..119 party members and the party carrying on (sam_party: host->client offsets 0 carry, 1 members, 3 who follows whom; sam_ally_items: host->client offset 2 give request, client->host offset 0 give reply)
 	}
 	constexpr std::uint16_t PROTOCOL = 1;
 

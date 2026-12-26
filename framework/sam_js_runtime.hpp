@@ -38,11 +38,12 @@ namespace SAMJs
 	struct Event
 	{
 		std::string name;
-		std::vector<std::pair<std::string, long long>>   ints;
+		std::vector<std::pair<std::string, double>>      ints;
 		std::vector<std::pair<std::string, std::string>> strings;
 
 		Event& setName(const std::string& n) { name = n; return *this; }
-		Event& i(const std::string& key, long long v) { ints.emplace_back(key, v); return *this; }
+		Event& i(const std::string& key, long long v) { ints.emplace_back(key, (double)v); return *this; }
+		Event& n(const std::string& key, double v) { ints.emplace_back(key, v); return *this; }
 		Event& s(const std::string& key, const std::string& v) { strings.emplace_back(key, v); return *this; }
 	};
 

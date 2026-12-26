@@ -69,8 +69,8 @@ speed.
 
 ## Known limit
 
-Mouse look is applied once per game tick, so at 0.1x the camera turns in five steps a second while
-the picture stays smooth. The engine's per-frame look path (`/usecamerasmoothing`) also moves the
+Mouse look is applied once per game tick, so at 0.1x the camera answers the mouse five times a
+second and glides in between. The engine's per-frame look path (`/usecamerasmoothing`) also moves the
 body per frame, which is wrong under a multiplier, so it is not used. Above 1x the framework holds
 the frame's mouse delta so sensitivity does not multiply with the number of ticks in a frame.
 

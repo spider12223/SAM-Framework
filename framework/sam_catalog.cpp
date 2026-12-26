@@ -97,6 +97,23 @@ bool SAMCatalog::itemInfo(int type, ItemEntry& out, std::map<std::string, int>& 
 #endif
 }
 
+bool SAMCatalog::itemTypes(const std::string& kind, std::set<int>& out)
+{
+	const std::size_t before = out.size();
+#ifdef SAM_CATALOG_HAVE_BARONY
+	const std::string want = lower(kind);
+	for ( int t = 0; t < NUM_ITEM_SLOTS && !want.empty(); ++t )
+	{
+		const char* nm = ::items[t].getIdentifiedName();
+		if ( nm && nm[0] && ( want == "*" || want == lower(SAMItems::categoryName((int)::items[t].category)) ) ) { out.insert(t); }
+	}
+	if ( out.size() != before ) { return true; }
+#endif
+	const int one = itemTypeFor(kind);
+	if ( one >= 0 ) { out.insert(one); }
+	return one >= 0;
+}
+
 int SAMCatalog::itemTypeFor(const std::string& nameOrId)
 {
 #ifndef SAM_CATALOG_HAVE_BARONY

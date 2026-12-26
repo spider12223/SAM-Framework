@@ -183,5 +183,14 @@ namespace SAMParty
 	void beginRun();                    // host, before 'STRT'/'RSTR' is sent
 	void writeStartTail(std::uint8_t* data, int& len);   // after `net_packet->len = 17;`
 	void readStartTail(const std::uint8_t* data, int len); // client 'STRT' / 'RSTR'
+	// client 'LEAD': this creature is in my list of followers now, so it is mine. Barony says that in a second message
+	// (ENTS); until it came, the list picked and dropped the follower every frame and could scroll all its bars away.
+	void followsMe(std::uint32_t uid);
+	// client 'LEAD', 'NPCI', 'NPCU': what the host says of my follower (net_packet). Barony throws it away when the creature
+	// is not here yet, or when the order to change floors comes after it: then no companion menu opened, or the follower was
+	// missing from the list all floor. Kept, and handled again once the creature is here.
+	void followerNews(std::uint32_t uid);
+	void followerLeft(std::uint32_t uid);          // client 'LDEL'
+	void followersNewFloor(std::uint32_t firstUid); // client changeLevel, after the lists are emptied; 0 = no scripts
 	void clear();                       // doNewGame (host): forget the fallen and the exit tries
 }

@@ -27,6 +27,7 @@
 #pragma once
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -57,6 +58,10 @@ namespace SAMCatalog
 	// Resolve a name or a "ns:id" to an item type, so a browser can look up what the player
 	// typed. Returns -1 if nothing matches.
 	int itemTypeFor(const std::string& nameOrId);
+
+	// The item types a script means by one word: a category ("ARMOR"), "*" for every item, or one item's
+	// name or "ns:id". Adds them to `out`; false when it names nothing.
+	bool itemTypes(const std::string& kind, std::set<int>& out);
 
 	struct MonsterEntry
 	{

@@ -34,6 +34,7 @@ namespace
 	constexpr std::uint8_t OP_EXIT = SAMNet::Op::EntityFirst + 6;
 	// The name crosses in a 128-byte buffer with a "gen:" in front (net.cpp changeLevel).
 	constexpr std::size_t MAX_MAP_NAME = 100;
+	constexpr int MAX_FLOOR = 250;   // a floor crosses the network as one byte
 
 	struct Look { const char* name; int sprite; int frames; double z; };
 	const Look LOOKS[] = {
@@ -49,6 +50,7 @@ namespace
 	std::map<std::uint32_t, std::string> s_labels;      // client: their labels
 	std::map<std::uint32_t, Uint32> s_refused;          // host: exit -> the tick a mod last said no
 	std::string s_currentMap;
+	std::uint32_t s_floorUids = 0;   // client: the entity counter of the floor it loaded last, 0 = none announced yet
 
 	std::string labelBody(std::uint32_t uid, const std::string& label)
 	{
@@ -117,9 +119,14 @@ namespace
 		if ( e->behavior == &actLadder ) { return "ladder"; }
 		if ( e->behavior == &actPortal ) { return "portal"; }
 		if ( e->behavior == &actCustomPortal ) { return "custom"; }
-		if ( e->behavior == &actWinningPortal ) { return "victory"; }
+		if ( SAMTravel::isStoryPortal(e) && e->behavior != &::actMidGamePortal ) { return "victory"; }
 		return "other";
 	}
+}
+
+bool SAMTravel::isStoryPortal(const Entity* e)
+{
+	return e->behavior == &actWinningPortal || e->behavior == &::actMidGamePortal || e->behavior == &::actExpansionEndGamePortal;
 }
 
 bool SAMTravel::readDest(const SamValue& opts, Dest& out, std::string& why)
@@ -130,7 +137,7 @@ bool SAMTravel::readDest(const SamValue& opts, Dest& out, std::string& why)
 	if ( opts.wrongType("floor", SamValue::Type::Int) ) { why = "floor must be a number."; return false; }
 	if ( opts.wrongType("seed", SamValue::Type::Int) ) { why = "seed must be a number."; return false; }
 	const long long floor = opts.whole("floor", 0);
-	if ( floor < 0 || floor > 100 ) { why = "floor " + std::to_string(floor) + " is out of range (0-100)."; return false; }
+	if ( floor < 0 || floor > MAX_FLOOR ) { why = "floor " + std::to_string(floor) + " is out of range (0-" + std::to_string(MAX_FLOOR) + ")."; return false; }
 	out.map = opts.str("map", out.map);
 	if ( opts.get("floor") ) { out.floor = (int)floor; }
 	out.secret = opts.flag("secret", out.secret);
@@ -140,7 +147,7 @@ bool SAMTravel::readDest(const SamValue& opts, Dest& out, std::string& why)
 
 bool SAMTravel::toLevel(int floor, const SamValue& opts, std::string& why)
 {
-	if ( floor < 0 || floor > 100 ) { why = "floor " + std::to_string(floor) + " is out of range (0-100)."; return false; }
+	if ( floor < 0 || floor > MAX_FLOOR ) { why = "floor " + std::to_string(floor) + " is out of range (0-" + std::to_string(MAX_FLOOR) + ")."; return false; }
 	Dest d;
 	if ( !readDest(opts, d, why) ) { return false; }
 	d.floor = floor;
@@ -175,7 +182,7 @@ bool SAMTravel::go(const Dest& d, std::string& why)
 		else { why = "there is no maps/" + name + ".lmp in the game or in a loaded mod."; return false; }
 	}
 	const int target = d.floor >= 0 ? d.floor : d.map.empty() ? currentlevel + 1 : currentlevel;
-	if ( target > 100 ) { why = "floor " + std::to_string(target) + " is out of range (0-100)."; return false; }
+	if ( target > MAX_FLOOR ) { why = "floor " + std::to_string(target) + " is out of range (0-" + std::to_string(MAX_FLOOR) + ")."; return false; }
 
 	// See ONLINE in the header: these two trips need the packet a client cannot ignore.
 	loadingSameLevelAsCurrent = target == 0 || (target == currentlevel && d.secret == secretlevel);
@@ -205,8 +212,23 @@ void SAMTravel::noteMapLoaded(const std::string& customMap)
 	s_currentMap = SamEvent::anyScripts() ? customMap : std::string();
 }
 
+int SAMTravel::floorNews(std::uint32_t entityUids, bool sameFloor)
+{
+	if ( !SamEvent::anyScripts() ) { return 2; }
+	if ( s_floorUids == 0 )   // the floor a run or a save begins on is not announced: the first reminder of it says
+	{
+		if ( sameFloor ) { s_floorUids = entityUids; }
+		return 2;
+	}
+	return entityUids > s_floorUids ? 1 : entityUids < s_floorUids ? -1 : 0;
+}
+
+void SAMTravel::noteFloor(std::uint32_t entityUids) { s_floorUids = entityUids; }
+bool SAMTravel::reached(std::uint32_t entityUids) { return s_floorUids >= entityUids; }
+
 void SAMTravel::onNewGame(bool fromSave)
 {
+	s_floorUids = 0;
 	s_currentMap.clear();
 	if ( !fromSave ) { loadCustomNextMap.clear(); }
 }
@@ -324,6 +346,12 @@ const char* SAMTravel::exitLabel(const Entity* exitEntity)
 
 void SAMTravel::onFloorChange()
 {
+	if ( multiplayer == SERVER )
+	{
+		SAMNet::Writer w;
+		w.u32(lastEntityUIDs);   // the same counter LVLC carries
+		for ( int c = 1; c < MAXPLAYERS; ++c ) { SAMNet::sendToClient(c, SAMNet::Op::Floor, w.buf); }
+	}
 	s_exits.clear();
 	s_refused.clear();
 }

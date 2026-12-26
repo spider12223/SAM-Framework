@@ -91,6 +91,8 @@ extern "C" {
 #	include "sam_hud.hpp"     // script-driven HUD layer
 #	include "sam_images.hpp"  // the mod's own pictures (overlay + HUD art)
 #	include "sam_ui.hpp"      // interactive mod panels
+#	include "sam_pick.hpp"    // sam_pick_item
+#	include "sam_windows.hpp" // the game's own windows: sam_open_window, sam_is_window_open
 #	include "sam_catalog.hpp"  // reading the game content registries
 #	include "sam_world.hpp"   // world queries, terrain, mechanisms
 #	include "sam_world_state.hpp" // per-character mod state carried in the savegame
@@ -105,6 +107,7 @@ extern "C" {
 #	include "sam_mp_entities.hpp" // multiplayer: script-made entities, pinned props, terrain, gibs
 #	include "sam_mp_input.hpp" // keys, bound actions and client-raised events in multiplayer
 #	include "sam_colors.hpp"  // sam_set_entity_color
+#	include "sam_shots.hpp"   // sam_set_glow
 #	include "sam_tuning.hpp"     // attack speed, worn weight, body size
 #	include "sam_item_data.hpp"  // sam_set_item_data / sam_get_item_data
 #	include "sam_travel.hpp"  // sam_travel_to_level / _map, sam_spawn_exit
@@ -746,7 +749,7 @@ namespace
 		for ( const auto& kv : ev.ints )
 		{
 			const double v = SAMLua::lastEventNumber(kv.first.c_str(), (double)kv.second);
-			JS_SetPropertyStr(ctx, obj, kv.first.c_str(), JS_NewInt64(ctx, (int64_t)v));
+			JS_SetPropertyStr(ctx, obj, kv.first.c_str(), SAMLua::isWhole(kv.second) ? JS_NewInt64(ctx, (int64_t)v) : JS_NewFloat64(ctx, v));
 		}
 		for ( const auto& kv : ev.strings )
 		{
@@ -2499,7 +2502,7 @@ namespace
 					const std::string k = keyC ? keyC : "";
 					if ( keyC ) { JS_FreeCString(ctx, keyC); }
 					JSValue val = JS_GetProperty(ctx, argv[1], tab[i].atom);
-					if ( JS_IsNumber(val) )      { double d = 0; JS_ToFloat64(ctx, &d, val); ev.i(k.c_str(), (long long)d); }
+					if ( JS_IsNumber(val) )      { double d = 0; JS_ToFloat64(ctx, &d, val); ev.n(k.c_str(), d); }
 					else if ( JS_IsBool(val) )   { const long long b = JS_ToBool(ctx, val) ? 1 : 0; ev.i(k.c_str(), b); }
 					else if ( JS_IsString(val) ) { const char* s = JS_ToCString(ctx, val); if ( s ) { ev.s(k.c_str(), s); JS_FreeCString(ctx, s); } }
 					JS_FreeValue(ctx, val);
@@ -2595,7 +2598,7 @@ namespace
 		if ( !e ) { return JS_FALSE; }
 		const int dmg = ( amount < 0 ) ? -amount : amount;
 		const bool hit = SAMLua::dealDamage(e, dmg, player);
-		SAM_INFO("SAM", "sam_deal_damage: " + std::to_string(dmg) + " damage to uid " + std::to_string(uid));
+		SAM_DEBUG("SAM", "sam_deal_damage: " + std::to_string(dmg) + " damage to uid " + std::to_string(uid));
 		return JS_NewBool(ctx, hit);
 #else
 		(void)uid; (void)amount;
@@ -2728,7 +2731,7 @@ namespace
 		else if ( e->behavior == &actDoor )         { kind = "door"; }
 		else if ( e->behavior == &actChest )        { kind = "chest"; }
 		else if ( e->behavior == &actLadder )       { kind = "ladder"; }
-		else if ( e->behavior == &actPortal || e->behavior == &actCustomPortal ) { kind = "portal"; }
+		else if ( e->behavior == &actPortal || e->behavior == &actCustomPortal || SAMTravel::isStoryPortal(e) ) { kind = "portal"; }
 		else if ( e->behavior == &actGate )         { kind = "gate"; }
 		else if ( e->behavior == &actSwitch )       { kind = "switch"; }
 		else if ( e->behavior == &actFountain )     { kind = "fountain"; }
@@ -2897,6 +2900,7 @@ namespace
 			if ( e->behavior == &actLadder )            { isExit = ( e->skill[3] != 1 ); }
 			else if ( e->behavior == &actPortal )       { isExit = ( e->skill[19] != 1 ) && ( e->portalNotSecret == 1 ); }
 			else if ( e->behavior == &actCustomPortal ) { isExit = true; }
+			else if ( SAMTravel::isStoryPortal(e) )     { isExit = !e->flags[INVISIBLE]; }  // hidden until the boss is dead
 			if ( isExit )
 			{
 				JSValue a = JS_NewArray(ctx);
@@ -4303,12 +4307,12 @@ namespace
 	//
 	// Barony's packets are a fixed table of four-character ids, so a mod could never send
 	// anything of its own: a co-op mod had no way to tell the other machine ANYTHING. This
-	// adds one generic envelope, "SAMP", carrying a mod-chosen tag and an opaque payload.
+	// adds one generic envelope (SAMNet::Op::Packet), carrying a mod-chosen tag and an opaque payload.
 	//
-	// Deliberately NOT chunked. NET_PACKET_SIZE is 512 and this is a single datagram, so an
+	// Deliberately NOT chunked. NET_PACKET_SIZE is 512 and this fits a single datagram, so an
 	// oversized send is REFUSED with a clear error rather than silently truncated -- a mod
 	// that loses the tail of its own message is a much worse bug to chase than one that was
-	// told no. Send several small messages. Delivery is reliable but NOT ordered: number them if order matters.
+	// told no. Send several small messages: they arrive in the order they were sent.
 
 	// sam_send_packet(target, tag, payload) -> boolean. Lua parity: lua_sam_send_packet.
 	JSValue js_sam_send_packet(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
@@ -4693,6 +4697,71 @@ namespace
 		return SAMUi::itemButtonStyle(g_currentNs, panel, id, outline, corner) ? JS_TRUE : JS_FALSE;
 	}
 
+	JSValue js_sam_ui_button_style(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		std::string panel, id, why;
+		SamValue opts;
+		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_ui_button_style", &panel) || !samJsReqStr(ctx, argc, argv, 1, "sam_ui_button_style", &id) ) { return JS_FALSE; }
+		if ( ( !samHasArg(argc, argv, 2) || JS_IsNull(argv[2]) || samJsToValue(ctx, argv[2], opts, why) )
+			&& SAMUi::buttonStyle(g_currentNs, panel, id, opts, why) ) { return JS_TRUE; }
+		SAM_WARN("JS", "sam_ui_button_style refused: " + why);
+		return JS_FALSE;
+	}
+
+	JSValue js_sam_ui_attach(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		const char* const fn = "sam_ui_attach";
+		std::string panel, window, corner = "topleft", why;
+		int32_t x = 0, y = 0;
+		auto given = [&](int i) { return samHasArg(argc, argv, i) && !JS_IsNull(argv[i]); };
+		if ( !samJsReqStr(ctx, argc, argv, 0, fn, &panel) || ( given(1) && !samJsReqStr(ctx, argc, argv, 1, fn, &window) )
+			|| ( given(2) && !samJsReqStr(ctx, argc, argv, 2, fn, &corner) ) || ( given(3) && !samJsReqI32(ctx, argc, argv, 3, &x, fn) )
+			|| ( given(4) && !samJsReqI32(ctx, argc, argv, 4, &y, fn) ) ) { return JS_FALSE; }
+		if ( SAMUi::attach(g_currentNs, panel, window, corner, x, y, why) ) { return JS_TRUE; }
+		SAM_WARN("JS", "sam_ui_attach refused: " + why);
+		return JS_FALSE;
+	}
+
+	JSValue js_sam_is_window_open(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		std::string name;
+		int32_t player = SAMNet::defaultScreenPlayer();
+		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_is_window_open", &name) ) { return JS_FALSE; }
+		if ( samHasArg(argc, argv, 1) && !JS_IsNull(argv[1]) && !samJsReqI32(ctx, argc, argv, 1, &player, "sam_is_window_open") ) { return JS_FALSE; }
+		const int window = SAMWindows::find(name);
+		if ( window < 0 ) { SAM_WARN("JS", "sam_is_window_open: there is no window \"" + name + "\"; there are " + SAMWindows::names() + "."); }
+		return SAMWindows::isOpen(player, window) ? JS_TRUE : JS_FALSE;
+	}
+
+	JSValue js_sam_open_window(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		std::string name, why;
+		int32_t player = SAMNet::defaultScreenPlayer();
+		if ( samHasArg(argc, argv, 0) && !JS_IsNull(argv[0]) && !samJsReqStr(ctx, argc, argv, 0, "sam_open_window", &name) ) { return JS_FALSE; }
+		if ( samHasArg(argc, argv, 1) && !JS_IsNull(argv[1]) && !samJsReqI32(ctx, argc, argv, 1, &player, "sam_open_window") ) { return JS_FALSE; }
+		if ( SAMWindows::open(player, name, why) ) { return JS_TRUE; }
+		SAM_WARN("JS", "sam_open_window refused: " + why);
+		return JS_FALSE;
+	}
+
+	JSValue js_sam_pick_item(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		std::string id, why;
+		int32_t player = -1;
+		SamValue opts;
+		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_pick_item", &id) ) { return JS_FALSE; }
+		if ( samHasArg(argc, argv, 2) && !JS_IsNull(argv[2]) && !samJsReqI32(ctx, argc, argv, 2, &player, "sam_pick_item") ) { return JS_FALSE; }
+		if ( !samHasArg(argc, argv, 1) || JS_IsNull(argv[1]) ) { return SAMPick::stop(g_currentNs, id, player) ? JS_TRUE : JS_FALSE; }
+		if ( samJsToValue(ctx, argv[1], opts, why) && SAMPick::start(g_currentNs, id, opts, player, why) ) { return JS_TRUE; }
+		SAM_WARN("JS", "sam_pick_item refused: " + why);
+		return JS_FALSE;
+	}
+
 	JSValue js_sam_ui_list(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
 	{
 		SAMLogger::noteApiCall();
@@ -4934,11 +5003,52 @@ namespace
 		samJsOptI32(ctx, argc, argv, 5, &life, __func__);
 		const char* model = samHasArg(argc, argv, 6) ? JS_ToCString(ctx, argv[6]) : nullptr;
 		samJsOptI32(ctx, argc, argv, 7, &owner, __func__);
+		SamValue opts;
+		std::string why;
+		if ( samHasArg(argc, argv, 8) && !samJsToValue(ctx, argv[8], opts, why) )
+		{
+			SAM_WARN("JS", "sam_spawn_projectile: the options hold " + why + ".");
+			if ( model ) { JS_FreeCString(ctx, model); }
+			return JS_UNDEFINED;
+		}
 		const unsigned long long uid = SAMLua::spawnProjectile(owner, x, y, angle, speed,
-			dmg, life, model ? model : "", g_currentNs);   // our namespace, not the Lua runtime's
+			dmg, life, model ? model : "", g_currentNs, &opts);   // our namespace, not the Lua runtime's
 		if ( model ) { JS_FreeCString(ctx, model); }
 		if ( uid == 0 ) { return JS_UNDEFINED; }
 		return JS_NewInt64(ctx, (int64_t)uid);
+	}
+
+	// sam_set_projectile(uid, opts) -> boolean. See the Lua twin.
+	JSValue js_sam_set_projectile(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_projectile") ) { return JS_FALSE; }
+		SamValue opts;
+		std::string why;
+		bool ok = samHasArg(argc, argv, 1) && samJsToValue(ctx, argv[1], opts, why);
+		if ( !ok ) { why = why.empty() ? "it needs a table of options." : "the options hold " + why + "."; }
+		ok = ok && SAMLua::setProjectile((unsigned long long)uid, opts, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_set_projectile refused: " + why); }
+		return JS_NewBool(ctx, ok);
+	}
+
+	// sam_set_glow(uid, { light, sparks, bright } | null) -> boolean. See the Lua twin.
+	JSValue js_sam_set_glow(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_glow") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		SamValue opts;
+		std::string why;
+		if ( samHasArg(argc, argv, 1) && !samJsToValue(ctx, argv[1], opts, why) ) { SAM_WARN("JS", "sam_set_glow: the options hold " + why + "."); return JS_FALSE; }
+		const bool ok = SAMShots::setGlow((uid > 0 && uid <= 0x7FFFFFFFLL) ? (std::uint32_t)uid : 0, opts, g_currentNs, why);
+		if ( !ok ) { SAM_WARN("JS", "sam_set_glow refused: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
 	}
 
 	// sam_get_image_size(image) -> [width, height], or undefined. Array rather than two returns:
@@ -6281,6 +6391,8 @@ namespace
 		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_apply_monster_effect") ) { return JS_FALSE; }
 		if ( !samHasArg(argc, argv, 1) ) { SAM_ERROR("JS", "sam_apply_monster_effect: argument 2 is required."); return JS_FALSE; }
 		if ( !samJsReqI32(ctx, argc, argv, 2, &ticks, "sam_apply_monster_effect") ) { return JS_FALSE; }
+		int32_t strength = 0;
+		samJsOptI32(ctx, argc, argv, 3, &strength, __func__);
 		const char* nameC = JS_ToCString(ctx, argv[1]);
 #ifdef SAM_JS_HAVE_BARONY
 		if ( multiplayer == CLIENT ) { SAM_WARN("JS", "sam_apply_monster_effect refused: host only."); if ( nameC ) { JS_FreeCString(ctx, nameC); } return JS_FALSE; }
@@ -6288,7 +6400,8 @@ namespace
 		if ( !e ) { SAM_WARN("JS", "sam_apply_monster_effect: no monster uid " + std::to_string(uid)); if ( nameC ) { JS_FreeCString(ctx, nameC); } return JS_FALSE; }
 		const int eff = samEffectNameToId(nameC);
 		if ( eff < 0 ) { SAM_WARN("JS", std::string("sam_apply_monster_effect: unknown effect '") + (nameC ? nameC : "") + "'"); if ( nameC ) { JS_FreeCString(ctx, nameC); } return JS_FALSE; }
-		const bool ok = e->setEffect(eff, true, ticks, true);
+		if ( eff == EFF_POLYMORPH && e->behavior == &actMonster ) { SAMSpells::queuePolymorph(e->getUID(), 0, ticks); if ( nameC ) { JS_FreeCString(ctx, nameC); } return JS_TRUE; }
+		const bool ok = strength > 0 ? e->setEffect(eff, (Uint8)std::min(strength, (int32_t)255), ticks, true, false, true) : e->setEffect(eff, true, ticks, true);
 		SAM_INFO("SAM", std::string("sam_apply_monster_effect: ") + (nameC ? nameC : "") + " to uid " + std::to_string(uid) + (ok ? "" : " (immune)"));
 		if ( nameC ) { JS_FreeCString(ctx, nameC); }
 		return ok ? JS_TRUE : JS_FALSE;
@@ -6995,10 +7108,12 @@ namespace
 	{
 		SAMLogger::noteApiCall();
 		int64_t uid = 0;
-		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_customize_item") ) { return JS_FALSE; }
+		std::string kind, why;
+		const bool byKind = samHasArg(argc, argv, 0) && JS_IsString(argv[0]);
+		if ( byKind ? !samJsReqStr(ctx, argc, argv, 0, "sam_customize_item", &kind) : !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_customize_item") ) { return JS_FALSE; }
 		SamValue opts;
-		std::string why;
-		if ( ( !samHasArg(argc, argv, 1) || JS_IsNull(argv[1]) || samJsToValue(ctx, argv[1], opts, why) ) && SAMItemData::customize(uid, opts, why) ) { return JS_TRUE; }
+		if ( ( !samHasArg(argc, argv, 1) || JS_IsNull(argv[1]) || samJsToValue(ctx, argv[1], opts, why) )
+			&& ( byKind ? SAMItemData::customizeKind(g_currentNs, kind, opts, why) : SAMItemData::customize(g_currentNs, uid, opts, why) ) ) { return JS_TRUE; }
 		SAM_WARN("JS", "sam_customize_item refused: " + why);
 		return JS_FALSE;
 	}
@@ -7006,12 +7121,13 @@ namespace
 	JSValue js_sam_set_item_action(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
 	{
 		SAMLogger::noteApiCall();
-		std::string item, label, why;
+		std::string item, why;
+		SamValue words;
 		int32_t player = -1;
 		if ( !samJsReqStr(ctx, argc, argv, 0, "sam_set_item_action", &item) ) { return JS_FALSE; }
-		if ( samHasArg(argc, argv, 1) && !JS_IsNull(argv[1]) && !samJsReqStr(ctx, argc, argv, 1, "sam_set_item_action", &label) ) { return JS_FALSE; }
 		if ( samHasArg(argc, argv, 2) && !JS_IsNull(argv[2]) && !samJsReqI32(ctx, argc, argv, 2, &player, "sam_set_item_action") ) { return JS_FALSE; }
-		if ( SAMMpInput::setItemAction(player, item, label, why) ) { return JS_TRUE; }
+		if ( ( !samHasArg(argc, argv, 1) || JS_IsNull(argv[1]) || samJsToValue(ctx, argv[1], words, why) )
+			&& SAMMpInput::setItemAction(g_currentNs, player, item, words, why) ) { return JS_TRUE; }
 		SAM_WARN("JS", "sam_set_item_action refused: " + why);
 		return JS_FALSE;
 	}
@@ -9781,6 +9897,11 @@ namespace
 		samJsRegister(ctx, g, "sam_ui_button", js_sam_ui_button, 7);
 		samJsRegister(ctx, g, "sam_ui_item_button", js_sam_ui_item_button, 7);
 		samJsRegister(ctx, g, "sam_ui_item_button_style", js_sam_ui_item_button_style, 4);
+		samJsRegister(ctx, g, "sam_ui_button_style", js_sam_ui_button_style, 3);
+		samJsRegister(ctx, g, "sam_ui_attach", js_sam_ui_attach, 5);
+		samJsRegister(ctx, g, "sam_is_window_open", js_sam_is_window_open, 2);
+		samJsRegister(ctx, g, "sam_open_window", js_sam_open_window, 2);
+		samJsRegister(ctx, g, "sam_pick_item", js_sam_pick_item, 3);
 		samJsRegister(ctx, g, "sam_ui_image", js_sam_ui_image, 8);
 		samJsRegister(ctx, g, "sam_ui_list", js_sam_ui_list, 6);
 		samJsRegister(ctx, g, "sam_ui_list_add", js_sam_ui_list_add, 5);
@@ -9795,7 +9916,9 @@ namespace
 		samJsRegister(ctx, g, "sam_get_item_info", js_sam_get_item_info, 1);
 		samJsRegister(ctx, g, "sam_list_monsters", js_sam_list_monsters, 0);
 		samJsRegister(ctx, g, "sam_list_spells", js_sam_list_spells, 0);
-		samJsRegister(ctx, g, "sam_spawn_projectile", js_sam_spawn_projectile, 8);
+		samJsRegister(ctx, g, "sam_spawn_projectile", js_sam_spawn_projectile, 9);
+		samJsRegister(ctx, g, "sam_set_projectile", js_sam_set_projectile, 2);
+		samJsRegister(ctx, g, "sam_set_glow", js_sam_set_glow, 2);
 		samJsRegister(ctx, g, "sam_send_packet", js_sam_send_packet, 3);
 		samJsRegister(ctx, g, "sam_player_count", js_sam_player_count, 0);
 		samJsRegister(ctx, g, "sam_local_player", js_sam_local_player, 0);
@@ -9829,7 +9952,7 @@ namespace
 		samJsRegister(ctx, g, "sam_set_visible", js_sam_set_visible, 2);
 		samJsRegister(ctx, g, "sam_monster_equip", js_sam_monster_equip, 6);
 		samJsRegister(ctx, g, "sam_monster_unequip", js_sam_monster_unequip, 2);
-		samJsRegister(ctx, g, "sam_apply_monster_effect", js_sam_apply_monster_effect, 3);
+		samJsRegister(ctx, g, "sam_apply_monster_effect", js_sam_apply_monster_effect, 4);
 		samJsRegister(ctx, g, "sam_kill_monster", js_sam_kill_monster, 1);
 		samJsRegister(ctx, g, "sam_spawn_monsters", js_sam_spawn_monsters, 3);
 		samJsRegister(ctx, g, "sam_get_monster_target", js_sam_get_monster_target, 1);
@@ -10397,7 +10520,7 @@ bool g_lastDispatchCancelled = false;
 		// A screen function called with no player inside a handler shows to the player this
 		// event is about (sam_net.hpp).
 		long long evPlayer = -1;
-		for ( const auto& kv : ev.ints ) { if ( kv.first == "player" ) { evPlayer = kv.second; break; } }
+		for ( const auto& kv : ev.ints ) { if ( kv.first == "player" ) { if ( SAMLua::isWhole(kv.second) ) { evPlayer = (long long)kv.second; } break; } }
 		SAMNet::ContextPlayerScope evWho(evPlayer);
 #endif
 		for ( auto& sc : g_scripts )

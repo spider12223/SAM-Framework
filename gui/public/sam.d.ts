@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 399 functions, 106 events. Each function's "Multiplayer:" line starts with
+// 406 functions, 110 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -65,18 +65,18 @@ declare global {
   function sam_apply_effect(player: number, effect: string, ticks: number, strength?: number): boolean;
 
   /**
-   * Shove an entity, using the engine's own knockback. The angle is a Barony yaw in radians, the same number sam_get_facing gives you, so away-from-you is atan2(theirY - myY, theirX - myX). This is deliberately not a raw velocity write: both act functions throw velocity away unless the knockback effect is active, and a player takes the impulse in a completely different field from a monster, so a hand-written version does nothing at all to the two targets you would actually aim it at. The optional ticks is how long the stagger lasts and defaults to 30, which is what the engine uses. Force is capped at 7 because a single step bigger than that can jump clean over a wall instead of hitting it. Returns false, with a logged reason, for a creature that refuses knockback outright: liches, minotaurs, the devil and shopkeepers are immune, and the engine's own knockback does nothing to them either. It also returns false for anything whose behaviour never reads velocity at all, which includes the decorative portals sam_spawn_portal creates: use sam_move_entity on those. The angle is wrapped into 0 to 2 pi for you, because the network carries it as a fixed-point number that overflows past about 128 radians.
+   * Shove an entity, using the engine's own knockback. The angle is a Barony yaw in radians, the same number sam_get_facing gives you, so away-from-you is atan2(theirY - myY, theirX - myX). This is deliberately not a raw velocity write: both act functions throw velocity away unless the knockback effect is active, and a player takes the impulse in a completely different field from a monster, so a hand-written version does nothing at all to the two targets you would actually aim it at. It pulls as well as it pushes (new in 3.18.0): before, a creature on its way to you could not be moved your way any faster than it walks. The optional ticks is how long the stagger lasts and defaults to 30, which is what the engine uses. Force is capped at 7 because a single step bigger than that can jump clean over a wall instead of hitting it. Returns false, with a logged reason, for a creature that refuses knockback outright: liches, minotaurs, the devil and shopkeepers are immune, and the engine's own knockback does nothing to them either. It also returns false for anything whose behaviour never reads velocity at all, which includes the decorative portals sam_spawn_portal creates: use sam_move_entity on those. The angle is wrapped into 0 to 2 pi for you, because the network carries it as a fixed-point number that overflows past about 128 radians.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A resting gold bag moves too (it used to do nothing on any machine), and a shoved item or bag slides on every player's screen and ends where the host's copy comes to rest.
    */
   function sam_apply_force(uid: number, force: number, angle: number, ticks?: number): boolean;
 
   /**
-   * Apply a status effect to a monster by UID for N ticks.
+   * Apply a status effect to a monster by UID for N ticks. Optional strength (new in 3.18.0) sets the tier for effects that carry one, as in sam_apply_effect. COMMAND is the useful one: with a player's index + 1 the monster fights on that player's side until it runs out or the player hits it, without taking one of their follower places. POLYMORPH turns the monster into another one for good (new in 3.18.0): that is a new creature with a new uid, on the next frame, and bosses and shopkeepers stay as they are.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
-  function sam_apply_monster_effect(uid: number, effect: string, ticks: number): boolean;
+  function sam_apply_monster_effect(uid: number, effect: string, ticks: number, strength?: number): boolean;
 
   /**
    * Attach one of your registered behaviours to a live monster. It runs AFTER vanilla AI each frame rather than replacing it, so the creature still fights and paths normally and your code layers on top.
@@ -233,11 +233,11 @@ declare global {
   function sam_consume_mp(entity_uid: number, amount: number): boolean;
 
   /**
-   * Change how ONE item is named, what its tooltip says, what it weighs and whether it wears out, and leave every other item of its kind alone: a sword you blessed becomes "Dawnbringer" and tells the player what it now does. It goes where the item goes, floors and the save included, exactly as sam_set_item_data does. (new in 3.17.0)
+   * Change how ONE item, or every item of a kind, is named and drawn, what its box says, what its menu offers, what it weighs and whether it wears out: a sword you blessed becomes "Dawnbringer" with a gold border and tells the player what it now does. On one item it goes where the item goes, floors and the save included, exactly as sam_set_item_data does. (new in 3.17.0)
    *
-   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Works on any player's item, a creature's and a shop's. Every S.A.M player sees it; an item of a player whose game does not run S.A.M is refused.
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Works on any player's item, a creature's and a shop's. Every S.A.M player sees it, with the pictures of their own copy of your mod; an item of a player whose game does not run S.A.M is refused.
    */
-  function sam_customize_item(uid: number, options?: any): boolean;
+  function sam_customize_item(item: number | string, options?: any): boolean;
 
   /**
    * The floating combat number the game shows on a hit. Lets a mod's custom damage read like real damage instead of being invisible.
@@ -282,14 +282,14 @@ declare global {
   function sam_drain_mp(entity_uid: number, amount: number, notify?: boolean): boolean;
 
   /**
-   * Entities of a KIND near a tile. This is the gap sam_get_nearby_entities leaves: that one skips anything which is not a monster or a player, so doors, chests, levers, gold and dropped items were invisible to scripts. A kind you spell wrong is logged by name and returns nothing, rather than returning the empty list that looks exactly like "nothing nearby"; each distinct wrong word is reported once. It never returns the engine's shared marker uids (particles, flames, a client's own local effects), so every uid it returns works with the other functions.
+   * Entities of a KIND near a tile. "portal" includes the portals behind the bosses and the last one of the game (new in 3.18.0), which are there but hidden until they open: ask sam_is_visible. This is the gap sam_get_nearby_entities leaves: that one skips anything which is not a monster or a player, so doors, chests, levers, gold and dropped items were invisible to scripts. A kind you spell wrong is logged by name and returns nothing, rather than returning the empty list that looks exactly like "nothing nearby"; each distinct wrong word is reported once. It never returns the engine's shared marker uids (particles, flames, a client's own local effects), so every uid it returns works with the other functions.
    *
-   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler. Never returns the engine's shared marker uids (particles, flames, a client's own local effects), so every uid it returns can be used with the other functions. Each machine answers from its own copy, which on a client can lag the host.
+   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler. Never returns the engine's shared marker uids (particles, flames, a client's own local effects), so every uid it returns can be used with the other functions. Nor the parts of the first-person view, a player's hands and held things (new in 3.18.0). Each machine answers from its own copy, which on a client can lag the host.
    */
   function sam_find_entities(x: number, y: number, radiusTiles: number, kind?: string): any;
 
   /**
-   * Fire a custom event to ALL Lua + JS/TS scripts cross-runtime. Only number/bool/string fields cross over; recursion capped at depth 8.
+   * Fire a custom event to ALL Lua + JS/TS scripts cross-runtime. Numbers and strings cross over, and true and false arrive as 1 and 0. Nothing else does: no tables, no functions. Recursion is capped at depth 8.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns 0.
    */
@@ -478,7 +478,7 @@ declare global {
   function sam_get_equipped_item_id(player: number, slot: string): number | undefined;
 
   /**
-   * Where the ladder or portal off this floor is, found the same way the game's own dowsing does it. In JavaScript this returns an array.
+   * Where the ladder or portal off this floor is, found the same way the game's own dowsing does it. The portals behind the bosses and the last one of the game count as well, once they have opened (new in 3.18.0). In JavaScript this returns an array.
    *
    * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
    */
@@ -1346,6 +1346,13 @@ declare global {
   function sam_is_visible(uid: number): boolean | undefined;
 
   /**
+   * Whether a player has one of the game's own windows open. (new in 3.18.0)
+   *
+   * Multiplayer: read. The host can read every player; a client can read only its own player (player), and asking about another is refused with a one-time warning and returns nothing at all -- no value in Lua, undefined in JavaScript. Left out, player is the player the current event is about, else this machine's own. On the host a joiner's answer is what their game last said, so it lags by the network delay; the ones that never close (hotbar, health, mana, xp, minimap, screen) read false for a joiner. A joiner's own code can only ask about that joiner.
+   */
+  function sam_is_window_open(window: string, player?: number): boolean | undefined;
+
+  /**
    * The item counterpart of sam_monster_has_trait. Takes a TYPE. Answers for the twelve traits a mod can declare. RANGED, QUIVER, FOCI, INSTRUMENT and THROWN_BALL are also true for the vanilla items the game already puts on those lists. The other seven, UNBREAKABLE included, report only what a mod declared, so every vanilla item answers false for them, a vanilla artifact too. An unknown trait name is refused with the valid list logged rather than silently returning false.
    *
    * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
@@ -1668,6 +1675,13 @@ declare global {
   function sam_obituary(killer_uid: number, victim_uid: number, from_spell?: boolean): boolean;
 
   /**
+   * Open one of the game's own windows for a player, or close them all. A window that is already open stays open. (new in 3.18.0)
+   *
+   * Multiplayer: screen. Shows on the screen of the player player names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_open_window(window?: string, player?: number): boolean;
+
+  /**
    * The character screen's own rule for this machine: DLC ownership, and the race unlocks that gate some classes. A S.A.M custom class carries no gate of its own, so it is always allowed; a S.A.M custom race carries none either, but the vanilla class it is paired with still does, as on the character screen.
    *
    * Multiplayer: local. Answers for the machine running the script. Per machine, like the character screen: it reads this machine's own DLC, so the host's answer is about the host.
@@ -1757,6 +1771,13 @@ declare global {
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
   function sam_patch_monster(monster: any, patch: any): boolean;
+
+  /**
+   * Ask a player to choose one of their own items. Their inventory opens with your words over it, what does not fit is greyed out, and their next click on an item is the answer: player.on_item_picked. A right-click, or closing the inventory, answers with item_uid 0. (new in 3.18.0)
+   *
+   * Multiplayer: screen. Shows on the screen of the player player names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_pick_item(id: string, options?: any, player?: number): boolean;
 
   /**
    * Take over the music for every player -- a boss fight, a cutscene, a victory sting. track is a file in your mod's music/ folder: "boss" from your own scripts, or "mymod:boss". It plays until sam_stop_music(), or until the floor changes unless persist is true.
@@ -1992,7 +2013,7 @@ declare global {
   /**
    * Send a mod-defined message to another machine. Barony's packet ids are a fixed table, so before this a co-op mod had no way to tell the other side anything at all. On a client the target is ignored and the packet always goes to the host. The other side receives an "on_packet" event with .from, .tag and .payload. The tag is 1 to 32 characters and the payload at most 400 bytes: one datagram, so split bulk data into several packets.
    *
-   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler. Works only once the game has started: in the lobby it is refused with a warning, and in singleplayer it returns false. Delivery is reliable but NOT ordered, so number your packets if order matters. A payload may contain zero bytes: Lua handlers receive the exact bytes, JavaScript handlers receive text (invalid UTF-8 is replaced), so send text or JSON from mods meant for both runtimes. The host ignores a packet that claims to come from slot 0 or from an empty slot. This is how a client's own script (in on_packet) tells the host something.
+   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler. Works only once the game has started: in the lobby it is refused with a warning, and in singleplayer it returns false. A packet that gets lost on a bad connection is sent again, and they arrive in the order they were sent (new in 3.18.0; up to 3.17.0 a packet could get lost there, or two change places). A payload may contain zero bytes: Lua handlers receive the exact bytes, JavaScript handlers receive text (invalid UTF-8 is replaced), so send text or JSON from mods meant for both runtimes. The host ignores a packet that claims to come from slot 0 or from an empty slot. This is how a client's own script (in on_packet) tells the host something.
    */
   function sam_send_packet(target: number, tag: string, payload: string): boolean;
 
@@ -2144,6 +2165,13 @@ declare global {
   function sam_set_game_speed(multiplier: number, ticks?: number): boolean;
 
   /**
+   * Make anything glow: a shot, a monster, a player, something your script placed. light = one of the game's own lights, by its name in data/lights.json (magic_blue, magic_red, magic_green, player_torch and others): it follows the thing around. sparks = ticks between two sparks behind it (1 is a thick trail, 20 a slow one, 0 none). The sparks are small copies of the thing itself; spark = the name of one of your models makes them look like that instead, which a glowing monster wants. bright = false lets a dark room darken it (by default it does not). Calling it again replaces the glow. (new in 3.18.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player sees it. Each machine makes the light and the sparks itself, so nothing is sent while it glows.
+   */
+  function sam_set_glow(uid: number, opts: any): boolean;
+
+  /**
    * Make a player immune to a named effect — poison, curse, polymorph, anything the game has.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
@@ -2151,11 +2179,11 @@ declare global {
   function sam_set_immunity(player: number, effect: string, on?: boolean): boolean;
 
   /**
-   * Add your own entry to the menu a player gets by right-clicking that kind of item: "Consume" on a rock, "Sharpen" on a sword. Picking it does nothing by itself; it fires player.on_item_action on the host and your script does the rest. (new in 3.17.0)
+   * Add your own entries to the menu a player gets by right-clicking that kind of item: "Consume" on a rock, "Sharpen" on every weapon. Picking one does nothing by itself; it fires player.on_item_action on the host and your script does the rest. For one single item use sam_customize_item's actions. (new in 3.17.0)
    *
    * Multiplayer: screen. Shows on the screen of the player player names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
    */
-  function sam_set_item_action(item: string, words: string, player?: number): boolean;
+  function sam_set_item_action(item: string, words: string | string[] | null, player?: number): boolean;
 
   /**
    * Set the appearance number, which chooses a readable book's contents and which potion or scroll look an unidentified item shows. REFUSED on the types where this field is not decoration: a spell tome stores its spell here, a loot bag its contents, the robots their health and a scepter its charges, and all of that is written to the save, so changing it would permanently alter what the item is.
@@ -2352,6 +2380,13 @@ declare global {
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Items, gold bags and pinned props reach every player that can be told: S.A.M players see props Barony never updates on a client (a gate, a torch) move too, while a player without S.A.M keeps seeing the old spot and the log says so once. A teleported player on another machine does not snap back. A ground item or a bag of gold that has already come to REST stays at rest: it is placed exactly where you ask -- in mid-air, over a pit, inside a wall alcove -- and it does not fall, in any mode. Use sam_push_entity when you want it to fall or slide; that call wakes the item on purpose. An item still in flight is simply moved mid-fall and lands where it lands.
    */
   function sam_set_position(uid: number, tile_x: number, tile_y: number): boolean;
+
+  /**
+   * Change a shot that is already in the air: stop it, turn it, speed it up, let it start chasing, make it bounce. Only the fields you name change. Naming pierce again also makes it forget whom it has already gone through, so a circling shot can hit the same enemy on every round. A new orbit keeps the shot's place on the circle, so it can wind outwards. lifetime is counted from now. (new in 3.18.0)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A turn is sent to every player at once, so nobody sees the shot fly on through a wall.
+   */
+  function sam_set_projectile(uid: number, opts: any): boolean;
 
   /**
    * Run callback (a function) every interval_ticks until cancelled.
@@ -2557,11 +2592,11 @@ declare global {
   function sam_spawn_portal(tile_x: number, tile_y: number): number | undefined;
 
   /**
-   * Fire a moving projectile with its own speed, model, damage and lifetime. Until this the only thing a script could launch was a fixed vanilla spell, which ruled out ranged enemies with real attack patterns, telegraphed boss volleys, and weapons that fire anything but an arrow. It stops on the first thing it hits and fires an "on_projectile_hit" event with .projectile, .target, .x, .y and .damage: spawn a follow-up there for a burst or an explosion. Giving an owner stops the shot killing the player who fired it on its first frame. Leave model empty and the projectile is INVISIBLE, which is almost never what you want.
+   * Fire a moving projectile with its own speed, model, damage and lifetime. Until this the only thing a script could launch was a fixed vanilla spell, which ruled out ranged enemies with real attack patterns, telegraphed boss volleys, and weapons that fire anything but an arrow. It stops on the first thing it hits and fires an "on_projectile_hit" event with .projectile, .target, .x, .y and .damage: spawn a follow-up there for a burst or an explosion. Giving an owner stops the shot killing the player who fired it on its first frame. Leave model empty and the projectile is INVISIBLE, which is almost never what you want. The last argument (new in 3.18.0) says what the shot does besides fly straight, and every field is optional: bounces = walls it bounces off; pierce = creatures it goes through; homing = radians a tick it can turn towards the nearest enemy of its owner (0.1 is gentle, 0.3 sharp), within homing_range tiles (8); returns = comes back to its owner and hits again on the way; orbit = circles its owner at this many tiles; height = the height it starts at (0 is the middle of the room, 7 the floor, -30 the ceiling) and fall = how fast it drops from there; friends = true hits its owner's friends as well; owner = the uid of any creature, so a monster can be the shooter; skip = the uid of one creature it flies through; through_walls = true lets no wall or furniture stop it, only creatures, its lifetime and the edge of the map. Without the table a shot flies as it always did.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Damage, collisions and the hit event are decided on the host, and every player sees the shot fly smoothly between network updates (it used to stand still between them).
    */
-  function sam_spawn_projectile(tile_x: number, tile_y: number, angle: number, speed: number, damage?: number, lifetime?: number, model?: string, owner?: number): number | undefined;
+  function sam_spawn_projectile(tile_x: number, tile_y: number, angle: number, speed: number, damage?: number, lifetime?: number, model?: string, owner?: number, opts?: any): number | undefined;
 
   /**
    * Stop a player dead. Their walking momentum, forward and sideways alike, the push a heavy crossbow's recoil gives and any knockback are cleared at once, so they do not slide on after the keys are let go. sam_set_move_speed only scales new steps: momentum already built up keeps sliding until the game's drag wears it off. With ticks (50 to a second) the player is kept stopped for that many game ticks after the call, so held movement keys move them nowhere in that window; a new call replaces the window, and 0 ends one early. Scripts can still move them: sam_move_entity keeps its collision checks and sam_set_position still places them. Call it right before a scripted leap so leftover walking cannot push the player off its path.
@@ -2613,7 +2648,7 @@ declare global {
   function sam_toggle_switch(uid: number): boolean;
 
   /**
-   * Send the party to any floor, including BACK UP, which the game otherwise never does: a ladder only ever counts upward, so before this no hub, home base or shop you walk back to was possible. The trip is deferred exactly as a ladder defers it, so it is safe to call from inside an event handler. Refused, with a logged reason, on a client, while another level change is already under way, or before a game has started. Nothing on the old floor is preserved: put anything that must survive in a stash chest or in sam_world_save. A floor is made anew every time, with new rooms (the same ones when the run was started from a seed), unless you ask for the layout it had: read sam_get_map_seed() while you are there, keep it, and pass it as opts.seed to come back to the same rooms (new in 3.17.0). Floor 0 and the floor the party is already on work online too (new in 3.17.0). opts.secret follows one rule in both runtimes: in Lua, { secret = 0 } means not secret, as in JavaScript.
+   * Send the party to any floor, including BACK UP, which the game otherwise never does: a ladder only ever counts upward, so before this no hub, home base or shop you walk back to was possible. The trip is deferred exactly as a ladder defers it, so it is safe to call from inside an event handler. Refused, with a logged reason, on a client, while another level change is already under way, or before a game has started. Nothing on the old floor is preserved: put anything that must survive in a stash chest or in sam_world_save. A floor is made anew every time, with new rooms (the same ones when the run was started from a seed), unless you ask for the layout it had: read sam_get_map_seed() while you are there, keep it, and pass it as opts.seed to come back to the same rooms (new in 3.17.0). Floor 0 and the floor the party is already on work online too (new in 3.17.0). The game has no floors of its own past 35: a number past them needs sam_travel_to_map, which takes any map as any floor (examples/EndlessMode). opts.secret follows one rule in both runtimes: in Lua, { secret = 0 } means not secret, as in JavaScript.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The engine's periodic level-change reminder is held back while a change is pending, so a player cannot be sent to the wrong floor. In Lua, opts.secret = 0 now means not secret, as it does in JavaScript.
    */
@@ -2627,11 +2662,25 @@ declare global {
   function sam_travel_to_map(map: string, opts?: { floor?: number; secret?: boolean; seed?: number }): boolean;
 
   /**
-   * Put a clickable button in a panel. Clicking it fires a "ui.on_click" event whose .panel and .widget match what you passed here, so one handler can serve every button by switching on .widget. The panel must have been opened with modal = true or the player will have no cursor to click with.
+   * Put your panel inside one of the game's own windows. It shows while that window is open, moves with it, and its buttons take clicks and items there. The panel's corner lies on the same corner of the window, moved by x and y. It has no background or border unless you give it one with sam_ui_panel_style. (new in 3.18.0)
+   *
+   * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_ui_attach(panel: string, window?: string, corner?: string, x?: number, y?: number, player?: number): boolean;
+
+  /**
+   * Put a clickable button in a panel. Clicking it fires a "ui.on_click" event whose .panel and .widget match what you passed here, so one handler can serve every button by switching on .widget. The panel must have been opened with modal = true, or belong to a window that is open (sam_ui_attach), or the player will have no cursor to click with. sam_ui_button_style gives it pictures of its own.
    *
    * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
    */
   function sam_ui_button(panel: string, id: string, x: number, y: number, w: number, h: number, text: string, player?: number): boolean;
+
+  /**
+   * Make a button look like one of the game's own: your picture for normal, under the mouse and pressed, a greyed-out look, and words that explain it. (new in 3.18.0)
+   *
+   * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+   */
+  function sam_ui_button_style(panel: string, id: string, options?: any, player?: number): boolean;
 
   /**
    * Remove every widget from a panel but leave the panel itself open. This is how you rebuild a changing screen — clear, then re-declare the rows — without the window flickering shut and open again.
@@ -2683,7 +2732,7 @@ declare global {
   function sam_ui_is_open(panel: string, player?: number): boolean | undefined;
 
   /**
-   * Put a button in a panel that shows an item with Barony's own icon (right for unidentified items and appearances), and its stack count bottom-right when more than 1. Clicks fire "ui.on_click" and "ui.on_right_click" exactly as sam_ui_button's do. A uid is looked up when you call: any player's backpack or worn items and any monster's pockets or worn slots. A uid that names nothing, or a row with no type, draws an empty slot that is still clickable. The button does not follow the item: call it again when the item changes. Re-declaring the same id keeps its style. A row's beatitude, status and identified are carried, but the button draws only the icon and the count: no identified label, no curse colouring. In a modal panel, Barony's own item box appears beside the button while the mouse is over it, with the numbers of the player who looks, as in their own inventory; an unidentified item stays unidentified. A player with a controller does not get the box. (new in 3.16.0)
+   * Put a button in a panel that shows an item with Barony's own icon (right for unidentified items and appearances), and its stack count bottom-right when more than 1. Clicks fire "ui.on_click" and "ui.on_right_click" exactly as sam_ui_button's do. A uid is looked up when you call: any player's backpack or worn items and any monster's pockets or worn slots. A uid that names nothing, or a row with no type, draws an empty slot that is still clickable. The button does not follow the item: call it again when the item changes. Re-declaring the same id keeps its style. A row's beatitude, status and identified are carried, but the button draws only the icon and the count: no identified label, no curse colouring. In a modal panel, Barony's own item box appears beside the button while the mouse is over it, with the numbers of the player who looks, as in their own inventory; an unidentified item stays unidentified. A player with a controller gets the box for the button that has the focus (new in 3.18.0). (new in 3.16.0)
    *
    * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
    */
@@ -2732,7 +2781,7 @@ declare global {
   function sam_ui_list_row_height(panel: string, id: string, pixels: number, player?: number): boolean;
 
   /**
-   * Open one of your mod's panels at a position and size given in VIRTUAL screen units (1280x720 at the default UI scale, not your monitor's pixels). modal = true frees the mouse cursor so the player can click your widgets, and hands camera control back when the panel closes — use it for anything with buttons. A non-modal panel is display-only and leaves the player in normal look-around mode. Opening a panel id that is already open re-positions it instead of opening a second one.
+   * Open one of your mod's panels at a position and size given in VIRTUAL screen units (1280x720 at the default UI scale, not your monitor's pixels). modal = true frees the mouse cursor so the player can click your widgets, and hands camera control back when the panel closes — use it for anything with buttons. A controller works in it too (new in 3.18.0): the first button has the focus, the D-pad or the left stick moves it to the next button, item button or list row that way, A presses and B is ui.on_cancel. It does not reach text boxes. A non-modal panel is display-only and leaves the player in normal look-around mode. Opening a panel id that is already open re-positions it instead of opening a second one.
    *
    * Multiplayer: screen. Shows on one player's own screen, picked by the optional last argument player: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message. A modal panel shown to a client frees that client's mouse, and typing into its text box does not move that player. Clicks fire ui.on_click, ui.on_select and ui.on_submit on the host, with .player set to who clicked.
    */
@@ -2849,7 +2898,7 @@ declare global {
     | "on_monster_died"
     /** Fires a mod-defined message sent with sam_send_packet arrives. Multiplayer: Fires on the machine the packet was sent to: a client's scripts for a packet from the host, the host's scripts for a packet from a client. */
     | "on_packet"
-    /** Fires a projectile from sam_spawn_projectile stops against a wall or an entity. Multiplayer: Fires on the host. */
+    /** Fires a projectile from sam_spawn_projectile hits a wall or an entity. Multiplayer: Fires on the host. */
     | "on_projectile_hit"
     /** Fires every game tick (50/sec), for every script that defines on_tick(event). Multiplayer: Fires on the host only (and in singleplayer). A client gets no tick: update HUD and panels when something changes and pass the player, because every call for a remote player is a network message. */
     | "on_tick"
@@ -2917,6 +2966,8 @@ declare global {
     | "player.on_item_dropped"
     /** Fires a player identifies an item. Multiplayer: Fires on the host, for every player, once per identification: directly for the host's own players, and as reported by a joiner's own game (appraisal, a scroll or spell, a curse revealed on equip, a carried sam_identify_item). A joiner whose game does not run S.A.M reports nothing, except a curse the host sees on its copy of their worn item. */
     | "player.on_item_identified"
+    /** Fires a player answers a sam_pick_item question (new in 3.18.0). Multiplayer: Fires on the host, for every player. */
+    | "player.on_item_picked"
     /** Fires a player picks an item up off the ground. Multiplayer: Fires on the host, for every player. */
     | "player.on_item_pickup"
     /** Fires a player sells to a shop. Multiplayer: Fires on the host, for every player. */
@@ -2955,16 +3006,22 @@ declare global {
     | "player.on_use_entity"
     /** Fires a player gains XP from a kill. Multiplayer: Fires on the host, for every player. */
     | "player.on_xp_gained"
-    /** Fires the player presses Escape while a panel you opened with modal = true is on their screen (new in 3.16.0). It fires once for each modal panel open there, to that panel's owner. With no modal panel open, or while the inventory, a chest or a shop is open, Escape is left to the game. Multiplayer: Fires on the host (in singleplayer, locally), with player = who pressed. A client's press is sent to the host and does not fire in the client's own scripts. */
+    /** Fires the player presses Escape, or B on a controller (new in 3.18.0), while a panel you opened with modal = true is on their screen (new in 3.16.0). It fires once for each modal panel open there, to that panel's owner. With no modal panel open, or while the inventory, a chest or a shop is open, Escape is left to the game. Multiplayer: Fires on the host (in singleplayer, locally), with player = who pressed. A client's press is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_cancel"
     /** Fires the player clicks a button you placed with sam_ui_button or sam_ui_item_button (new in 3.16.0). Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's click is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_click"
-    /** Fires the player right-clicks a button you placed with sam_ui_button or sam_ui_item_button, in a panel opened with modal = true (new in 3.16.0). A controller's alternate action button on the button it has focused counts too (read in the code, not tested). A right-click anywhere else is left to the game.. Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's right-click is sent to the host and does not fire in the client's own scripts. */
+    /** Fires a player drags one of their items onto a button of yours and lets go (new in 3.18.0). The item goes back to where it was. Multiplayer: Fires on the host, for every player. */
+    | "ui.on_item_drop"
+    /** Fires the player right-clicks a button you placed with sam_ui_button or sam_ui_item_button, in a panel opened with modal = true (new in 3.16.0) or attached to an open window (new in 3.18.0). A controller's alternate action button on the button it has focused counts too (read in the code, not tested). A right-click anywhere else is left to the game.. Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked. A client's right-click is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_right_click"
     /** Fires the player clicks a row in a list you built with sam_ui_list / sam_ui_list_add. Multiplayer: Fires on the host (in singleplayer, locally), with player = who clicked the row. A client's click is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_select"
     /** Fires the player commits the contents of a text box placed with sam_ui_input. Multiplayer: Fires on the host (in singleplayer, locally), with player = who typed. A client's submit is sent to the host and does not fire in the client's own scripts. */
     | "ui.on_submit"
+    /** Fires a player closes one of the game's own windows (new in 3.18.0). Multiplayer: Fires on the host, for every player. */
+    | "ui.on_window_close"
+    /** Fires a player opens one of the game's own windows (new in 3.18.0). Multiplayer: Fires on the host, for every player. */
+    | "ui.on_window_open"
     /** Fires a chest (or a mimic, which is a chest with legs) is about to be filled, after its type and quality floor are decided and before any item is made. Multiplayer: Fires on the host, on the main thread only, for a chest filled during play. */
     | "world.on_before_chest_fill"
     /** Fires before a chest opens. Multiplayer: Fires on the host, for every player. */

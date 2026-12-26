@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "endless",
+  "name": "Endless Mode",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.18.0",
+  "description": "The end is not the end. When you win, finish the run or go deeper: the dungeon starts over below itself, and every floor's monsters are stronger than the last."
+}

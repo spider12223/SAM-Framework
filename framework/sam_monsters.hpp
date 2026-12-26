@@ -204,6 +204,11 @@ public:
 	static void stepBack(Entity* my, double tangent, double speed);
 	static bool retreatsNow(Entity* my, Stat* myStats);
 
+	// A shove from a script (sam_apply_force). Barony walks a creature it knocks back towards its enemy
+	// again and never lets it go that way faster than it walks, so a pull that way did nothing.
+	static void noteShove(std::uint32_t uid, int ticks);
+	static bool shoved(std::uint32_t uid);
+
 	// The order a player gave a follower. Wait and move both end in ALLY_STATE_DEFEND, so which one it
 	// was is remembered here; called at the end of Entity::monsterAllySendCommand.
 	static void noteOrder(Entity* ally, int command, std::uint32_t target);

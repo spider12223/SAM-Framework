@@ -11,7 +11,7 @@ import { Panel, GoldButton } from '@/components/ui.jsx';
 import { NAV_ICONS } from '@/data/navIcons.js';
 
 /** The framework's own version (mods declare their own framework_min_version). */
-const SAM_FRAMEWORK_VERSION = '3.17.0';
+const SAM_FRAMEWORK_VERSION = '3.18.0';
 
 /** Where players get S.A.M itself (the framework is a dependency, not a mod). */
 const WORKSHOP_URL = 'https://steamcommunity.com/sharedfiles/filedetails/?id=3763844472';
@@ -29,6 +29,14 @@ const TRAVELS = [
  * thing a returning modder sees, and the point is 'here is what you can do now that you
  * could not before', not a changelog. */
 const WHATS_NEW = [
+  ["Your own things inside the game's windows (3.18.0)",
+   "Put a picture button in the inventory, the shop or any other window, ask a player to choose an item, or take one they drop on your button. sam_customize_item now draws an item's whole box: rows with icons, a border, a label and its own menu entries. The RuneForge example does all of it."],
+  ["Shots that do more than fly (3.18.0)",
+   "sam_spawn_projectile can make shots that bounce, go through enemies, chase them, come back or circle you, and sam_set_projectile changes one in the air. sam_set_glow makes anything shine and leave sparks."],
+  ["Two whole mods to start from (3.18.0)",
+   "CardChooser deals three cards at every level up, with a mouse or a controller. EndlessMode lets you go on below the last floor. Both work online."],
+  ["Steadier online games (3.18.0)",
+   "On a bad connection, windows, colours, followers and a mod's own messages could get lost. Lost messages are now asked for again. Everybody in a party should run the same version."],
   ["Towns, exits and safe places (3.17.0)",
    "Send the party to any map by name, put a labelled way there on any tile, and bring them back to the same rooms. player.on_before_exit can refuse any way off a floor or lead it somewhere else. A run saved in town continues in town. The TownHub example is all of it."],
   ["Press Use on anything (3.17.0)",
@@ -39,10 +47,6 @@ const WHATS_NEW = [
    "Attack speed, weightless armour, a bigger body, a second blade in the other hand, a class that starts as one race, and a monster with its own arms and legs. sam_deal_damage can give a player the kill and its XP."],
   ["Scripts and saves that hold up (3.17.0)",
    "One script error now skips one call instead of stopping the whole script, and the log suggests the right name for a misspelt function. A save made from now on keeps what a missing mod added. Importing a mod here keeps every file."],
-  ["Companion tools, by RumpleIVSkin (3.16.0)",
-   "Lock an ally's gear slot, have it carry an item without using it, move items between allies, and make it drink a potion or read a scroll. sam_set_monster_tactics tells any creature how far away to fight and when to back off."],
-  ["Nametags, colours and speech (3.16.0)",
-   "Give a creature its own nametag (colour, font, glow, range), colour it or a thing and its flames, have it say a line in Barony's own speech bubble, and put a picture on a follower's bar. Every player whose game runs S.A.M sees the colours, and the nametags unless you keep one to its leader."],
 ];
 
 /** sam-well stat box: big gold number over a small-caps label. */

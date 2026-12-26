@@ -24,6 +24,10 @@
 #	include "input.hpp"     // a right-click on a mod's button
 #	include "sam_lua_runtime.hpp"
 #	include "sam_event.hpp"   // SamEvent: a click reaches Lua and JS alike
+#	include "sam_pick.hpp"
+#	include "sam_windows.hpp" // the game's own windows, which a panel can belong to
+#	include "sam_images.hpp"  // a picture button's pictures
+#	include "sam_value.hpp"
 #	include "sam_net.hpp"     // a client's clicks go to the host; the host's copy of its panels
 #	include "items.hpp"       // Item: a temporary one built from a look, only to ask for its icon
 #	include "stat.hpp"
@@ -63,6 +67,10 @@ namespace
 		SAMUi::ItemLook look;        // ITEM
 		unsigned int outline = 0;    // ITEM; 0 = none
 		std::string corner;          // ITEM (already resolved); empty = none
+		// BUTTON, sam_ui_button_style. `path` is its picture; the others are for under the mouse and pressed.
+		std::string hover, pressed, tip;
+		unsigned int back = 0;       // 0 = the game's own
+		bool off = false;            // greyed out, and a click does nothing
 	};
 
 	struct Panel
@@ -70,6 +78,9 @@ namespace
 		std::string ns, id, title;
 		int x = 0, y = 0, w = 0, h = 0;
 		bool modal = false;
+		// sam_ui_attach: the game window it belongs to (sam_windows.hpp), the corner they share
+		// (0 left/top, 1 middle, 2 right/bottom) and how far from it. -1 = a panel of its own.
+		int window = -1, cornerX = 0, cornerY = 0, offX = 0, offY = 0;
 		// Appearance is the mod's, not ours. These are the defaults, nothing more.
 		unsigned int bg = 0, border = 0;
 		int borderWidth = -1;
@@ -100,6 +111,7 @@ namespace
 
 #ifdef SAM_UI_HAVE_ENGINE
 	const char* const kRoot = "sam_ui";
+	const char* const kInventoryRoot = "sam_ui_inventory";
 
 	// The engine default (pixel_maz.ttf#32#2) is a 32px face built for menus, and a list of it
 	// fits about four rows before it clips. Panels start on the 16px multiline face instead;
@@ -140,10 +152,17 @@ namespace
 		return true;
 	}
 
+	// One of `of`'s own children: findFrame would walk the whole interface, and this is asked many times a frame.
+	Frame* childOf(Frame* of, const char* name)
+	{
+		for ( Frame* f : of->getFrames() ) { if ( !f->isToBeDeleted() && !strcmp(f->getName(), name) ) { return f; } }
+		return nullptr;
+	}
+
 	Frame* root(bool createIfMissing)
 	{
 		if ( !gui ) { return nullptr; }
-		if ( Frame* f = gui->findFrame(kRoot) ) { return f; }
+		if ( Frame* f = childOf(gui, kRoot) ) { return f; }
 		if ( !createIfMissing ) { return nullptr; }
 		Frame* f = gui->addFrame(kRoot);
 		if ( !f ) { return nullptr; }
@@ -160,6 +179,79 @@ namespace
 	std::string panelFrameName(const std::string& ns, const std::string& id)
 	{
 		return std::string("p") + kSep + ns + kSep + id;
+	}
+
+	int localClicker();
+
+	// What is attached to a window inside the inventory lives in the inventory's own frame, under the
+	// item box, the menu of an item and the item being dragged.
+	Frame* inventoryRoot(bool createIfMissing)
+	{
+		const int me = localClicker();
+		Frame* inv = me >= 0 && me < MAXPLAYERS && players[me] ? players[me]->inventoryUI.frame : nullptr;
+		if ( !inv ) { return nullptr; }
+		Frame* f = childOf(inv, kInventoryRoot);
+		if ( !f )
+		{
+			if ( !createIfMissing || !( f = inv->addFrame(kInventoryRoot) ) ) { return nullptr; }
+			f->setColor(0);
+			f->setBorder(0);
+			f->setHollow(true);
+			std::vector<Frame*>& all = inv->getFrames();   // drawn in this order
+			const auto under = std::find(all.begin(), all.end(), childOf(inv, "inventory old item cursor"));
+			if ( under != all.end() ) { std::rotate(under, all.end() - 1, all.end()); }
+		}
+		f->setSize(SDL_Rect{ 0, 0, inv->getSize().w, inv->getSize().h });
+		f->setActualSize(SDL_Rect{ 0, 0, inv->getSize().w, inv->getSize().h });
+		return f;
+	}
+
+	Frame* hostOf(const Panel& p, bool createIfMissing)
+	{
+		return SAMWindows::inInventory(p.window) ? inventoryRoot(createIfMissing) : root(createIfMissing);
+	}
+
+	// The panel's frame, or nullptr while the engine has none for it.
+	Frame* frameOf(const Panel& p)
+	{
+		Frame* host = hostOf(p, false);
+		return host ? host->findFrame(panelFrameName(p.ns, p.id).c_str()) : nullptr;
+	}
+
+	// Attaching moves a panel from one host to the other, so both are looked through.
+	void removeFrames(const Panel& p)
+	{
+		for ( Frame* host : { root(false), inventoryRoot(false) } )
+		{
+			if ( Frame* f = host ? host->findFrame(panelFrameName(p.ns, p.id).c_str()) : nullptr ) { f->removeSelf(); }
+		}
+	}
+
+	// An attached panel shows while its window does, and goes where it goes.
+	void placeAttached(const Panel& p, Frame* f)
+	{
+		Frame* win = gamePaused ? nullptr : SAMWindows::frame(localClicker(), p.window);
+		Frame* host = win ? hostOf(p, false) : nullptr;
+		f->setDisabled(!host);
+		if ( !host )
+		{
+			// a text box that kept the keyboard while hidden would take every key the player presses
+			for ( const UiWidget& w : p.widgets )
+			{
+				Field* box = w.kind == UiWidget::INPUT ? f->findField(widgetName(p.ns, p.id, w.id).c_str()) : nullptr;
+				if ( box && box->isActivated() ) { box->deactivate(); }
+			}
+			return;
+		}
+		const SDL_Rect w = win->getAbsoluteSize(), h = host->getAbsoluteSize();
+		f->setSize(SDL_Rect{ w.x - h.x + (w.w - p.w) * p.cornerX / 2 + p.offX,
+			w.y - h.y + (w.h - p.h) * p.cornerY / 2 + p.offY, p.w, p.h });
+	}
+
+	// A panel a click can reach: a modal one, or an attached one whose window is open.
+	bool clickable(const Panel& p, Frame* f)
+	{
+		return f && ( p.window >= 0 ? !f->isDisabled() : p.modal );
 	}
 
 	// Rows encode their route the same way widgets do, with the row id after a second marker.
@@ -203,6 +295,7 @@ namespace
 	// Client -> host op on the ordered S.A.M channel (SAMNet, UiFirst block):
 	//   UiFirst+0  this player's panels  [u16 panels] then per panel: [str8 ns][str8 panel id]
 	//              [u16 text boxes] then per text box: [str8 widget id][str16 text so far]
+	//              last: [u32 which of the game's own windows are open] (SAMWindows::openHere)
 	// The WHOLE picture each time it changes, never a delta: a report from before a reconnect, or a
 	// panel closed by a new game, can then never leave the host believing something is open.
 	constexpr std::uint8_t OP_PANELS = SAMNet::Op::UiFirst + 0;
@@ -217,7 +310,7 @@ namespace
 
 	// Client: the report the host last got, and just its panel list. Both start as "no panels", so
 	// a client that never opens anything never sends a byte.
-	std::string emptyReport() { return std::string(2, '\0'); }
+	std::string emptyReport() { return std::string(6, '\0'); }
 	std::string s_lastReport = emptyReport();
 	std::string s_lastReportSet = emptyReport();
 	Uint32 s_lastReportTick = 0;
@@ -246,6 +339,9 @@ namespace
 				all.str16(SAMUi::inputText(p.ns, p.id, boxes[j]->id));
 			}
 		}
+		const std::uint32_t windows = SAMWindows::openHere(clientnum);
+		names.u32(windows);
+		all.u32(windows);
 		setKey = std::move(names.buf);
 		body = std::move(all.buf);
 	}
@@ -286,8 +382,10 @@ namespace
 				boxes[w] = r.str16();
 			}
 		}
+		const std::uint32_t windows = r.u32();
 		if ( !r.ok ) { return; }
 		s_remote[from] = std::move(fresh);
+		SAMWindows::reported(from, windows);
 	}
 
 	// Every machine, every game tick (only while scripts are loaded, in multiplayer).
@@ -297,14 +395,14 @@ namespace
 		// Host: a player who left takes their panels with them.
 		for ( int p = 1; p < MAXPLAYERS; ++p )
 		{
-			if ( client_disconnected[p] && !s_remote[p].open.empty() ) { s_remote[p].open.clear(); }
+			if ( client_disconnected[p] ) { s_remote[p].open.clear(); SAMWindows::forget(p); }
 		}
 	}
 
 	// Host: a client that just said hello starts from nothing; it reports what it has.
 	void uiHello(int p)
 	{
-		if ( p > 0 && p < MAXPLAYERS ) { s_remote[p].open.clear(); }
+		if ( p > 0 && p < MAXPLAYERS ) { s_remote[p].open.clear(); SAMWindows::forget(p); }
 	}
 
 	// A game ended: forget every copy, and what this client last reported.
@@ -325,6 +423,7 @@ namespace
 	SAMNet::TickHook s_uiTick(&uiTick);
 	SAMNet::HelloHook s_uiHello(&uiHello);
 	SAMNet::ClearHook s_uiClear(&uiClear);
+	SAMNet::ForgetHook s_uiForget([]() { s_lastReport.clear(); s_lastReportSet.clear(); });   // uiHello emptied the host's copy: report again
 	SAMNet::AllowEvent s_allowClick("ui.on_click");
 	SAMNet::AllowEvent s_allowRightClick("ui.on_right_click");
 	SAMNet::AllowEvent s_allowSelect("ui.on_select");
@@ -407,12 +506,21 @@ namespace
 		return ( keystatus[SDLK_LSHIFT] || keystatus[SDLK_RSHIFT] ) ? 1 : 0;
 	}
 
+	bool onPad(int me)
+	{
+		return inputs.hasController(me) && Input::inputs[me].input("MenuConfirm").isBindingUsingGamepad();
+	}
+
 	// THE ONE C CALLBACK every S.A.M button shares. It recovers the route from the button's
 	// name and hands it to the script runtimes, which dispatch ui.on_click to Lua and JS alike.
+	bool s_droppedOn = false;   // this press put an item down, so its release is not a click
+
 	void onSamButton(Button& b)
 	{
 		std::string ns, panel, id;
+		if ( s_droppedOn || inputs.getUIInteraction(localClicker())->selectedItem ) { return; }
 		if ( !parseWidgetName(b.getName() ? b.getName() : "", ns, panel, id) ) { return; }
+		if ( onPad(localClicker()) ) { Input::inputs[localClicker()].consumeBindingsSharedWithBinding("MenuConfirm"); }
 		fireUi("ui.on_click", ns, panel, id, "", shiftHeld());
 	}
 
@@ -420,27 +528,142 @@ namespace
 	// controller's alternate action on the one it has focused) is caught here, once a frame. It is
 	// its own event, ui.on_right_click: a mod that never asked for it sees nothing new. Only over a
 	// S.A.M button: anywhere else the input is left alone and reaches the game as it always did.
-	void rightClickSamButtons(Frame* r)
+	void rightClickSamButtons()
 	{
 		Input& in = Input::inputs[localClicker()];
 		for ( const auto& kv : s_panels )
 		{
 			const Panel& p = kv.second;
-			if ( !p.modal ) { continue; }
-			Frame* f = r->findFrame(panelFrameName(p.ns, p.id).c_str());
-			if ( !f ) { continue; }
+			Frame* f = frameOf(p);
+			if ( !clickable(p, f) ) { continue; }
 			for ( const UiWidget& w : p.widgets )
 			{
-				if ( w.kind != UiWidget::BUTTON && w.kind != UiWidget::ITEM ) { continue; }
+				if ( ( w.kind != UiWidget::BUTTON && w.kind != UiWidget::ITEM ) || w.off ) { continue; }
 				Button* b = f->findButton(widgetName(p.ns, p.id, w.id).c_str());
 				if ( !b ) { continue; }
 				const bool mouse = b->isHighlighted() && in.consumeBinaryToggle("MenuRightClick");
-				const bool pad = !mouse && b->isSelected() && in.consumeBinaryToggle("MenuAlt1");
+				const bool pad = !mouse && p.window < 0 && b->isSelected() && in.consumeBinaryToggle("MenuAlt1");
 				if ( mouse || pad )
 				{
 					fireUi("ui.on_right_click", p.ns, p.id, w.id, "", shiftHeld());
 					return;
 				}
+			}
+		}
+	}
+
+	// Tells every modal panel's mod that the player wants out. False with no such panel.
+	bool cancelModal()
+	{
+		// A handler may close panels (its own, or others), so walk the keys of a copy and look each
+		// panel up again before it hears about the press.
+		std::vector<std::pair<std::string, std::string>> modal;
+		for ( const auto& kv : s_panels )
+		{
+			if ( kv.second.modal ) { modal.emplace_back(kv.second.ns, kv.second.id); }
+		}
+		bool fired = false;
+		for ( const auto& nsId : modal )
+		{
+			if ( !s_panels.count(keyOf(nsId.first, nsId.second)) ) { continue; }
+			fireUi("ui.on_cancel", nsId.first, nsId.second, "", "");
+			fired = true;
+		}
+		return fired;
+	}
+
+	// ---- a modal panel and a controller ----
+	// As in the game's own windows: one thing has the focus, the D-pad or the left stick moves it, A presses it
+	// and B is Escape. The focus is kept by name, because a panel is rebuilt when its script changes it.
+	std::string s_padAt;
+	int s_padRow = 0;
+
+	bool padFocus(const Panel& p, const UiWidget& w)
+	{
+		return !s_padAt.empty() && !inputs.getVirtualMouse(localClicker())->draw_cursor && widgetName(p.ns, p.id, w.id) == s_padAt;
+	}
+
+	void usePad()
+	{
+		const int me = localClicker();
+		if ( !s_heldCursor || !onPad(me) ) { s_padAt.clear(); return; }
+		if ( gamePaused || players[me]->gui_mode != GUI_MODE_NONE ) { return; }
+		Input& in = Input::inputs[me];
+		if ( in.consumeBinaryToggle("MenuCancel") )
+		{
+			in.consumeBindingsSharedWithBinding("MenuCancel");
+			cancelModal();
+			return;
+		}
+
+		struct Spot { std::string name; SDL_Rect at; Button* button; Frame* list; };
+		std::vector<Spot> spots;
+		std::size_t now = 0;
+		bool kept = false;
+		for ( const auto& kv : s_panels )
+		{
+			const Panel& p = kv.second;
+			Frame* f = p.modal ? frameOf(p) : nullptr;
+			if ( !f ) { continue; }
+			for ( const UiWidget& w : p.widgets )
+			{
+				const std::string name = widgetName(p.ns, p.id, w.id);
+				const bool list = w.kind == UiWidget::LIST && !w.rows.empty();
+				Button* b = ( w.kind == UiWidget::BUTTON || w.kind == UiWidget::ITEM ) && !w.off ? f->findButton(name.c_str()) : nullptr;
+				Frame* l = list ? f->findFrame(name.c_str()) : nullptr;
+				if ( !b && !l ) { continue; }
+				if ( name == s_padAt ) { now = spots.size(); kept = true; }
+				spots.push_back({ name, b ? b->getAbsoluteSize() : l->getAbsoluteSize(), b, l });
+			}
+		}
+		if ( spots.empty() ) { s_padAt.clear(); return; }
+
+		auto pressed = [&in](const char* menu, const char* stick) { const bool a = in.consumeBinaryToggle(menu); return in.consumeBinaryToggle(stick) || a; };
+		const int dx = (int)pressed("MenuRight", "AltMenuRight") - (int)pressed("MenuLeft", "AltMenuLeft");
+		const int dy = (int)pressed("MenuDown", "AltMenuDown") - (int)pressed("MenuUp", "AltMenuUp");
+		if ( !kept ) { s_padRow = 0; }
+		if ( kept && ( dx || dy ) )
+		{
+			const Spot& from = spots[now];
+			const int row = from.list ? s_padRow + dy : -1;
+			if ( !dx && from.list && row >= 0 && row < (int)from.list->getEntries().size() ) { s_padRow = row; }
+			else
+			{
+				// The nearest one that way: how far off, and three times over how far to the side.
+				int best = 0;
+				std::size_t to = now;
+				const SDL_Rect a = from.at;
+				for ( std::size_t i = 0; i < spots.size(); ++i )
+				{
+					const SDL_Rect b = spots[i].at;
+					const int cx = ( b.x * 2 + b.w ) - ( a.x * 2 + a.w ), cy = ( b.y * 2 + b.h ) - ( a.y * 2 + a.h );
+					if ( i == now || ( dx ? cx * dx : cy * dy ) <= 0 ) { continue; }
+					const int gapX = std::max(0, std::max(b.x - a.x - a.w, a.x - b.x - b.w)), gapY = std::max(0, std::max(b.y - a.y - a.h, a.y - b.y - b.h));
+					const int far = ( dx ? gapX + 3 * gapY : gapY + 3 * gapX ) * 1000 + std::abs(dx ? cy : cx);
+					if ( to == now || far < best ) { best = far; to = i; }
+				}
+				if ( to != now ) { s_padRow = dy < 0 && spots[to].list ? (int)spots[to].list->getEntries().size() - 1 : 0; }
+				now = to;
+			}
+			playSound(495, 64);   // the game's own sound for it
+		}
+		if ( !kept || dx || dy ) { inputs.getVirtualMouse(me)->draw_cursor = false; }
+		const Spot& at = spots[now];
+		s_padAt = at.name;
+		Widget* focus = at.button ? static_cast<Widget*>(at.button) : at.list;
+		if ( !focus->isSelected() ) { focus->select(); }
+		for ( const Spot& s : spots )
+		{
+			if ( s.list ) { s.list->setSelectedEntryColor(&s == &at ? makeColor(96, 80, 48, 255) : 0); }
+		}
+		if ( at.list )
+		{
+			s_padRow = std::max(0, std::min(s_padRow, (int)at.list->getEntries().size() - 1));
+			at.list->setSelection(s_padRow);
+			if ( in.consumeBinaryToggle("MenuConfirm") )   // a button's is the engine's
+			{
+				in.consumeBindingsSharedWithBinding("MenuConfirm");
+				at.list->activateSelection();
 			}
 		}
 	}
@@ -463,20 +686,20 @@ namespace
 		if ( !mayShow ) { s_display.expanded = false; }
 		auto say = [](const std::string& s) { if ( SAMTest::active() && s != s_said ) { s_said = s; SAM_INFO(MOD, s); } };
 
-		const Panel* on = nullptr;
 		const UiWidget* slot = nullptr;
-		if ( mayShow && !gamePaused && players[player]->gui_mode == GUI_MODE_NONE )
+		SDL_Rect at{ 0, 0, 0, 0 };
+		if ( mayShow && !gamePaused )
 		{
 			for ( const auto& kv : s_panels )
 			{
 				const Panel& p = kv.second;
-				Frame* f = p.modal ? r->findFrame(panelFrameName(p.ns, p.id).c_str()) : nullptr;
-				if ( !f ) { continue; }
+				Frame* f = frameOf(p);
+				if ( !clickable(p, f) || ( p.window < 0 && players[player]->gui_mode != GUI_MODE_NONE ) ) { continue; }
 				for ( const UiWidget& w : p.widgets )
 				{
 					if ( w.kind != UiWidget::ITEM || itemIconPath(w.look).empty() ) { continue; }
 					Button* b = f->findButton(widgetName(p.ns, p.id, w.id).c_str());
-					if ( b && b->isHighlighted() ) { on = &p; slot = &w; }
+					if ( b && ( b->isHighlighted() || padFocus(p, w) ) ) { at = b->getAbsoluteSize(); slot = &w; }
 				}
 			}
 		}
@@ -503,8 +726,8 @@ namespace
 		s_tipShown = true;
 
 		Item item = itemFromLook(slot->look);
-		const int x = on->x + slot->x - players[player]->camera_virtualx1();
-		const int y = on->y + slot->y - players[player]->camera_virtualy1();
+		const int x = at.x - players[player]->camera_virtualx1();
+		const int y = at.y - players[player]->camera_virtualy1();
 		auto& hud = players[player]->hud;
 		auto& display = players[player]->inventoryUI.itemTooltipDisplay;
 		s_display.expandCurrent = s_display.expanded ? 1.0 : 0.0;   // open at once: only the inventory's box unfolds slowly
@@ -524,6 +747,99 @@ namespace
 				+ "\" tip " + rect(tip->getSize()) + " slot " + rect(SDL_Rect{ x, y, slot->w, slot->h })
 				+ " screen " + std::to_string(players[player]->camera_virtualWidth()) + "," + std::to_string(players[player]->camera_virtualHeight()));
 		}
+	}
+
+	// The game's own small box with words in it (what its sort button shows), over everything of ours.
+	// `text` "" hides it. (x, y) is the middle of its bottom edge, kept on the screen.
+	void noteBox(const char* name, const std::string& text, int x, int y)
+	{
+		Frame* r = root(!text.empty());
+		Frame* box = r ? r->findFrame(name) : nullptr;
+		if ( text.empty() ) { if ( box ) { box->setDisabled(true); } return; }
+		if ( !r ) { return; }
+		const auto& parts = Player::GUI_t::tooltipEffectBackgroundImages;
+		if ( !box )
+		{
+			box = r->addFrame(name);
+			if ( !box ) { return; }
+			box->setHollow(true);
+			const char* const files[] = { "TL", "TR", "T", "L", "R", "", "BL", "BR", "B" };   // the order of `parts`
+			for ( std::size_t i = 0; i < parts.size(); ++i )
+			{
+				const std::string path = *files[i] ? std::string("*#images/ui/CharSheet/HUD_CharSheet_Tooltip_") + files[i] + "_00.png" : "images/system/white.png";
+				box->addImage(SDL_Rect{ 0, 0, 6, 6 }, *files[i] ? 0xFFFFFFFF : makeColor(22, 24, 29, 255), path.c_str(), parts[i].c_str());
+			}
+			Player::GUI_t::imageSetWidthHeight9x9(box, parts);
+			Field* t = box->addField("text", 512);
+			t->setFont(kDefaultFont);
+			t->setColor(makeColor(188, 154, 114, 255));
+			t->setHJustify(Field::justify_t::CENTER);
+			t->setVJustify(Field::justify_t::TOP);
+		}
+		box->setDisabled(false);
+		box->bringToTop();
+		Field* t = box->findField("text");
+		if ( strcmp(t->getText(), text.c_str()) )
+		{
+			t->setText(text.c_str());
+			t->setSize(SDL_Rect{ 16, 8, 320, 400 });
+			t->reflowTextToFit(0);
+		}
+		int w = 0, h = 0;
+		if ( Font* f = Font::get(kDefaultFont) )
+		{
+			f->sizeText(t->getLongestLine().c_str(), &w, &h);
+			h = t->getNumTextLines() * f->height(true);
+		}
+		t->setSize(SDL_Rect{ 16, 8, w, h + 4 });
+		SDL_Rect at{ x - (w + 32) / 2, y - (h + 20), w + 32, h + 20 };
+		at.x = std::max(0, std::min(at.x, Frame::virtualScreenX - at.w));
+		at.y = std::max(0, std::min(at.y, Frame::virtualScreenY - at.h));
+		box->setSize(at);
+		Player::GUI_t::imageResizeToContainer9x9(box, SDL_Rect{ 0, 0, at.w, at.h }, parts);
+	}
+
+	const char* const kTipBox = "sam_ui_tip";
+	const char* const kNoteBox = "sam_ui_note";
+	bool s_buttonTip = false;
+
+	// The last widget `want` accepts whose button the mouse is over, on panels a click can reach.
+	const UiWidget* underMouse(bool (*want)(const UiWidget&), const Panel** on, SDL_Rect& at)
+	{
+		const UiWidget* found = nullptr;
+		const int me = localClicker();
+		const bool mouse = inputs.getVirtualMouse(me)->draw_cursor;
+		if ( gamePaused || ( !mouse && s_padAt.empty() ) ) { return nullptr; }
+		const int mx = inputs.getMouse(me, Inputs::X) * Frame::virtualScreenX / std::max(1, xres);
+		const int my = inputs.getMouse(me, Inputs::Y) * Frame::virtualScreenY / std::max(1, yres);
+		for ( const auto& kv : s_panels )
+		{
+			const Panel& p = kv.second;
+			for ( const UiWidget& w : p.widgets )
+			{
+				if ( !want(w) ) { continue; }
+				Frame* f = frameOf(p);
+				Button* b = clickable(p, f) ? f->findButton(widgetName(p.ns, p.id, w.id).c_str()) : nullptr;
+				if ( !b ) { continue; }
+				const SDL_Rect r = b->getAbsoluteSize();
+				if ( mouse ? mx < r.x || my < r.y || mx >= r.x + r.w || my >= r.y + r.h : !padFocus(p, w) ) { continue; }
+				found = &w;
+				at = r;
+				if ( on ) { *on = &p; }
+			}
+		}
+		return found;
+	}
+
+	// The words a mod gave the button under the mouse. A greyed-out button still has them: it can say why.
+	void showButtonTip()
+	{
+		std::string text;
+		SDL_Rect at{ 0, 0, 0, 0 };
+		if ( const UiWidget* w = underMouse([](const UiWidget& w) { return !w.tip.empty(); }, nullptr, at) ) { text = w->tip; }
+		if ( text.empty() && !s_buttonTip ) { return; }
+		s_buttonTip = !text.empty();
+		noteBox(kTipBox, text, at.x + at.w / 2, at.y - 4);
 	}
 
 	// A row in a mod list was clicked.
@@ -584,7 +900,40 @@ namespace
 			b->setFont((v.font.empty() ? (p.font.empty() ? std::string(kDefaultFont) : p.font) : v.font).c_str());
 			b->setText(v.text.c_str());
 			b->setTextColor(v.color);
-			b->setTextHighlightColor(makeColor(255, 255, 255, 255));
+			b->setTextHighlightColor(v.off ? v.color : makeColor(255, 255, 255, 255));
+			if ( p.window >= 0 )
+			{
+				// As the game's own sort button: the mouse only, and no key pictures over it.
+				b->setHideGlyphs(true);
+				b->setHideKeyboardGlyphs(true);
+				b->setHideSelectors(true);
+				b->setMenuConfirmControlType(0);
+				b->setTickCallback([](Widget& w) {
+					const int me = w.getOwner();
+					if ( w.isSelected() && ( players[me]->shootmode || !inputs.getVirtualMouse(me)->draw_cursor ) ) { w.deselect(); }
+				});
+			}
+			b->setDisabled(v.off);
+			const bool styled = !v.path.empty() || v.back || v.off;
+			if ( styled || b->getColor() )   // the second: a style that was taken away again
+			{
+				b->setBackground(v.path.c_str());
+				b->setBackgroundHighlighted(v.hover.c_str());
+				b->setBackgroundActivated(v.pressed.c_str());
+				// a picture is drawn as it is; a plain button keeps the game's own colour (none) unless told
+				Uint32 c = v.back ? v.back : v.path.empty() ? 0 : 0xFFFFFFFF;
+				if ( v.off && c )
+				{
+					Uint8 r, g, bl, a;
+					getColor(c, &r, &g, &bl, &a);
+					c = makeColor(r / 2, g / 2, bl / 2, a * 3 / 4);
+				}
+				b->setColor(c);
+				Uint8 r, g, bl, a;
+				getColor(c, &r, &g, &bl, &a);
+				// under the mouse: its own picture as it is, else the same one a little warmer
+				b->setHighlightColor(!v.hover.empty() || !c ? c : makeColor(r, g * 9 / 10, bl * 7 / 10, a));
+			}
 			return;
 		}
 
@@ -667,6 +1016,7 @@ namespace
 			lf->setHollow(false);
 			lf->setClickable(true);
 			lf->setScrollBarsEnabled(true);
+			lf->setMenuConfirmControlType(0);   // usePad answers a controller here
 
 			// Rebuild the rows wholesale. A list is redrawn on every keystroke of a search
 			// box, so this path has to be simple more than it has to be clever.
@@ -740,8 +1090,10 @@ namespace
 	}
 
 	// Build (or rebuild) one panel's Frame from its retained description.
-	Frame* paintPanel(Frame* r, const Panel& p)
+	Frame* paintPanel(const Panel& p)
 	{
+		Frame* r = hostOf(p, true);
+		if ( !r ) { return nullptr; }   // ensure() paints it when there is somewhere to
 		const std::string fn = panelFrameName(p.ns, p.id);
 		Frame* f = r->findFrame(fn.c_str());
 		if ( !f )
@@ -751,11 +1103,12 @@ namespace
 		}
 		f->setSize(SDL_Rect{ p.x, p.y, p.w, p.h });
 		f->setActualSize(SDL_Rect{ 0, 0, p.w, p.h });
-		f->setColor(p.bg ? p.bg : makeColor(18, 16, 14, 236));
+		const bool attached = p.window >= 0;   // part of the game's window: nothing of its own shows unless asked for
+		f->setColor(p.bg ? p.bg : attached ? 0 : makeColor(18, 16, 14, 236));
 		f->setBorderColor(p.border ? p.border : makeColor(160, 132, 74, 255));
-		f->setBorder(p.borderWidth >= 0 ? p.borderWidth : 2);
+		f->setBorder(p.borderWidth >= 0 ? p.borderWidth : attached ? 0 : 2);
 		// This is the whole point of the module: a panel is NOT hollow, so it receives input.
-		f->setHollow(false);
+		f->setHollow(attached && !p.bg);
 		f->setClickable(true);
 
 		if ( !p.title.empty() )
@@ -778,6 +1131,7 @@ namespace
 			}
 		}
 		for ( const UiWidget& v : p.widgets ) { paintWidget(f, p, v); }
+		if ( attached ) { placeAttached(p, f); }
 		return f;
 	}
 
@@ -816,10 +1170,7 @@ namespace
 		// left a 'label' that still ate the keyboard. A full repaint recreates by kind.
 		if ( kindChanged ) { s_dirty.insert(keyOf(ns, panelId)); return true; }
 		if ( deferRepaint(ns, panelId) ) { return true; }   // repainted next frame
-		Frame* r = root(true);
-		if ( !r ) { return true; }   // recorded; ensure() paints it when the UI exists
-		Frame* pf = paintPanel(r, *p);
-		if ( pf ) { paintWidget(pf, *p, v); }
+		if ( Frame* pf = paintPanel(*p) ) { paintWidget(pf, *p, v); }   // else recorded; ensure() paints it when the UI exists
 		return true;
 	}
 #endif
@@ -841,7 +1192,7 @@ bool SAMUi::open(const std::string& ns, const std::string& id,
 	Panel& p = s_panels[keyOf(ns, id)];
 	const bool isNew = p.id.empty();
 	p.ns = ns; p.id = id; p.title = title;
-	p.x = x; p.y = y; p.w = w; p.h = h; p.modal = modal;
+	p.x = x; p.y = y; p.w = w; p.h = h; p.modal = modal && p.window < 0;
 	if ( isNew ) { p.widgets.clear(); }
 
 	// Panel coordinates are VIRTUAL screen units, not the player's device resolution:
@@ -861,7 +1212,7 @@ bool SAMUi::open(const std::string& ns, const std::string& id,
 	}
 
 	if ( deferRepaint(ns, id) ) { return true; }   // repainted next frame by ensure()
-	if ( Frame* r = root(true) ) { paintPanel(r, p); }
+	paintPanel(p);
 	SAM_INFO(MOD, "[" + ns + "] opened panel '" + id + "' " + std::to_string(w) + "x"
 		+ std::to_string(h) + " at (" + std::to_string(x) + "," + std::to_string(y) + ")"
 		+ (modal ? " (modal)" : ""));
@@ -877,11 +1228,7 @@ bool SAMUi::close(const std::string& ns, const std::string& id)
 #else
 	auto it = s_panels.find(keyOf(ns, id));
 	if ( it == s_panels.end() ) { return false; }
-	if ( Frame* r = root(false) )
-	{
-		const std::string fn = panelFrameName(ns, id);
-		if ( Frame* f = r->findFrame(fn.c_str()) ) { f->removeSelf(); }
-	}
+	removeFrames(it->second);
 	s_panels.erase(it);
 	return true;
 #endif
@@ -894,11 +1241,7 @@ void SAMUi::closeNamespace(const std::string& ns)
 	for ( auto it = s_panels.begin(); it != s_panels.end(); )
 	{
 		if ( it->first.compare(0, prefix.size(), prefix) != 0 ) { ++it; continue; }
-		if ( Frame* r = root(false) )
-		{
-			const std::string fn = panelFrameName(it->second.ns, it->second.id);
-			if ( Frame* f = r->findFrame(fn.c_str()) ) { f->removeSelf(); }
-		}
+		removeFrames(it->second);
 		it = s_panels.erase(it);
 	}
 #else
@@ -911,7 +1254,7 @@ void SAMUi::closeAll()
 	const bool had = !s_panels.empty();
 	s_panels.clear();
 #ifdef SAM_UI_HAVE_ENGINE
-	if ( Frame* r = root(false) ) { r->removeSelf(); }
+	for ( Frame* r : { root(false), inventoryRoot(false) } ) { if ( r ) { r->removeSelf(); } }
 #endif
 	if ( had ) { SAM_INFO(MOD, "Closed every mod panel."); }
 }
@@ -972,12 +1315,8 @@ bool SAMUi::clearWidgets(const std::string& ns, const std::string& id)
 	// Drop and rebuild the Frame: removing individual children one kind at a time is fiddly
 	// and this is the path a search box takes on every keystroke, so it must be simple.
 	if ( deferRepaint(ns, id) ) { return true; }   // repainted next frame by ensure()
-	if ( Frame* r = root(false) )
-	{
-		const std::string fn = panelFrameName(ns, id);
-		if ( Frame* f = r->findFrame(fn.c_str()) ) { f->removeSelf(); }
-		paintPanel(r, *p);
-	}
+	removeFrames(*p);
+	paintPanel(*p);
 	return true;
 #endif
 }
@@ -1007,7 +1346,123 @@ bool SAMUi::button(const std::string& ns, const std::string& panel, const std::s
 	UiWidget v; v.kind = UiWidget::BUTTON; v.id = id;
 	v.x = x; v.y = y; v.w = w; v.h = h; v.text = text;
 	v.color = makeColor(214, 184, 116, 255);
+	// Keep the style, as itemButton does, so changing the words does not lose the picture.
+	if ( Panel* p = find(ns, panel) )
+	{
+		for ( const UiWidget& e : p->widgets )
+		{
+			if ( e.id != id || e.kind != UiWidget::BUTTON ) { continue; }
+			v.path = e.path; v.hover = e.hover; v.pressed = e.pressed; v.tip = e.tip;
+			v.back = e.back; v.color = e.color; v.off = e.off; v.font = e.font;
+			break;
+		}
+	}
 	return setWidget(ns, panel, v);
+#endif
+}
+
+bool SAMUi::buttonStyle(const std::string& ns, const std::string& panel, const std::string& id,
+	const SamValue& opts, std::string& why)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)ns; (void)panel; (void)id; (void)opts; (void)why;
+	return false;
+#else
+	Panel* p = find(ns, panel);
+	const UiWidget* was = nullptr;
+	if ( p ) { for ( const UiWidget& e : p->widgets ) { if ( e.id == id && e.kind == UiWidget::BUTTON ) { was = &e; } } }
+	if ( !was ) { why = p ? "the panel has no button '" + id + "'." : "the panel '" + panel + "' is not open."; return false; }
+	if ( !opts.isNil() && !opts.isMap() ) { why = "the style must be a table of options."; return false; }
+	UiWidget v = *was;
+	v.path = v.hover = v.pressed = v.tip = "";
+	v.back = 0;
+	v.off = false;
+	v.color = makeColor(214, 184, 116, 255);
+	for ( const auto& kv : opts.map )
+	{
+		std::string key = kv.first;
+		for ( char& c : key ) { c = (char)tolower((unsigned char)c); }
+		const SamValue& o = kv.second;
+		if ( o.isNil() ) { continue; }
+		std::string* const picture = key == "image" ? &v.path : key == "hover" ? &v.hover : key == "pressed" ? &v.pressed : nullptr;
+		if ( picture || key == "tip" )
+		{
+			if ( o.type != SamValue::Type::Str ) { why = key + " must be a string."; return false; }
+			if ( !picture ) { v.tip = o.s; continue; }
+			*picture = SAMImages::resolve(ns, o.s);
+			if ( picture->empty() ) { why = "the picture '" + o.s + "' was not found."; return false; }
+		}
+		else if ( key == "color" || key == "text_color" )
+		{
+			if ( !o.isNumber() ) { why = key + " must be a colour (0xRRGGBBAA)."; return false; }
+			const unsigned long long c = (unsigned long long)opts.whole(kv.first, 0);
+			(key == "color" ? v.back : v.color) = makeColor((Uint8)(c >> 24), (Uint8)(c >> 16), (Uint8)(c >> 8), (Uint8)c);
+		}
+		else if ( key == "disabled" )
+		{
+			if ( o.type != SamValue::Type::Bool ) { why = "disabled must be true or false."; return false; }
+			v.off = o.b;
+		}
+		else { why = "there is no option '" + kv.first + "'; those are image, hover, pressed, color, text_color, disabled and tip."; return false; }
+	}
+	return setWidget(ns, panel, v);
+#endif
+}
+
+bool SAMUi::attach(const std::string& ns, const std::string& panel, const std::string& window,
+	const std::string& corner, int x, int y, std::string& why)
+{
+#ifndef SAM_UI_HAVE_ENGINE
+	(void)ns; (void)panel; (void)window; (void)corner; (void)x; (void)y; (void)why;
+	return false;
+#else
+	Panel* p = find(ns, panel);
+	if ( !p ) { why = "the panel '" + panel + "' is not open. Call sam_ui_open first."; return false; }
+	const int win = window.empty() ? -1 : SAMWindows::find(window);
+	if ( win < 0 && !window.empty() ) { why = "the game has no window '" + window + "'; those are " + SAMWindows::names() + "."; return false; }
+	const std::string at = corner.empty() ? "topleft" : corner;
+	static const std::map<std::string, std::pair<int, int>> corners = {
+		{ "topleft", { 0, 0 } }, { "top", { 1, 0 } }, { "topright", { 2, 0 } }, { "left", { 0, 1 } }, { "center", { 1, 1 } },
+		{ "right", { 2, 1 } }, { "bottomleft", { 0, 2 } }, { "bottom", { 1, 2 } }, { "bottomright", { 2, 2 } } };
+	const auto c = corners.find(at);
+	if ( c == corners.end() ) { why = "there is no corner '" + at + "'; those are topleft, top, topright, left, center, right, bottomleft, bottom and bottomright."; return false; }
+	const bool moves = ( win < 0 ) != ( p->window < 0 ) || SAMWindows::inInventory(win) != SAMWindows::inInventory(p->window);
+	if ( moves && !s_inDispatch ) { removeFrames(*p); }
+	p->window = win;
+	p->cornerX = c->second.first; p->cornerY = c->second.second;
+	p->offX = x; p->offY = y;
+	if ( win >= 0 ) { p->modal = false; }   // its window frees the mouse; a hidden modal panel would keep it for good
+	if ( deferRepaint(ns, panel) ) { return true; }
+	paintPanel(*p);
+	return true;
+#endif
+}
+
+bool SAMUi::takeDrop(int player, std::string& ns, std::string& panel, std::string& id)
+{
+#ifdef SAM_UI_HAVE_ENGINE
+	const Panel* p = nullptr;
+	SDL_Rect at{ 0, 0, 0, 0 };
+	const UiWidget* w = s_panels.empty() || player != localClicker() ? nullptr
+		: underMouse([](const UiWidget& w) { return ( w.kind == UiWidget::BUTTON || w.kind == UiWidget::ITEM ) && !w.off; }, &p, at);
+	if ( !w ) { return false; }
+	ns = p->ns;
+	panel = p->id;
+	id = w->id;
+	s_droppedOn = true;
+	return true;
+#else
+	(void)player; (void)ns; (void)panel; (void)id;
+	return false;
+#endif
+}
+
+void SAMUi::note(const std::string& text)
+{
+#ifdef SAM_UI_HAVE_ENGINE
+	noteBox(kNoteBox, text, Frame::virtualScreenX / 2, 96);
+#else
+	(void)text;
 #endif
 }
 
@@ -1187,13 +1642,7 @@ bool SAMUi::listAdd(const std::string& ns, const std::string& panel, const std::
 		// that was clicked. Rebuilding the list here freed it under the engine's feet -- a
 		// ui.on_select handler that refills its own list is the ordinary case. Defer.
 		if ( deferRepaint(ns, panel) ) { return true; }
-		if ( Frame* rt = root(false) )
-		{
-			if ( Frame* pf = rt->findFrame(panelFrameName(ns, panel).c_str()) )
-			{
-				paintWidget(pf, *p, v);
-			}
-		}
+		if ( Frame* pf = frameOf(*p) ) { paintWidget(pf, *p, v); }
 		return true;
 	}
 	SAM_WARN(MOD, "[" + ns + "] sam_ui_list_add: no list '" + id + "' on panel '" + panel + "'.");
@@ -1218,13 +1667,7 @@ bool SAMUi::listClear(const std::string& ns, const std::string& panel, const std
 		// that was clicked. Rebuilding the list here freed it under the engine's feet -- a
 		// ui.on_select handler that refills its own list is the ordinary case. Defer.
 		if ( deferRepaint(ns, panel) ) { return true; }
-		if ( Frame* rt = root(false) )
-		{
-			if ( Frame* pf = rt->findFrame(panelFrameName(ns, panel).c_str()) )
-			{
-				paintWidget(pf, *p, v);
-			}
-		}
+		if ( Frame* pf = frameOf(*p) ) { paintWidget(pf, *p, v); }
 		return true;
 	}
 	return false;
@@ -1253,17 +1696,10 @@ std::string SAMUi::inputText(const std::string& ns, const std::string& panel, co
 #else
 	// Read the live Field rather than the retained copy: the player has been typing into the
 	// widget, and the description only holds what the SCRIPT last set.
-	if ( Frame* rt = root(false) )
-	{
-		if ( Frame* pf = rt->findFrame(panelFrameName(ns, panel).c_str()) )
-		{
-			if ( Field* f = pf->findField(widgetName(ns, panel, id).c_str()) )
-			{
-				return f->getText() ? f->getText() : "";
-			}
-		}
-	}
-	return "";
+	const Panel* p = find(ns, panel);
+	Frame* pf = p ? frameOf(*p) : nullptr;
+	Field* f = pf ? pf->findField(widgetName(ns, panel, id).c_str()) : nullptr;
+	return f && f->getText() ? f->getText() : "";
 #endif
 }
 
@@ -1280,7 +1716,7 @@ bool SAMUi::panelStyle(const std::string& ns, const std::string& panel,
 	if ( border ) { p->border = border; }
 	if ( borderWidth >= 0 ) { p->borderWidth = borderWidth; }
 	if ( deferRepaint(ns, panel) ) { return true; }   // repainted next frame by ensure()
-	if ( Frame* r = root(false) ) { paintPanel(r, *p); }
+	paintPanel(*p);
 	return true;
 #endif
 }
@@ -1308,11 +1744,8 @@ bool SAMUi::font(const std::string& ns, const std::string& panel, const std::str
 	}
 	// Drop and rebuild: a font change moves every metric on the panel.
 	if ( deferRepaint(ns, panel) ) { return true; }   // repainted next frame by ensure()
-	if ( Frame* r = root(false) )
-	{
-		if ( Frame* f = r->findFrame(panelFrameName(ns, panel).c_str()) ) { f->removeSelf(); }
-		paintPanel(r, *p);
-	}
+	removeFrames(*p);
+	paintPanel(*p);
 	return true;
 #endif
 }
@@ -1330,10 +1763,7 @@ bool SAMUi::listRowHeight(const std::string& ns, const std::string& panel,
 	{
 		if ( v.id != id || v.kind != UiWidget::LIST ) { continue; }
 		v.rowHeight = px > 0 ? px : 0;
-		if ( Frame* r = root(false) )
-		{
-			if ( Frame* pf = r->findFrame(panelFrameName(ns, panel).c_str()) ) { paintWidget(pf, *p, v); }
-		}
+		if ( Frame* pf = frameOf(*p) ) { paintWidget(pf, *p, v); }
 		return true;
 	}
 	return false;
@@ -1362,16 +1792,14 @@ bool SAMUi::keyboardCaptured()
 	return false;
 #else
 	if ( s_panels.empty() ) { return false; }   // free in vanilla and for most mods
-	Frame* rt = root(false);
-	if ( !rt ) { return false; }
 	for ( const auto& kv : s_panels )
 	{
 		const Panel& p = kv.second;
-		Frame* pf = rt->findFrame(panelFrameName(p.ns, p.id).c_str());
-		if ( !pf ) { continue; }
 		for ( const UiWidget& v : p.widgets )
 		{
 			if ( v.kind != UiWidget::INPUT ) { continue; }
+			Frame* pf = frameOf(p);
+			if ( !pf ) { break; }
 			Field* f = pf->findField(widgetName(p.ns, p.id, v.id).c_str());
 			if ( f && f->isActivated() ) { return true; }
 		}
@@ -1447,49 +1875,49 @@ void SAMUi::ensure()
 		}
 		if ( wantCursor )
 		{
-			if ( Frame* r = root(false) ) { rightClickSamButtons(r); }
+			rightClickSamButtons();
 		}
 	}
+	if ( s_droppedOn && !mousestatus[SDL_BUTTON_LEFT] ) { s_droppedOn = false; }
+	SAMWindows::step();
+	SAMPick::step();
 
 	// Repaint anything a script changed while we were inside its own event handler. Doing it
 	// here rather than there is what keeps the engine's widget processing off our backs.
 	if ( !s_dirty.empty() )
 	{
-		if ( Frame* r = root(false) )
+		for ( const std::string& k : s_dirty )
 		{
-			for ( const std::string& k : s_dirty )
+			auto it = s_panels.find(k);
+			if ( it == s_panels.end() ) { continue; }   // closed since
+			const Panel& dp = it->second;
+			// The rebuild below destroys every widget on the panel, including a text box
+			// the player is halfway through typing into. Carry the live text and the
+			// keyboard focus across, or a script that updates one label wipes the
+			// player's input and hands their keystrokes back to the game's bindings.
+			struct LiveInput { std::string name; std::string text; bool active; };
+			std::vector<LiveInput> live;
+			if ( Frame* f = frameOf(dp) )
 			{
-				auto it = s_panels.find(k);
-				if ( it == s_panels.end() ) { continue; }   // closed since
-				const Panel& dp = it->second;
-				// The rebuild below destroys every widget on the panel, including a text box
-				// the player is halfway through typing into. Carry the live text and the
-				// keyboard focus across, or a script that updates one label wipes the
-				// player's input and hands their keystrokes back to the game's bindings.
-				struct LiveInput { std::string name; std::string text; bool active; };
-				std::vector<LiveInput> live;
-				if ( Frame* f = r->findFrame(panelFrameName(dp.ns, dp.id).c_str()) )
+				for ( const UiWidget& w : dp.widgets )
 				{
-					for ( const UiWidget& w : dp.widgets )
+					if ( w.kind != UiWidget::INPUT ) { continue; }
+					const std::string wn = widgetName(dp.ns, dp.id, w.id);
+					if ( Field* fld = f->findField(wn.c_str()) )
 					{
-						if ( w.kind != UiWidget::INPUT ) { continue; }
-						const std::string wn = widgetName(dp.ns, dp.id, w.id);
-						if ( Field* fld = f->findField(wn.c_str()) )
-						{
-							live.push_back({ wn, fld->getText() ? fld->getText() : "", fld->isActivated() });
-						}
+						live.push_back({ wn, fld->getText() ? fld->getText() : "", fld->isActivated() });
 					}
-					f->removeSelf();
 				}
-				if ( Frame* nf = paintPanel(r, dp) )
+			}
+			removeFrames(dp);
+			if ( Frame* nf = paintPanel(dp) )
+			{
+				for ( const LiveInput& li : live )
 				{
-					for ( const LiveInput& li : live )
+					if ( Field* fld = nf->findField(li.name.c_str()) )
 					{
-						if ( Field* fld = nf->findField(li.name.c_str()) )
-						{
-							fld->setText(li.text.c_str());
-							if ( li.active ) { fld->activate(); }
-						}
+						fld->setText(li.text.c_str());
+						if ( li.active ) { fld->activate(); }
 					}
 				}
 			}
@@ -1497,19 +1925,25 @@ void SAMUi::ensure()
 		s_dirty.clear();
 	}
 
-	// After the repaint, which would lay a rebuilt panel over the box.
-	if ( s_heldCursor || s_tipShown ) { showItemTip(root(false), s_heldCursor); }
+	// A floor change deletes the engine's whole widget tree, and every panel is put back exactly as the
+	// script left it -- same reasoning as SAMHud::ensure. Attached ones follow their windows.
+	bool attached = false;
+	for ( const auto& kv : s_panels )
+	{
+		const Panel& p = kv.second;
+		Frame* f = frameOf(p);
+		if ( !f ) { f = paintPanel(p); }
+		else if ( p.window >= 0 ) { placeAttached(p, f); }
+		attached |= p.window >= 0 && f && !f->isDisabled();
+	}
+	if ( attached && !s_heldCursor ) { rightClickSamButtons(); }   // a modal panel's were looked at above
 
-	// The vanilla path and the common modded one: one empty() test, no engine state touched.
-	if ( s_panels.empty() ) { return; }
-	if ( !gui ) { return; }
-	if ( gui->findFrame(kRoot) ) { return; }
-	// The engine rebuilt the widget tree underneath us. Put every panel back exactly as the
-	// script left it -- same reasoning as SAMHud::ensure.
-	Frame* r = root(true);
-	if ( !r ) { return; }
-	for ( const auto& kv : s_panels ) { paintPanel(r, kv.second); }
-	SAM_DEBUG(MOD, "Rebuilt " + std::to_string(s_panels.size()) + " mod panel(s) after a UI reset.");
+	usePad();
+
+	// After the panels, which would lie over the box.
+	const bool clicks = s_heldCursor || attached;
+	if ( clicks || s_tipShown ) { showItemTip(root(clicks), clicks); }
+	if ( clicks || s_buttonTip ) { showButtonTip(); }
 #endif
 }
 
@@ -1531,21 +1965,7 @@ bool SAMUi::takeEscape(int player)
 #else
 	if ( s_panels.empty() ) { return false; }   // the vanilla path: one test
 	if ( intro || player != keyboardPlayer() ) { return false; }
-	// A handler may close panels (its own, or others), so walk the keys of a copy and look each
-	// panel up again before it hears about the press.
-	std::vector<std::pair<std::string, std::string>> modal;
-	for ( const auto& kv : s_panels )
-	{
-		if ( kv.second.modal ) { modal.emplace_back(kv.second.ns, kv.second.id); }
-	}
-	bool fired = false;
-	for ( const auto& nsId : modal )
-	{
-		if ( !s_panels.count(keyOf(nsId.first, nsId.second)) ) { continue; }
-		fireUi("ui.on_cancel", nsId.first, nsId.second, "", "");
-		fired = true;
-	}
-	return fired;
+	return cancelModal();
 #endif
 }
 

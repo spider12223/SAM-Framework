@@ -22,7 +22,10 @@ ESCAPE=""
 ORDERS=""
 RELOAD=""
 CONTINUE=""
+COROUTINES=""
 HOST=""
+FAST=""
+RECORD=""
 JOIN=""
 TIMEOUT="180"
 SIZE="640x480"
@@ -45,8 +48,11 @@ usage() {
 	echo "                     (e.g. 300,400,500,600), for a test of ui.on_cancel"
 	echo "  --reload <tick>    on this game tick, leave the game and continue it from its save"
 	echo "  --continue         start from the save the last run left, not from a new character"
+	echo "  --coroutines       give Lua its coroutine library, for the test's own code only (players' games never do)"
 	echo "  --orders <list>    orders to every party member, <tick>:wait, move, attack or follow"
 	echo "                     (e.g. 100:wait,300:follow), ticks counted as for --escape"
+	echo "  --fast <n>         play up to n times faster than real time (not for a test that reads the clock)"
+	echo "  --record <name>    film the run (tools/record_mod.mjs does the rest and calls this)"
 	echo "  --host <port>      one half of a two-machine test: host a LAN game on this port and wait for"
 	echo "  --join <addr:port> the other half: join it. Run each from its own game folder."
 	echo "  --timeout <s>      watchdog, default 180. 0 disables it (do not, unattended)."
@@ -67,7 +73,10 @@ while [ $# -gt 0 ]; do
 		--escape)   ESCAPE="$2"; shift 2;;
 		--reload)   RELOAD="$2"; shift 2;;
 		--continue) CONTINUE=1; shift;;
+		--coroutines) COROUTINES=1; shift;;
 		--orders)   ORDERS="$2"; shift 2;;
+		--fast)     FAST="$2"; shift 2;;
+		--record)   RECORD="$2"; shift 2;;
 		--host)     HOST="$2"; shift 2;;
 		--join)     JOIN="$2"; shift 2;;
 		--timeout)  TIMEOUT="$2"; shift 2;;
@@ -108,9 +117,12 @@ ARGS=(-samtest="$MODS" -samtesttimeout="$TIMEOUT" -windowed -size="$SIZE")
 [ -n "$ESCAPE" ] && ARGS+=(-samtestescape="$ESCAPE")
 [ -n "$RELOAD" ] && ARGS+=(-samtestreload="$RELOAD")
 [ -n "$CONTINUE" ] && ARGS+=(-samtestcontinue)
+[ -n "$COROUTINES" ] && ARGS+=(-samtestcoroutines)
 [ -n "$ORDERS" ] && ARGS+=(-samtestorders="$ORDERS")
 [ -n "$HOST" ] && ARGS+=(-samtesthost="$HOST")
 [ -n "$JOIN" ] && ARGS+=(-samtestjoin="$JOIN")
+[ -n "$FAST" ] && ARGS+=(-samtestfast="$FAST")
+[ -n "$RECORD" ] && ARGS+=(-samtestrecord="$RECORD")
 
 echo "running $MODS (timeout ${TIMEOUT}s)..."
 started=$(date +%s)

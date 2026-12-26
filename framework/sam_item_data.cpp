@@ -13,6 +13,8 @@
 
 #include "sam_item_data.hpp"
 #include "nlohmann/json.hpp"   // before Barony's headers: they redefine snprintf
+#include "sam_catalog.hpp"
+#include "sam_images.hpp"
 #include "sam_logger.hpp"
 #include "sam_mp_inventory.hpp"
 #include "sam_net.hpp"
@@ -24,6 +26,7 @@
 #include "items.hpp"
 #include "net.hpp"
 #include "player.hpp"
+#include "ui/Image.hpp"
 
 #include <map>
 #include <random>
@@ -34,8 +37,10 @@ namespace
 {
 	constexpr std::uint8_t OP_LOOK = SAMNet::Op::InventoryFirst + 1;
 	constexpr std::uint8_t OP_DATA = SAMNet::Op::InventoryFirst + 2;
+	constexpr std::uint8_t OP_KIND = SAMNet::Op::InventoryFirst + 4;
 	constexpr std::size_t MAX_NAME = 64;
-	constexpr std::size_t MAX_ITEM_BYTES = 1024;   // it all travels online and into the save
+	constexpr std::size_t MAX_ITEM_BYTES = 2048;   // it all travels online and into the save
+	constexpr std::size_t MAX_ROWS = 8, MAX_ROW = 120, MAX_LABEL = 32;
 
 	const char* const CUSTOM_KEY = "sam:custom";   // sam_customize_item keeps its own here, as data like any other
 
@@ -44,6 +49,10 @@ namespace
 	// again; prune at the floor change if a mod ever writes on arrows by the thousand.
 	std::unordered_map<std::uint32_t, Data> s_data;
 	std::unordered_map<std::uint32_t, SAMItemData::Custom> s_custom;   // CUSTOM_KEY of the above, read once
+
+	std::vector<std::pair<std::string, std::string>> s_kindJson;   // sam_customize_item with a name, in the order said
+	std::unordered_map<int, SAMItemData::Custom> s_kinds;          // the above by item type
+	std::uint32_t s_revision = 0;
 
 	// Host: a number on its way to a joiner's item, until their backpack report shows it.
 	struct Pending { std::uint32_t number; Uint32 tick; };
@@ -58,18 +67,44 @@ namespace
 		return j;
 	}
 
-	void put(std::uint32_t number, const Data& d)
+	// Written by customJson() below, but it may come from another machine or a save file: every type is checked again.
+	SAMItemData::Custom readCustom(const nlohmann::json& j)
 	{
-		s_custom.erase(number);
-		if ( d.empty() ) { s_data.erase(number); return; }
-		s_data[number] = d;
-		const auto it = d.find(CUSTOM_KEY);
-		if ( it == d.end() ) { return; }
-		const nlohmann::json j = nlohmann::json::parse(it->second, nullptr, false);
-		if ( !j.is_object() ) { return; }
-		// From another machine or a save file: every type is checked again.
 		SAMItemData::Custom c;
-		if ( j.contains("name") && j["name"].is_string() ) { c.name = j["name"].get<std::string>().substr(0, MAX_NAME); }
+		auto text = [](const nlohmann::json& o, const char* key, std::size_t max) {
+			return o.contains(key) && o[key].is_string() ? o[key].get<std::string>().substr(0, max) : std::string();
+		};
+		auto number = [](const nlohmann::json& o, const char* key) {
+			return o.contains(key) && o[key].is_number_unsigned() ? (std::uint32_t)o[key].get<std::uint64_t>() : 0u;
+		};
+		auto color = [&number](const nlohmann::json& o, const char* key) {
+			const std::uint32_t n = number(o, key);
+			return n ? (std::uint32_t)makeColor((Uint8)(n >> 24), (Uint8)(n >> 16), (Uint8)(n >> 8), (Uint8)n) : 0u;
+		};
+		const std::string mod = text(j, "mod", 64);
+		auto picture = [&](const nlohmann::json& o, const char* key) {
+			const std::string p = text(o, key, 256);
+			return p.empty() ? p : SAMImages::resolve(mod, p);   // "" with a warning when this machine has none
+		};
+		c.name = text(j, "name", MAX_NAME);
+		c.nameColor = color(j, "name_color");
+		c.label = text(j, "label", MAX_LABEL);
+		c.labelColor = color(j, "label_color");
+		c.icon = picture(j, "icon");
+		c.badge = picture(j, "badge");
+		c.framePaint = number(j, "frame");
+		c.framePicture = picture(j, "frame");
+		if ( j.contains("rows") && j["rows"].is_array() )
+		{
+			for ( const auto& r : j["rows"] )
+			{
+				if ( r.is_object() && c.rows.size() < MAX_ROWS ) { c.rows.push_back({ picture(r, "icon"), text(r, "text", MAX_ROW), color(r, "color") }); }
+			}
+		}
+		if ( j.contains("actions") && j["actions"].is_array() )
+		{
+			for ( const auto& a : j["actions"] ) { if ( a.is_string() ) { c.actions.push_back(a.get<std::string>().substr(0, 31)); } }
+		}
 		if ( j.contains("tooltip") && j["tooltip"].is_array() )
 		{
 			for ( const auto& line : j["tooltip"] )
@@ -79,7 +114,68 @@ namespace
 		}
 		if ( j.contains("weight") && j["weight"].is_number() ) { c.weight = std::min(100.0, std::max(0.0, j["weight"].get<double>())); }
 		if ( j.contains("unbreakable") && j["unbreakable"].is_boolean() ) { c.unbreakable = j["unbreakable"].get<bool>(); }
-		s_custom[number] = c;
+		return c;
+	}
+
+	void put(std::uint32_t number, const Data& d)
+	{
+		++s_revision;
+		s_custom.erase(number);
+		if ( d.empty() ) { s_data.erase(number); return; }
+		s_data[number] = d;
+		const auto it = d.find(CUSTOM_KEY);
+		if ( it == d.end() ) { return; }
+		const nlohmann::json j = nlohmann::json::parse(it->second, nullptr, false);
+		if ( !j.is_object() ) { return; }
+		s_custom[number] = readCustom(j);
+	}
+
+	// "null" takes the kind away. The last one said about an item type counts.
+	void setKind(const std::string& kind, const std::string& json)
+	{
+		++s_revision;
+		s_kindJson.erase(std::remove_if(s_kindJson.begin(), s_kindJson.end(),
+			[&kind](const std::pair<std::string, std::string>& k) { return k.first == kind; }), s_kindJson.end());
+		if ( json != "null" ) { s_kindJson.emplace_back(kind, json); }
+		s_kinds.clear();
+		for ( const auto& k : s_kindJson )
+		{
+			const nlohmann::json j = nlohmann::json::parse(k.second, nullptr, false);
+			std::set<int> types;
+			if ( !j.is_object() || !SAMCatalog::itemTypes(k.first, types) ) { continue; }
+			const SAMItemData::Custom c = readCustom(j);
+			for ( const int type : types )
+			{
+				if ( items[type].category != SPELL_CAT ) { s_kinds[type] = c; }   // every spell a player knows is one item type
+			}
+		}
+	}
+
+	void clearKinds()
+	{
+		if ( s_kindJson.empty() ) { return; }
+		++s_revision;
+		s_kindJson.clear();
+		s_kinds.clear();
+	}
+
+	std::string kindBody(const std::string& kind, const std::string& json)
+	{
+		SAMNet::Writer w;
+		w.str8(kind);
+		w.str16(json);
+		return w.buf;
+	}
+
+	void toEveryone(std::uint8_t op, const std::string& body)
+	{
+		for ( int c = 1; c < MAXPLAYERS; ++c )
+		{
+			if ( !client_disconnected[c] && players[c] && !players[c]->isLocalPlayer() && SAMNet::peerHasSam(c) )
+			{
+				SAMNet::sendToClient(c, op, body);
+			}
+		}
 	}
 
 	// {"<number>": {"ns:key": value}}, in the save and online alike; an empty object takes a number away.
@@ -107,17 +203,18 @@ namespace
 		put(number, d);
 		if ( multiplayer != SERVER ) { return; }
 		if ( d.empty() ) { s_gone.insert(number); } else { s_gone.erase(number); }
-		const std::string body = dump({ { std::to_string(number), toObject(d) } });
-		for ( int c = 1; c < MAXPLAYERS; ++c )
-		{
-			if ( !client_disconnected[c] && players[c] && !players[c]->isLocalPlayer() && SAMNet::peerHasSam(c) )
-			{
-				SAMNet::sendToClient(c, OP_DATA, body);
-			}
-		}
+		toEveryone(OP_DATA, dump({ { std::to_string(number), toObject(d) } }));
 	}
 
 	void onData(const std::string& b) { if ( multiplayer == CLIENT ) { absorb(b); } }
+
+	void onKind(const std::string& b)
+	{
+		SAMNet::Reader r(b);
+		const std::string kind = r.str8();
+		const std::string json = r.str16();
+		if ( r.ok && multiplayer == CLIENT ) { setKind(kind, json); }
+	}
 
 	void onLook(const std::string& b)
 	{
@@ -149,10 +246,11 @@ namespace
 		for ( const auto& kv : s_data )
 		{
 			some[std::to_string(kv.first)] = toObject(kv.second);
-			if ( ++n % 100 && n < s_data.size() ) { continue; }   // 100 items: 100 KB at most, and a message may be 256
+			if ( ++n % 100 && n < s_data.size() ) { continue; }   // 100 items: 200 KB at most, and a message may be 256
 			SAMNet::sendToClient(player, OP_DATA, dump(some));
 			some = nlohmann::json::object();
 		}
+		for ( const auto& k : s_kindJson ) { SAMNet::sendToClient(player, OP_KIND, kindBody(k.first, k.second)); }
 		for ( auto& kv : s_pending )
 		{
 			if ( kv.first.first == player && sendLook(player, kv.first.second, kv.second.number) ) { kv.second.tick = ticks; }
@@ -164,6 +262,7 @@ namespace
 	{
 		s_pending.clear();
 		s_gone.clear();
+		clearKinds();
 		if ( multiplayer == CLIENT ) { s_data.clear(); s_custom.clear(); }
 	}
 
@@ -173,11 +272,13 @@ namespace
 		{
 			SAMNet::onClientOp(OP_LOOK, &onLook);
 			SAMNet::onClientOp(OP_DATA, &onData);
+			SAMNet::onClientOp(OP_KIND, &onKind);
 		}
 	};
 	Hooks s_hooks;
 	SAMNet::ClearHook s_clearHook(&onClear);
 	SAMNet::HelloHook s_helloHook(&hello);
+	SAMNet::ForgetHook s_forgetHook(&clearKinds);   // hello() says them all again
 
 	Item* itemFor(long long uid, const char* fn, int* holder = nullptr)
 	{
@@ -319,28 +420,106 @@ std::string SAMItemData::get(long long uid, const std::string& key)
 	return v == it->second.end() ? "" : v->second;
 }
 
-const SAMItemData::Custom* SAMItemData::custom(const Item* item)
+bool SAMItemData::holds(const Item* item, const std::string& key)
 {
-	if ( s_custom.empty() || !item ) { return nullptr; }
-	const auto it = s_custom.find(item->appearance);
-	return it == s_custom.end() || appearanceIsGameplay(item->type) ? nullptr : &it->second;
+	const auto it = item && !appearanceIsGameplay(item->type) ? s_data.find(item->appearance) : s_data.end();
+	return it != s_data.end() && it->second.count(key) > 0;
 }
 
-bool SAMItemData::customize(long long uid, const SamValue& opts, std::string& why)
+const SAMItemData::Custom* SAMItemData::custom(const Item* item)
 {
-	if ( opts.isNil() ) { return set(uid, CUSTOM_KEY, "null", why); }
-	if ( !opts.isMap() ) { why = "the options must be a table { name, tooltip, weight, unbreakable }."; return false; }
+	if ( !item ) { return nullptr; }
+	if ( !s_custom.empty() )
+	{
+		const auto it = s_custom.find(item->appearance);
+		if ( it != s_custom.end() && !appearanceIsGameplay(item->type) ) { return &it->second; }
+	}
+	if ( s_kinds.empty() ) { return nullptr; }
+	const auto kind = s_kinds.find((int)item->type);
+	return kind == s_kinds.end() ? nullptr : &kind->second;
+}
+
+std::uint32_t SAMItemData::revision() { return s_revision; }
+
+// The options as they are kept: only what changes something. "null" when that is nothing at all.
+static bool customJson(const std::string& ns, const SamValue& opts, std::string& out, std::string& why)
+{
+	out = "null";
+	if ( opts.isNil() ) { return true; }
+	static const std::set<std::string> known = { "name", "name_color", "rows", "tooltip", "label", "label_color",
+		"frame", "icon", "badge", "actions", "weight", "unbreakable" };
+	if ( !opts.isMap() ) { why = "the options must be a table."; return false; }
 	for ( const auto& kv : opts.map )
 	{
 		std::string k = kv.first;
 		for ( char& c : k ) { c = (char)std::tolower((unsigned char)c); }
-		if ( k != "name" && k != "tooltip" && k != "weight" && k != "unbreakable" ) { why = "there is no option \"" + kv.first + "\"; it takes name, tooltip, weight and unbreakable."; return false; }
+		if ( known.count(k) ) { continue; }
+		why = "there is no option \"" + kv.first + "\"; it takes";
+		for ( const std::string& o : known ) { why += ( o == *known.begin() ? " " : ", " ) + o; }
+		why += ".";
+		return false;
 	}
 	nlohmann::json j = nlohmann::json::object();
-	if ( opts.wrongType("name", SamValue::Type::Str) ) { why = "name must be a string."; return false; }
-	const std::string name = opts.str("name", "");
-	if ( name.size() > MAX_NAME || name.find('\n') != std::string::npos ) { why = "name must be one line of at most " + std::to_string(MAX_NAME) + " bytes."; return false; }
-	if ( !name.empty() ) { j["name"] = name; }
+	bool pictures = false;
+	auto line = [&](const SamValue& from, const char* key, std::size_t max, nlohmann::json& to) {
+		if ( from.wrongType(key, SamValue::Type::Str) ) { why = std::string(key) + " must be a string."; return false; }
+		const std::string s = from.str(key, "");
+		if ( s.size() > max || s.find('\n') != std::string::npos ) { why = std::string(key) + " must be one line of at most " + std::to_string(max) + " bytes."; return false; }
+		if ( !s.empty() ) { to[key] = s; }
+		return true;
+	};
+	auto color = [&](const SamValue& from, const char* key, nlohmann::json& to) {
+		if ( from.wrongType(key, SamValue::Type::Num) || from.whole(key, 0) < 0 || from.whole(key, 0) > 0xFFFFFFFFLL )
+		{
+			why = std::string(key) + " must be a colour (0xRRGGBBAA).";
+			return false;
+		}
+		if ( const long long c = from.whole(key, 0) ) { to[key] = (std::uint64_t)c; }
+		return true;
+	};
+	auto picture = [&](const SamValue& from, const char* key, nlohmann::json& to) {
+		if ( !line(from, key, 256, to) ) { return false; }
+		if ( !to.contains(key) ) { return true; }
+		pictures = true;
+		if ( !SAMImages::resolve(ns, to[key].get<std::string>()).empty() ) { return true; }
+		why = std::string(key) + ": the picture '" + to[key].get<std::string>() + "' was not found.";
+		return false;
+	};
+	if ( !line(opts, "name", MAX_NAME, j) || !color(opts, "name_color", j) || !line(opts, "label", MAX_LABEL, j)
+		|| !color(opts, "label_color", j) || !picture(opts, "icon", j) || !picture(opts, "badge", j) ) { return false; }
+	if ( const SamValue* f = opts.get("frame") )
+	{
+		if ( !( f->isNumber() ? color(opts, "frame", j) : picture(opts, "frame", j) ) ) { return false; }
+		if ( f->type == SamValue::Type::Str && j.contains("frame") )
+		{
+			const Image* img = Image::get(SAMImages::resolve(ns, f->s).c_str());
+			if ( !img || img->getWidth() < 40 || img->getHeight() < 60 ) { why = "the frame picture must be at least 40 by 60 pixels."; return false; }
+		}
+	}
+	if ( const SamValue* rows = opts.get("rows") )
+	{
+		if ( rows->type != SamValue::Type::Arr && !rows->isNil() ) { why = "rows must be a list."; return false; }
+		if ( rows->arr.size() > MAX_ROWS ) { why = "an item has at most " + std::to_string(MAX_ROWS) + " rows."; return false; }
+		for ( const SamValue& row : rows->arr )
+		{
+			SamValue r = row;
+			if ( row.type == SamValue::Type::Str ) { r = SamValue::object(); r.set("text", row); }
+			nlohmann::json o = nlohmann::json::object();
+			if ( !r.isMap() ) { why = "a row must be a string or a table { icon, text, color }."; return false; }
+			for ( const auto& kv : r.map ) { if ( kv.first != "icon" && kv.first != "text" && kv.first != "color" ) { why = "a row has no \"" + kv.first + "\"; it takes icon, text and color."; return false; } }
+			if ( !picture(r, "icon", o) || !line(r, "text", MAX_ROW, o) || !color(r, "color", o) ) { why = "a row's " + why; return false; }
+			j["rows"].push_back(o);
+		}
+	}
+	if ( const SamValue* actions = opts.get("actions") )
+	{
+		if ( actions->type != SamValue::Type::Arr && !actions->isNil() ) { why = "actions must be a list of strings."; return false; }
+		for ( const SamValue& a : actions->arr )
+		{
+			if ( a.type != SamValue::Type::Str || a.s.empty() || a.s.size() > 31 ) { why = "actions must be a list of strings of at most 31 bytes."; return false; }
+			j["actions"].push_back(a.s);
+		}
+	}
 	if ( const SamValue* t = opts.get("tooltip") )
 	{
 		nlohmann::json lines = nlohmann::json::array();
@@ -362,7 +541,28 @@ bool SAMItemData::customize(long long uid, const SamValue& opts, std::string& wh
 	if ( weight != 1.0 ) { j["weight"] = weight; }
 	if ( opts.wrongType("unbreakable", SamValue::Type::Bool) ) { why = "unbreakable must be true or false."; return false; }
 	if ( opts.flag("unbreakable", false) ) { j["unbreakable"] = true; }
-	return set(uid, CUSTOM_KEY, j.empty() ? "null" : dump(j), why);
+	if ( pictures ) { j["mod"] = ns; }   // every machine finds them in its own copy of that mod
+	if ( !j.empty() ) { out = dump(j); }
+	return true;
+}
+
+bool SAMItemData::customize(const std::string& ns, long long uid, const SamValue& opts, std::string& why)
+{
+	std::string json;
+	return customJson(ns, opts, json, why) && set(uid, CUSTOM_KEY, json, why);
+}
+
+bool SAMItemData::customizeKind(const std::string& ns, const std::string& kind, const SamValue& opts, std::string& why)
+{
+	std::string json, name = kind;
+	for ( char& c : name ) { c = (char)std::tolower((unsigned char)c); }
+	std::set<int> types;
+	if ( name.size() > 255 || !SAMCatalog::itemTypes(name, types) ) { why = "there is no item or category '" + kind + "'."; return false; }
+	if ( !customJson(ns, opts, json, why) ) { return false; }
+	if ( json.size() > MAX_ITEM_BYTES ) { why = "the options are over " + std::to_string(MAX_ITEM_BYTES) + " bytes."; return false; }
+	setKind(name, json);
+	if ( multiplayer == SERVER ) { toEveryone(OP_KIND, kindBody(name, json)); }
+	return true;
 }
 
 bool SAMItemData::any() { return !s_data.empty(); }
@@ -393,5 +593,6 @@ void SAMItemData::load(const std::string& json)
 	s_data.clear();
 	s_custom.clear();
 	s_pending.clear();
+	++s_revision;
 	if ( !json.empty() && !absorb(json) ) { SAM_WARN("ITEMS", "What mods wrote on this save's items cannot be read, so it is lost."); }
 }

@@ -30,8 +30,8 @@ run timer, your own timers and `on_tick`. Everything on a wall clock does not: r
 `sam_hitstop`, a screen flash. Above 1x is best effort; 8x needs every game tick to finish inside
 2.5 ms, and a slower machine gets less.
 
-Known limit: mouse look is applied once per game tick, so at 0.1x the camera turns in five steps a
-second while the picture stays smooth.
+Known limit: mouse look is applied once per game tick, so at 0.1x the camera answers the mouse
+five times a second and glides in between.
 
 ## Try it
 

@@ -48,6 +48,7 @@
 
 class Item;
 class Entity;
+class SamValue;
 
 namespace SAMMpInput
 {
@@ -176,10 +177,13 @@ namespace SAMMpInput
 	//
 	// sam_set_item_action: an entry of the mod's own when `player` right-clicks that kind of item.
 	// Picking it fires player.on_item_action on the host and does nothing else. On the player's own
-	// machine; gone when the run ends. "" takes it away. False with `why` when refused.
-	bool setItemAction(int player, const std::string& itemName, const std::string& label, std::string& why);
-	const char* itemActionLabel(int player, int type);   // nullptr when there is none
-	void activateItemAction(int player, const Item* item);
+	// machine; gone when the run ends. `item`: a name, a category or "*". `words`: a string or a list;
+	// nil takes this mod's entries away. False with `why` when refused.
+	bool setItemAction(const std::string& ns, int player, const std::string& item, const SamValue& words, std::string& why);
+	constexpr int MAX_ITEM_ACTIONS = 4;   // PROMPT_SAM_ACTION to PROMPT_SAM_ACTION_4
+	// What one item's menu has from mods: its own (sam_customize_item's actions), then its kind's.
+	std::vector<std::string> itemActions(int player, const Item* item);
+	void activateItemAction(int player, const Item* item, int which);
 
 	// player.on_before_equip, decided on the machine of the player who is equipping, before
 	// anything is equipped or sent. False = a handler refused. Nothing is said to the player: the

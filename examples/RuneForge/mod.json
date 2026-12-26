@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "runeforge",
+  "name": "Rune Forge",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.18.0",
+  "description": "Carve a rune into a weapon for 100 gold: a round button in your inventory, an entry in the weapon's right-click menu, or just drag the weapon onto the button. The weapon hits harder and gets a box of its own."
+}

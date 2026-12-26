@@ -392,7 +392,7 @@ std::vector<uint32_t> SAMWorld::findEntities(int x, int y, double radiusTiles,
 		else if ( kind == "switch" )   { match = ( e->behavior == &actSwitch ); }
 		else if ( kind == "gate" )     { match = ( e->behavior == &actGate ); }
 		else if ( kind == "ladder" )   { match = ( e->behavior == &actLadder ); }
-		else if ( kind == "portal" )   { match = ( e->behavior == &actPortal || e->behavior == &actCustomPortal ); }
+		else if ( kind == "portal" )   { match = ( e->behavior == &actPortal || e->behavior == &actCustomPortal || SAMTravel::isStoryPortal(e) ); }
 		else if ( kind == "item" )     { match = ( e->behavior == &actItem ); }
 		else if ( kind == "gold" )     { match = ( e->behavior == &actGoldBag ); }
 		else if ( kind == "boulder" )  { match = ( e->behavior == &actBoulder ); }
@@ -419,6 +419,9 @@ std::vector<uint32_t> SAMWorld::findEntities(int x, int y, double radiusTiles,
 		// samResolveEntityQuiet, so a uid this returns always resolves.
 		const Uint32 samUid = (Uint32)e->getUID();
 		if ( samUid == 0 || samUid > 0x7FFFFFFFu ) { continue; }
+		// The first-person hands are entities too, placed on the screen and not in the world.
+		// (A script can give anything OVERDRAW, but not NOUPDATE.)
+		if ( (e->flags[OVERDRAW] && e->flags[NOUPDATE]) || e->behavior == &actMagicRangefinder ) { continue; }
 
 		const real_t ddx = e->x - cx, ddy = e->y - cy;
 		if ( (ddx * ddx + ddy * ddy) > (maxDist * maxDist) ) { continue; }

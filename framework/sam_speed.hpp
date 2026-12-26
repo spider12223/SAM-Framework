@@ -40,9 +40,12 @@
 	= 6). The window pauses with a level load, which runs no ticks, and keeps counting
 	while the game is paused, as script timers do (`++ticks` is unconditional).
 
-	WHAT 0.1x LOOKS LIKE, HONESTLY. Rendering stays at the frame limit, but the world
-	moves in tick-sized steps (5 a second at 0.1x) and so does mouse look, because
-	the camera turns inside the tick (actplayer.cpp handlePlayerCameraUpdate(false)).
+	WHAT 0.1x LOOKS LIKE, HONESTLY. Rendering stays at the frame limit, and the camera and
+	bodies glide between ticks, because the engine's smoothing (game.cpp, TimerExperiments::
+	integrate) is slowed to match. It did not at first: a push meant for one
+	20 ms tick ran for 200 ms, overshot five times over, and the view shook. Mouse look still
+	only answers once a tick (5 a second at 0.1x), because the camera turns inside the tick
+	(actplayer.cpp handlePlayerCameraUpdate(false)).
 	The engine's per-frame look path exists only with /usecamerasmoothing, and that
 	path also moves the BODY per frame, which is the wrong thing under a multiplier.
 	There is no cheap fix; it is documented instead.

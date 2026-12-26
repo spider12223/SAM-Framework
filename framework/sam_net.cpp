@@ -7,8 +7,10 @@
 -------------------------------------------------------------------------------*/
 
 #include "sam_net.hpp"
+#include "sam_travel.hpp"   // reached
 #include "sam_logger.hpp"
 #include "sam_event.hpp"
+#include "sam_lua_runtime.hpp" // dispatchModPacket
 
 #include <algorithm>
 #include <cstring>
@@ -58,16 +60,26 @@ namespace
 	constexpr std::size_t MAX_INBOUND = 4096;
 	constexpr std::size_t MAX_REPLAY = 1024;         // `all` calls kept for clients that join later
 	constexpr std::size_t MAX_OUT_BYTES = 4 * 1024 * 1024;   // wire-ready frames waiting for one destination
+	constexpr std::size_t MAX_SENT_BYTES = 1024 * 1024;      // sent frames kept, for a far side that lost one
+	constexpr int MAX_ASKED = 100;                           // frames one Again names; its body stays under BODY_MAX
+	constexpr int MAX_ASKS = 10;                             // how often one hole is asked about
 	constexpr std::size_t ORPHANS_BEFORE_RESTART = 32;       // frames of a channel we cannot follow
 	constexpr int FRAMES_PER_TICK = 64;              // per destination; the rest waits a tick
 	constexpr Uint32 GRACE_TICKS = 20 * TICKS_PER_SECOND;
 	constexpr Uint32 HELLO_RETRY_TICKS = 3 * TICKS_PER_SECOND;   // a HELLO the host has not answered
+	constexpr int SAME_HELLOS = 3;                   // how often it is said again as it was, before a new channel
 	constexpr Uint32 ADOPT_COOLDOWN_TICKS = TICKS_PER_SECOND;    // how often one slot may start a new channel
-	// How long a channel may sit waiting for a frame that never came before it is started over.
-	// Barony retries a safe packet six times and then drops it, which takes well under a second,
-	// so five is generous: anything still missing then is missing for good. A level load blocks
-	// the main loop, and `ticks` with it, so a long load cannot run this clock down.
-	constexpr Uint32 STALL_TICKS = 5 * TICKS_PER_SECOND;
+	// How long a channel may sit waiting for a frame before the far side is asked for it (again), and
+	// after MAX_ASKS of those, started over. Barony retries a safe packet six times and then drops it,
+	// which takes under a second: anything still missing then is missing for good, and everything
+	// said after it waits on this machine. A level load blocks the main loop, and `ticks` with it,
+	// so a long load cannot run this clock down.
+	constexpr Uint32 STALL_TICKS = TICKS_PER_SECOND;
+	// How long messages about a floor wait for this machine to get there. Barony reminds it every three seconds.
+	constexpr Uint32 FLOOR_TICKS = 10 * TICKS_PER_SECOND;
+	// A missing frame shows only when another one comes after it, so the newest is said again while nothing follows.
+	constexpr Uint32 TAIL_TICKS = 2 * TICKS_PER_SECOND;
+	constexpr int TAILS = 3;
 	constexpr std::uint8_t FLAG_MORE = 1;
 
 	struct Frame
@@ -93,6 +105,9 @@ namespace
 		// frames to arrive behind it can take minutes on a quiet mod, or forever.
 		Uint32 stallTick = 0;
 		std::uint32_t stallNext = 0;   // the seq we were waiting for when that clock started
+		std::uint32_t askedFor = 0;    // the hole last asked about, and how often
+		int asks = 0;
+		std::uint32_t lastOrphan = 0;  // the session of the newest frame in `orphans`
 	};
 
 	struct SendState
@@ -101,6 +116,11 @@ namespace
 		std::uint32_t seq = 0;
 		std::size_t bytes = 0;         // what `out` holds, so one huge body is not counted as one frame
 		std::deque<std::string> out;   // wire-ready frames
+		std::deque<std::string> sent;  // the last ones that went out, every seq up to the newest
+		std::size_t sentBytes = 0;
+		std::deque<std::string> again; // copies of those the far side asked for
+		Uint32 tailTick = 0;           // when the newest was last said,
+		int tails = 0;                 // and how often it still will be
 	};
 
 	struct Peer
@@ -137,6 +157,7 @@ namespace
 	Uint32 s_fromHostAdoptTick = 0; // when the channel from the host was last replaced
 	int s_helloAttempts = 0;
 	std::deque<Inbound> s_inbound;
+	Uint32 s_floorTick = 0;         // client: since when the front of it waits for the next floor, 0 = it does not
 
 	ClientOpHandler s_clientOps[256] = {};
 	HostOpHandler s_hostOps[256] = {};
@@ -343,6 +364,45 @@ namespace
 		return (Uint32)(ticks - r.stallTick) >= STALL_TICKS;
 	}
 
+	// Name the frames this channel is missing, so the far side sends just those again. A mod's
+	// panel or HUD line is said once: starting the channel over would lose it for good, and saying
+	// everything over is a burst that loses frames of its own. False once asking did not help.
+	bool askAgain(RecvState& r, SendState& to, const char* id, int player)
+	{
+		if ( r.askedFor != r.next ) { r.askedFor = r.next; r.asks = 0; }
+		if ( r.pending.empty() || r.asks >= MAX_ASKS ) { return false; }
+		++r.asks;
+		Writer w;
+		w.u32(r.session);
+		int n = 0;
+		for ( std::uint32_t seq = r.next; seq < r.pending.rbegin()->first && n < MAX_ASKED; ++seq )
+		{
+			if ( r.pending.count(seq) == 0 ) { w.u32(seq); ++n; }
+		}
+		queueOp(to, id, player, Op::Again, w.buf);
+		r.stallNext = r.next;
+		r.stallTick = ticks;
+		SAM_INFO("NET", "Asking " + ( player == clientnum ? std::string("the host") : "player " + std::to_string(player) )
+			+ " again for " + std::to_string(n) + " message(s) that never arrived.");
+		return true;
+	}
+
+	// The other end of it. The first missing one goes out last: of the packets nobody has
+	// acknowledged, Barony repeats only the two newest.
+	void sendAgain(SendState& s, const std::string& body)
+	{
+		Reader r(body);
+		if ( r.u32() != s.session || s.sent.empty() ) { return; }
+		const std::uint32_t first = get32((const Uint8*)s.sent.front().data() + 9);
+		std::vector<std::uint32_t> want;
+		while ( r.ok && !r.atEnd() ) { want.push_back(r.u32()); }
+		for ( auto it = want.rbegin(); it != want.rend(); ++it )
+		{
+			const std::uint32_t i = *it - first;
+			if ( i < s.sent.size() && s.again.size() < MAX_PENDING ) { s.again.push_back(s.sent[i]); }
+		}
+	}
+
 	// Apply one received frame to a channel, in order.
 	void accept(RecvState& r, std::uint32_t session, std::uint32_t seq, Frame&& f, int from)
 	{
@@ -359,10 +419,13 @@ namespace
 			{
 				if ( r.orphans.size() >= MAX_ORPHANS ) { r.orphans.erase(r.orphans.begin()); }
 				r.orphans[{ session, seq }] = std::move(f);
+				r.lastOrphan = session;
 				return;
 			}
 		}
 		if ( seq < r.next ) { return; }   // a duplicate the reliable layer delivered twice
+		// Answered now, not in its turn: this direction may be waiting behind a hole of its own.
+		if ( f.op == Op::Again && r.pending.count(seq) == 0 ) { sendAgain(from < 0 ? s_toHost : s_peer[from].send, f.body); }
 		if ( r.pending.size() >= MAX_PENDING )
 		{
 			if ( r.pending.count(r.next) > 0 )
@@ -414,45 +477,51 @@ namespace
 		s_peer[p] = Peer();
 	}
 
+	void sendFrames(SendState& s, const IPaddress& to, int hostnum)
+	{
+		const auto send = [&](const std::string& f)
+		{
+			std::memcpy(net_packet->data, f.data(), f.size());
+			net_packet->len = (int)f.size();
+			net_packet->address.host = to.host;
+			net_packet->address.port = to.port;
+			sendPacketSafe(net_sock, -1, net_packet, hostnum);
+		};
+		for ( int n = 0; n < FRAMES_PER_TICK && !s.out.empty(); ++n )
+		{
+			std::string f = std::move(s.out.front());
+			s.out.pop_front();
+			send(f);
+			s.bytes -= std::min(s.bytes, f.size());
+			s.sentBytes += f.size();
+			s.sent.push_back(std::move(f));
+			s.tailTick = ticks;
+			s.tails = TAILS;
+			while ( s.sentBytes > MAX_SENT_BYTES ) { s.sentBytes -= s.sent.front().size(); s.sent.pop_front(); }
+		}
+		for ( const std::string& f : s.again ) { send(f); }
+		s.again.clear();
+		if ( s.tails > 0 && !s.sent.empty() && (Uint32)(ticks - s.tailTick) >= TAIL_TICKS )
+		{
+			--s.tails;
+			s.tailTick = ticks;
+			send(s.sent.back());
+		}
+	}
+
 	void sendFramesToClient(int p)
 	{
 		// net_packet is allocated with the netgame and freed when it ends; a tick that lands
 		// either side of that (a disconnect during a flush) would otherwise write through null.
 		if ( !net_packet || !net_clients || p <= 0 || p >= MAXPLAYERS ) { return; }
-		Peer& peer = s_peer[p];
-		int sent = 0;
-		while ( !peer.send.out.empty() && sent < FRAMES_PER_TICK )
-		{
-			const std::string& f = peer.send.out.front();
-			const std::size_t frameBytes = f.size();
-			std::memcpy(net_packet->data, f.data(), f.size());
-			net_packet->len = (int)f.size();
-			net_packet->address.host = net_clients[p - 1].host;
-			net_packet->address.port = net_clients[p - 1].port;
-			sendPacketSafe(net_sock, -1, net_packet, p - 1);
-			peer.send.out.pop_front();
-			peer.send.bytes -= std::min(peer.send.bytes, frameBytes);
-			++sent;
-		}
+		sendFrames(s_peer[p].send, net_clients[p - 1], p - 1);
 	}
 
 	void sendFramesToHost()
 	{
 		if ( !net_packet ) { return; }
-		int sent = 0;
-		while ( !s_toHost.out.empty() && sent < FRAMES_PER_TICK )
-		{
-			const std::string& f = s_toHost.out.front();
-			const std::size_t frameBytes = f.size();
-			std::memcpy(net_packet->data, f.data(), f.size());
-			net_packet->len = (int)f.size();
-			net_packet->address.host = net_server.host;
-			net_packet->address.port = net_server.port;
-			sendPacketSafe(net_sock, -1, net_packet, 0);
-			s_toHost.out.pop_front();
-			s_toHost.bytes -= std::min(s_toHost.bytes, frameBytes);
-			++sent;
-		}
+		if ( !s_helloAcked ) { s_toHost.tails = 0; }   // the hello has its own retry
+		sendFrames(s_toHost, net_server, 0);
 	}
 
 	void runCall(const std::string& body)
@@ -533,11 +602,29 @@ namespace
 		std::deque<Inbound> work;
 		while ( work.size() < MAX_PER_TICK && !s_inbound.empty() )
 		{
+			if ( multiplayer == CLIENT && s_inbound.front().op == Op::Floor )
+			{
+				// "Next floor" is Barony's own packet and can come later than this. Colours, nametags and sizes are
+				// thrown away with the floor they were said on, so the new floor's must not be said on the old one.
+				Reader r(s_inbound.front().body);
+				if ( !SAMTravel::reached(r.u32()) )
+				{
+					if ( s_floorTick == 0 ) { s_floorTick = ticks ? ticks : 1; }
+					if ( (Uint32)(ticks - s_floorTick) < FLOOR_TICKS ) { break; }
+				}
+				s_floorTick = 0;
+			}
 			work.push_back(std::move(s_inbound.front()));
 			s_inbound.pop_front();
 		}
 		for ( Inbound& in : work )
 		{
+			const auto packet = [&](int from)
+			{
+				Reader r(in.body);
+				const std::string tag = r.str8(), payload = r.str16();
+				if ( r.ok ) { SAMLua::dispatchModPacket(from, tag, payload); }
+			};
 			if ( multiplayer == CLIENT && in.from < 0 )
 			{
 				if ( s_forget && in.session == s_fromHost.session )
@@ -548,6 +635,7 @@ namespace
 					for ( ClearFn fn : forgetHooks() ) { fn(); }
 				}
 				if ( in.op == Op::Call ) { runCall(in.body); continue; }
+				if ( in.op == Op::Packet ) { packet(0); continue; }
 				if ( in.op == Op::Restart )
 				{
 					restartHello("the host is no longer following this machine's channel");
@@ -600,6 +688,7 @@ namespace
 				}
 				if ( !peer.hello ) { continue; }   // nothing before HELLO means anything
 				if ( in.op == Op::Event ) { fireClientEvent(in.from, in.body); continue; }
+				if ( in.op == Op::Packet ) { packet(in.from); continue; }
 				if ( s_hostOps[in.op] ) { s_hostOps[in.op](in.from, in.body); }
 			}
 		}
@@ -790,6 +879,13 @@ bool sendToClient(int player, std::uint8_t op, const std::string& body)
 			warnOnce("net:held:" + std::to_string(player), "Player " + std::to_string(player)
 				+ "'s game has not said hello yet and 512 mod calls are already waiting for it; this one was refused.");
 			return false;
+		}
+		if ( !peer.connected )
+		{
+			// A mod speaks to a joiner as the run starts, before the first tick notices the slot: note it
+			// now, as receiveOnHost does, or that tick's "newly connected" reset throws this away.
+			peer.connected = true;
+			peer.seenTick = ticks;
 		}
 		peer.held.emplace_back(op, body);
 		return true;
@@ -1067,11 +1163,29 @@ void tick()
 			// HELLO is the one frame the channel cannot do without: the host ignores everything
 			// before it, and Barony's reliable layer gives up after six tries. Losing that single
 			// frame used to disable S.A.M for this player for the whole run, with the host's log
-			// blaming a mod list that was perfectly correct. Say it again -- on a NEW session,
-			// because a channel is adopted only at its first frame -- until the host answers.
-			if ( (Uint32)(ticks - s_helloFirstTick) < GRACE_TICKS )
+			// blaming a mod list that was perfectly correct. Say it again until the host answers.
+			if ( !s_fromHost.adopted && !s_fromHost.orphans.empty() )
 			{
-				s_toHost = SendState();   // start over: anything queued behind a hello nobody heard is lost anyway
+				// It did answer, only its first frame is missing: follow that channel and ask for it.
+				// Another hello would make the host start over without what it had held for us.
+				adopt(s_fromHost, s_fromHost.lastOrphan, -1);
+				s_helloAcked = true;
+				askAgain(s_fromHost, s_toHost, "SAMQ", clientnum);
+			}
+			else
+			if ( s_helloAttempts <= SAME_HELLOS && !s_toHost.sent.empty() && get32((const Uint8*)s_toHost.sent.front().data() + 9) == 0 )
+			{
+				// The same hello first: the host may have lost it, or dropped it when its own game began. It follows
+				// the channel from there and asks for what it misses, which the newest frame shows it, so what mods
+				// said meanwhile arrives after all. A host that did hear it just drops both.
+				if ( s_toHost.sent.size() > 1 ) { s_toHost.again.push_back(s_toHost.sent.back()); }
+				s_toHost.again.push_back(s_toHost.sent.front());
+				s_helloTick = ticks;
+				++s_helloAttempts;
+			}
+			else if ( (Uint32)(ticks - s_helloFirstTick) < GRACE_TICKS )
+			{
+				s_toHost = SendState();   // start over; what was said behind the old hello is lost
 				s_helloSent = false;
 				sendToHost(Op::Hello, std::string());
 			}
@@ -1096,10 +1210,10 @@ void tick()
 			Peer& peer = s_peer[p];
 			if ( !peer.recv.pending.empty() ) { drainInOrder(peer.recv, p); }
 			// Anything still waiting is behind a frame that has not come. Barony drops a safe
-			// packet for good after six tries, so a hole that is still there five seconds later
+			// packet for good after six tries, so a hole that is still there a second later
 			// is permanent, and the MAX_PENDING arm in accept() would not notice until 2048 more
 			// frames arrived behind it -- minutes on a quiet mod, and never on a quiet one.
-			if ( channelStalled(peer.recv) )
+			if ( channelStalled(peer.recv) && !askAgain(peer.recv, peer.send, "SAMC", p) )
 			{
 				warnOnce("net:stall:" + std::to_string(p),
 					"A message from player " + std::to_string(p) + " never arrived, so that channel"
@@ -1119,7 +1233,7 @@ void tick()
 	else
 	{
 		if ( !s_fromHost.pending.empty() ) { drainInOrder(s_fromHost, -1); }
-		if ( channelStalled(s_fromHost) )
+		if ( channelStalled(s_fromHost) && !askAgain(s_fromHost, s_toHost, "SAMQ", clientnum) )
 		{
 			warnOnce("net:stall:host", "A message from the host never arrived, so this machine is"
 				" starting its S.A.M channel over.");
@@ -1144,7 +1258,7 @@ void tick()
 	{
 		for ( int p = 1; p < MAXPLAYERS; ++p )
 		{
-			if ( !client_disconnected[p] && !s_peer[p].send.out.empty() ) { sendFramesToClient(p); }
+			if ( !client_disconnected[p] ) { sendFramesToClient(p); }
 		}
 	}
 	else if ( multiplayer == CLIENT )
@@ -1165,6 +1279,7 @@ void clear()
 	s_helloFirstTick = 0;
 	s_helloAttempts = 0;
 	s_inbound.clear();
+	s_floorTick = 0;
 	s_forget = false;
 	s_replay.clear();
 	s_warned.clear();

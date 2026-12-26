@@ -86,6 +86,10 @@ sam_spawn_exit(x, y, { floor = 7, seed = seed7, look = "portal" })       -- back
 
 [`examples/TownHub`](../examples/TownHub) is all of it in one small mod.
 
+- **Floors past the last one (new in 3.18.0).** The game ends on floor 35, but `sam_travel_to_map` takes any
+  map as any floor up to 250: `sam_travel_to_map("mine", { floor = 36 })`. Winning asks first as well, as
+  `player.on_before_exit` with `kind` "victory". [`examples/EndlessMode`](../examples/EndlessMode) does both.
+
 ### A map that runs a script (new in 3.17.0)
 
 In the level editor, put this in a **Text Source**:

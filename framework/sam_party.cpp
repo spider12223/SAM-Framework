@@ -47,9 +47,12 @@ void samPartyWiped();   // actplayer.cpp: the party that carried the run on is g
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 #include <vector>
 
 static const char* MOD = "PARTY";
+
+void clientHandlePacket();   // net.cpp
 
 namespace
 {
@@ -477,12 +480,27 @@ namespace
 	std::vector<std::uint32_t> g_netMembers;   // client: the party members on this floor, by uid (sorted)
 	std::vector<std::uint32_t> g_sentMembers;  // host: what the clients were last told
 
+	// Which player each creature follows, by uid. Barony says it once (ENTS, skill 42), and a client that does not have
+	// the creature yet throws that away: then its own player cannot command the follower for the rest of the floor.
+	using Leaders = std::map<std::uint32_t, std::uint8_t>;
+	Leaders g_sentLeaders;     // host: what the clients were last told
+	Leaders g_netLeaders;      // client: what the host said last,
+	Leaders g_leadersWaiting;  // and the part of it that still has to be applied
+	std::set<std::uint32_t> g_statsSent; // host: followers whose owner was told their level and health since they have them
+
+	// client: the last 'LEAD', 'NPCI' and 'NPCU' about each of my followers on this floor
+	struct News { std::vector<std::string> packets; bool again = false; };
+	std::map<std::uint32_t, News> g_news;
+	bool g_newsAgain = false;  // they are being handled a second time right now
+
 	// Our ops, as offsets in SAMNet::Op::PartyFirst's block (host -> client; nothing goes the other way).
 	// Once shipped, a number never changes and is never reused.
 	constexpr int OP_CARRY = 0;     // every player down: the party carries on / was wiped
 	constexpr int OP_MEMBERS = 1;   // the party members on this floor, by uid
+	constexpr int OP_LEADERS = 3;   // the creatures that follow a player: [u8 n] n * [u32 uid][u8 player]
 	std::uint8_t carryOp() { return (std::uint8_t)(SAMNet::Op::PartyFirst + OP_CARRY); }
 	std::uint8_t membersOp() { return (std::uint8_t)(SAMNet::Op::PartyFirst + OP_MEMBERS); }
+	std::uint8_t leadersOp() { return (std::uint8_t)(SAMNet::Op::PartyFirst + OP_LEADERS); }
 
 	// Every party member on this floor, dead or alive, by uid, sorted (host).
 	std::vector<std::uint32_t> memberUids()
@@ -517,6 +535,97 @@ namespace
 		if ( !r.ok || multiplayer != CLIENT ) { return; }
 		std::sort(uids.begin(), uids.end());
 		g_netMembers.swap(uids);
+	}
+
+	Leaders leaders()   // host
+	{
+		Leaders out;
+		for ( node_t* node = map.creatures ? map.creatures->first : nullptr; node; node = node->next )
+		{
+			Entity* e = (Entity*)node->element;
+			if ( e && e->behavior == &actMonster && e->monsterAllyIndex >= 0 && e->monsterAllyIndex < MAXPLAYERS )
+			{
+				out[e->getUID()] = (std::uint8_t)e->monsterAllyIndex;
+			}
+		}
+		return out;
+	}
+
+	void sendLeaders(int c, const Leaders& who)
+	{
+		if ( c < 1 || c >= MAXPLAYERS || client_disconnected[c] || !players[c] || players[c]->isLocalPlayer() ) { return; }
+		if ( !SAMNet::peerHasSam(c) ) { return; }
+		SAMNet::Writer w;
+		std::size_t n = std::min<std::size_t>(who.size(), 255);
+		w.u8((std::uint8_t)n);
+		for ( auto it = who.begin(); n > 0; ++it, --n ) { w.u32(it->first); w.u8(it->second); }
+		SAMNet::sendToClient(c, leadersOp(), w.buf);
+	}
+
+	void onLeadersOp(const std::string& body)   // client
+	{
+		SAMNet::Reader r(body);
+		const int n = r.u8();
+		Leaders now;
+		for ( int i = 0; i < n; ++i ) { const std::uint32_t uid = r.u32(); now[uid] = r.u8(); }
+		if ( !r.ok || multiplayer != CLIENT ) { return; }
+		for ( const auto& was : g_netLeaders )
+		{
+			if ( now.count(was.first) ) { continue; }
+			Entity* e = uidToEntity((Sint32)was.first);
+			if ( e && e->behavior == &actMonster && e->monsterAllyIndex == was.second ) { e->monsterAllyIndex = -1; }
+		}
+		for ( auto it = g_leadersWaiting.begin(); it != g_leadersWaiting.end(); )
+		{
+			if ( now.count(it->first) ) { ++it; } else { it = g_leadersWaiting.erase(it); }
+		}
+		for ( const auto& is : now )
+		{
+			const auto was = g_netLeaders.find(is.first);
+			if ( is.second < MAXPLAYERS && (was == g_netLeaders.end() || was->second != is.second) ) { g_leadersWaiting[is.first] = is.second; }
+		}
+		g_netLeaders.swap(now);
+	}
+
+	void applyLeaders()   // client
+	{
+		for ( auto it = g_leadersWaiting.begin(); it != g_leadersWaiting.end(); )
+		{
+			Entity* e = uidToEntity((Sint32)it->first);
+			if ( !e || e->behavior != &actMonster ) { ++it; continue; }
+			e->monsterAllyIndex = it->second;
+			it = g_leadersWaiting.erase(it);
+		}
+	}
+
+	void newsAgain()   // client, every tick
+	{
+		for ( auto& kv : g_news )
+		{
+			Entity* e = kv.second.again ? uidToEntity((Sint32)kv.first) : nullptr;
+			if ( !e || e->behavior != &actMonster ) { continue; }
+			kv.second.again = false;
+			g_newsAgain = true;
+			for ( const std::string& p : kv.second.packets )
+			{
+				memcpy(net_packet->data, p.data(), p.size());
+				net_packet->len = (int)p.size();
+				clientHandlePacket();
+			}
+			g_newsAgain = false;
+			// 'LEAD' has listed it once more: keep the place it had
+			bool listed = false;
+			for ( node_t* node = stats[clientnum]->FOLLOWERS.first; node != nullptr; )
+			{
+				node_t* next = node->next;
+				if ( node->element && *(Uint32*)node->element == kv.first )
+				{
+					if ( listed ) { list_RemoveNode(node); }
+					listed = true;
+				}
+				node = next;
+			}
+		}
 	}
 
 	// Close a game-over window that offered Dismiss (or bring a ghost down) and show the final one.
@@ -571,12 +680,28 @@ namespace
 
 	void carryTick()   // every tick of a multiplayer game, on every machine
 	{
+		if ( multiplayer == CLIENT ) { applyLeaders(); newsAgain(); }
 		if ( multiplayer != SERVER || ticks % 10 != 0 ) { return; }
+		Leaders who = leaders();
+		if ( who != g_sentLeaders )
+		{
+			for ( int c = 1; c < MAXPLAYERS; ++c ) { sendLeaders(c, who); }
+			g_sentLeaders.swap(who);
+		}
 		std::vector<std::uint32_t> uids = memberUids();
 		if ( uids != g_sentMembers )
 		{
 			g_sentMembers = uids;
 			for ( int c = 1; c < MAXPLAYERS; ++c ) { sendMembers(c, uids); }
+		}
+		// A monster made a follower in the tick that spawned it had not rolled its level and health when Barony sent them
+		for ( const auto& f : g_sentLeaders )
+		{
+			Entity* e = SamEvent::anyScripts() && f.second > 0 && !g_statsSent.count(f.first) ? uidToEntity((Sint32)f.first) : nullptr;
+			Stat* s = e && e->ticks > 10 ? e->getStats() : nullptr;
+			if ( !s ) { continue; }
+			g_statsSent.insert(f.first);
+			serverUpdateAllyStat(f.second, f.first, s->LVL, s->HP, s->MAXHP, s->type);
 		}
 		const std::uint8_t now = hostCarryState();
 		if ( now == g_sentCarry ) { return; }
@@ -588,6 +713,7 @@ namespace
 	{
 		if ( multiplayer != SERVER ) { return; }
 		sendMembers(c, memberUids());
+		sendLeaders(c, leaders());
 		sendCarry(c, hostCarryState());
 	}
 
@@ -605,6 +731,11 @@ namespace
 		g_carryWait.clear();
 		g_netMembers.clear();
 		g_sentMembers.clear();
+		g_sentLeaders.clear();
+		g_netLeaders.clear();
+		g_leadersWaiting.clear();
+		g_news.clear();
+		g_statsSent.clear();
 	}
 
 	void onCarryOp(const std::string& body)   // client
@@ -627,6 +758,7 @@ namespace
 		{
 			SAMNet::onClientOp(carryOp(), &onCarryOp);
 			SAMNet::onClientOp(membersOp(), &onMembersOp);
+			SAMNet::onClientOp(leadersOp(), &onLeadersOp);
 			SAMNet::addTickHook(&carryTick);
 			SAMNet::addHelloHook(&carryHello);
 			SAMNet::addClearHook(&carryClear);
@@ -1474,6 +1606,34 @@ namespace SAMParty
 		g_runCount = 0;
 		if ( !data || len < 21 || data[17] != 'S' || data[18] != 'P' || data[19] < 1 ) { return; }
 		g_runCount = std::min((int)data[20], (int)MAXPLAYERS - 1);
+	}
+
+	void followsMe(std::uint32_t uid)
+	{
+		if ( multiplayer != CLIENT || !SamEvent::anyScripts() ) { return; }
+		g_leadersWaiting[uid] = (std::uint8_t)clientnum;
+		applyLeaders();
+	}
+
+	void followerNews(std::uint32_t uid)
+	{
+		if ( multiplayer != CLIENT || g_newsAgain || !SamEvent::anyScripts() || net_packet->len < 4 ) { return; }
+		News& n = g_news[uid];
+		std::string p((const char*)net_packet->data, (std::size_t)net_packet->len);
+		n.packets.erase(std::remove_if(n.packets.begin(), n.packets.end(),
+			[&p](const std::string& old) { return !old.compare(0, 4, p, 0, 4); }), n.packets.end());
+		// 'LEAD' first: it names what the others only add numbers to, and a lost one is sent again after them
+		n.packets.insert(p.compare(0, 4, "LEAD") ? n.packets.end() : n.packets.begin(), p);
+		if ( !uidToEntity((Sint32)uid) ) { n.again = true; }
+	}
+
+	void followerLeft(std::uint32_t uid) { g_news.erase(uid); }
+
+	void followersNewFloor(std::uint32_t firstUid)
+	{
+		if ( !firstUid ) { g_news.clear(); return; }
+		g_news.erase(g_news.begin(), g_news.lower_bound(firstUid));
+		for ( auto& kv : g_news ) { kv.second.again = true; }
 	}
 
 	void clear()

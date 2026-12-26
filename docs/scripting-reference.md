@@ -518,7 +518,7 @@ it opened with `sam_set_usable`)
 `player.on_item_use` `player.on_before_item_pickup` `player.on_item_pickup`
 `player.on_item_dropped` `player.on_item_broken` `player.on_item_identified`
 `player.on_equip` `player.on_unequip` `player.on_item_bought` `player.on_item_sold`
-`player.on_shop_entered`
+`player.on_shop_entered` `player.on_item_action` `player.on_item_picked` (new in 3.18.0)
 
 > `on_before_item_pickup` fires **before** the item enters your inventory and can refuse it.
 > `on_item_pickup` fires **after** a successful world pickup and is a notification. They are
@@ -757,21 +757,77 @@ function on_event(e)
 end
 ```
 
-A value is a number, a string, true or false, or a table, 1024 bytes per item in all. The key is
+A value is a number, a string, true or false, or a table, 2048 bytes per item in all. The key is
 your mod's own; `"othermod:kills"` reads another mod's. Two piles with different things written on
 them do not merge. Tomes, readable books, mail scrolls, robots, a scepter, a feather, a loot bag and spells are refused, because
 the game keeps something of its own in the same place.
 
 ---
 
-To change what the player reads, use `sam_customize_item`: it names one sword, adds lines to its tooltip,
-and can make it lighter or unbreakable.
+To change what the player sees, use `sam_customize_item`. It names one sword, and can make it lighter or
+unbreakable. Since 3.18.0 it also draws the sword's whole box:
 
 ```lua
-sam_customize_item(uid, { name = "Dawnbringer", tooltip = { "+5 light", "Blessed at the altar" }, weight = 0.5 })
+sam_customize_item(uid, {
+    name = "Dawnbringer", name_color = 0xFFD24AFF,
+    rows = {                                    -- always in view, under the game's own rows
+        { icon = "art/drop.png", text = "+1 Dexterity" },
+        { icon = "art/drop.png", text = "Applies [Purity]" },
+    },
+    tooltip = { "Blessed at the altar" },       -- after View item details
+    label = "Sanctified", label_color = 0xFFD24AFF,   -- in the corner, instead of Uncursed
+    frame = 0xFFD24AFF,                         -- or a picture of your own: "art/frame.png"
+    icon = "art/dawnbringer.png",               -- in the backpack, the hotbar and everywhere else
+    badge = "art/badge.png",                    -- the small one in the corner of its slot
+    actions = { "Pray" },                       -- in this one sword's right-click menu
+    weight = 0.5,
+})
 ```
 
-The lines show when the player picks "View item details", and they are only words. Make them true with a script, or with `sam_set_item_beatitude`.
+A name in place of the uid does it to every item of that kind: `sam_customize_item("IRON_SWORD", { ... })`.
+That is not saved, so say it in `game.on_game_start`. The box only shows words. Make them true with a
+script, or with `sam_set_item_beatitude`.
+
+---
+
+## Your own things inside the game's windows (new in 3.18.0)
+
+A panel of yours can live inside the inventory, the shop, a chest or any other window of the game. It
+shows while that window is open and moves with it.
+
+```lua
+function on_event(e)
+    if e.name == "game.on_game_start" then
+        sam_ui_open("tools", 0, 0, 26, 26, "", false, -1)          -- -1: every player's screen
+        sam_ui_button("tools", "bless", 0, 0, 26, 26, "", -1)
+        sam_ui_button_style("tools", "bless", { image = "art/button.png", hover = "art/hover.png", tip = "Bless an item" }, -1)
+        sam_ui_attach("tools", "character", "bottomleft", 0, -16, -1)   -- across from the sort button
+    elseif e.name == "ui.on_click" and e.mod == "mymod" then
+        sam_pick_item("bless", { text = "Bless which weapon?", items = "WEAPON" }, e.player)
+    elseif e.name == "player.on_item_picked" and e.mod == "mymod" and e.item_uid ~= 0 then
+        sam_set_item_beatitude(e.item_uid, 1)
+    end
+end
+```
+
+| You want | Use |
+|---|---|
+| Your panel in a window of the game | `sam_ui_attach(panel, window, corner, x, y, player)` |
+| A button with your own pictures, greyed out when it has to be | `sam_ui_button_style(panel, id, { image, hover, pressed, disabled, tip })` |
+| "Choose an item" | `sam_pick_item(id, { text, items, with_data, without_data }, player)`, answered by `player.on_item_picked` |
+| An item dropped on your button | `ui.on_item_drop` |
+| An entry in the right-click menu of a kind of item | `sam_set_item_action("WEAPON", { "Sharpen", "Engrave" }, player)`, answered by `player.on_item_action` |
+| An entry on one single item | `actions` in `sam_customize_item` |
+| To know what a player has open | `ui.on_window_open`, `ui.on_window_close`, `sam_is_window_open(window, player)` |
+| To open or close it for them | `sam_open_window("inventory", player)`, `sam_open_window(nil, player)` |
+
+- The windows are `inventory`, `character`, `backpack`, `spells`, `chest`, `shop`, `tinker`, `alchemy`,
+  `feather`, `scroll`, `mail`, `assist`, `sheet`, `skills`, `book`, `sign`, `map` and `log`. A panel can also
+  ride on what is always there: `hotbar`, `health`, `mana`, `xp`, `minimap` and `screen`.
+- Attached buttons need a mouse (a panel of your own with `modal` on takes a controller too). Offer the same thing in the right-click menu, which works with a controller.
+- Look at the item again before you change it: the player may have dropped it while your question was open.
+
+[`examples/RuneForge`](../examples/RuneForge) is all of this in one small mod.
 
 ---
 

@@ -19,8 +19,11 @@
 
 	SAVES. The part of the table the save's items use is written into it (SAMSaves::addItemData).
 
-	OPS -- InventoryFirst+1, +2, host -> client: LOOK [u32 the owner's item uid][u32 appearance],
-	       DATA [u32 number][str16 json, "" = gone].
+	A WHOLE KIND of item (sam_customize_item with a name) is a second, smaller table under the item
+	type. It is not saved: the mod says it again when a run starts.
+
+	OPS -- InventoryFirst+1, +2, +4, host -> client: LOOK [u32 the owner's item uid][u32 appearance],
+	       DATA [json { number: { key: value } }], KIND [str8 kind][str16 json, "null" = gone].
 
 	No-op without a mod: the table is empty, and every hook asks that first.
 
@@ -31,6 +34,7 @@
 #include <cstdint>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "sam_value.hpp"
 
@@ -48,21 +52,35 @@ namespace SAMItemData
 	bool set(long long uid, const std::string& key, const std::string& json, std::string& why);
 	// The JSON under that key, or "".
 	std::string get(long long uid, const std::string& key);
+	bool holds(const Item* item, const std::string& key);   // any machine
 
 	// A number nobody uses that every reader of `appearance` takes for the item's own.
 	std::uint32_t newNumber(const Item* item);
 
-	// What sam_customize_item changed on one item (the key "sam:custom" of its data).
+	// What sam_customize_item changed on one item (the key "sam:custom" of its data) or on its kind.
+	// Colours are the engine's (makeColor), pictures are paths on this machine; 0 and "" = the item's own.
 	struct Custom
 	{
-		std::string name;      // "" = its own
-		std::string tooltip;   // lines for the end of its tooltip
+		struct Row { std::string icon, text; std::uint32_t color = 0; };
+		std::string name;
+		std::uint32_t nameColor = 0;
+		std::vector<Row> rows;       // sam_item_box.cpp: under the game's own rows
+		std::string tooltip;         // lines for the end of its tooltip
+		std::string label;           // where "Uncursed" stands
+		std::uint32_t labelColor = 0;
+		std::string framePicture;    // the box's border and background
+		std::uint32_t framePaint = 0;   // or the game's in this colour, 0xRRGGBBAA
+		std::string icon, badge;     // in every slot; the badge is the small one in its corner
+		std::vector<std::string> actions;   // entries of its right-click menu
 		double weight = 1.0;
 		bool unbreakable = false;
 	};
 	const Custom* custom(const Item* item);   // nullptr for every item nobody customised
-	// Host. A nil `opts` gives the item back as it was. False with `why` when refused.
-	bool customize(long long uid, const SamValue& opts, std::string& why);
+	// Host. Pictures are `ns`'s. A nil `opts` gives the item back as it was. False with `why` when refused.
+	bool customize(const std::string& ns, long long uid, const SamValue& opts, std::string& why);
+	// The same for every item of a kind (SAMCatalog::itemTypes). One with a set of its own ignores it.
+	bool customizeKind(const std::string& ns, const std::string& kind, const SamValue& opts, std::string& why);
+	std::uint32_t revision();   // another number after any of it changed: a box on the screen is stale
 
 	bool any();
 	bool has(std::uint32_t appearance);

@@ -201,9 +201,8 @@ Everything else — `host`, `owner` and `all`, and a `read`, `local` or `screen`
 somebody else's player — is refused on a client, with one warning per function. That is
 deliberate: a refusal you can see beats a number that looks right and is not.
 
-If a client needs a value the host has, send it with `sam_send_packet`. Delivery is reliable but
-**not ordered**, so number your packets if order matters, and split bulk data into several
-packets. `sam_save_data` writes a file on one machine and reaches nobody.
+If a client needs a value the host has, send it with `sam_send_packet`. A packet that gets lost
+is sent again, and they arrive in the order you sent them. It returns false when it cannot send one. Split bulk data into several packets. `sam_save_data` writes a file on one machine and reaches nobody.
 
 ## Players without S.A.M, and players without your mod
 
@@ -658,7 +657,12 @@ for whom. The rules that matter most:
   works. A player without S.A.M sees no prompt and can use nothing.
 - What `sam_set_item_data` writes (new in 3.17.0) is kept by the host, which sends it to every S.A.M
   player. A joiner's own code can read its own player's items; only the host writes.
-  `sam_customize_item` travels the same way.
+  `sam_customize_item` travels the same way. Each player's game draws the pictures it names from its own
+  copy of the mod. What you do to a whole kind of item (new in 3.18.0) reaches a player who joins later too.
+- `sam_pick_item`, `sam_ui_attach`, `sam_ui_button_style` and `sam_open_window` (new in 3.18.0) work on the
+  screen of the player you name, and the answers (`player.on_item_picked`, `ui.on_item_drop`,
+  `ui.on_window_open`, `ui.on_window_close`) arrive on the host. `item_uid` is the host's own number for a
+  joiner's item, ready for every item function.
 - `sam_set_attack_speed`, `sam_set_worn_weight` and `sam_set_body_scale` (new in 3.17.0) are set on the host
   and sent to every S.A.M player, one who joins later included. A player without S.A.M swings, weighs and
   looks as in the plain game.

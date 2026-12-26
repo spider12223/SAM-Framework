@@ -343,6 +343,19 @@ recolours the pictures of the game's interface: `examples/NeonHotbar` is that li
 
 **[docs/worlds-and-assets.md](docs/worlds-and-assets.md)**
 
+## Your own things inside the game's windows
+
+A mod can put its own picture buttons inside the inventory, the shop or any other window of the game,
+ask a player to choose an item, take an item dropped on a button, and give an item its own border,
+picture rows, label and right-click entries. `examples/RuneForge` does all of it in about 40 lines.
+
+**[docs/scripting-reference.md](docs/scripting-reference.md#your-own-things-inside-the-games-windows-new-in-3180)**
+
+## Two whole mods to start from
+
+`examples/CardChooser` deals three cards at every level up and you keep one, with the mouse or a
+controller; `examples/EndlessMode` lets you go on below the last floor. Both work online.
+
 ## Use anything, items that remember, maps that run scripts
 
 A mod can let players press Use on anything it made (a quest giver, a bench, an altar), write on one
