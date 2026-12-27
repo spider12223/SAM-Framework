@@ -39,6 +39,38 @@
 
 namespace SAMCombat
 {
+	// ---- sam_monster_parry --------------------------------------------------------------
+
+	// The kinds whose body runs Entity::handleWeaponArmAttack: only those play the parry and leave it again.
+	static bool samHasWeaponArm(Monster type)
+	{
+		switch ( type )
+		{
+			case HUMAN: case SHOPKEEPER: case GOBLIN: case SKELETON: case GNOME: case KOBOLD: case GOATMAN:
+			case INSECTOID: case AUTOMATON: case INCUBUS: case SUCCUBUS: case VAMPIRE: case SHADOW:
+			case BUGBEAR: case DRYAD: case MYCONID: case SALAMANDER: case GREMLIN:
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	bool monsterParry(Entity* e, std::string& why)
+	{
+		why.clear();
+		Stat* st = e ? e->getStats() : nullptr;
+		if ( !st || st->HP <= 0 ) { return false; }
+		if ( !samHasWeaponArm(st->type) ) { why = "this kind of creature has no weapon arm to parry with."; return false; }
+		if ( !st->weapon || itemCategory(st->weapon) != WEAPON || isRangedWeapon(*st->weapon) )
+		{
+			why = "the creature holds no melee weapon. Give it one with sam_monster_equip.";
+			return false;
+		}
+		if ( e->monsterAttack != 0 || st->parrying > 0 || st->getEffectActive(EFF_ASLEEP) || st->getEffectActive(EFF_PARALYZED) ) { return false; }
+		e->attack(MONSTER_POSE_PARRY, 35, nullptr); // 35 ticks: what acthudweapon.cpp gives a player
+		return true;
+	}
+
 	// ---- species damage resistance ------------------------------------------------------
 
 	// Keyed by species*8 + damageType. A map rather than a NUMMONSTERS*7 array because the

@@ -7991,6 +7991,23 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
+	// sam_monster_parry(uid) -> boolean. The work is SAMCombat::monsterParry, shared with JavaScript.
+	int lua_sam_monster_parry(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const long long uid = (long long)samCheckInteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		if ( multiplayer == CLIENT ) { SAM_WARN("LUA", "sam_monster_parry refused: host only."); lua_pushboolean(Ls, 0); return 1; }
+		std::string why;
+		const bool ok = SAMCombat::monsterParry(samResolveMonster(uid), why);
+		if ( !why.empty() ) { SAM_WARN("LUA", "sam_monster_parry: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+		return 1;
+#else
+		(void)uid; lua_pushboolean(Ls, 0); return 1;
+#endif
+	}
+
 	// sam_monster_charge(uid, ticks) -> boolean
 	//
 	// Send a monster into a straight-line charge for `ticks`. This drives
@@ -11792,6 +11809,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_monster_path_to", lua_sam_monster_path_to);
 		samLuaRegister(L, "sam_monster_face", lua_sam_monster_face);
 		samLuaRegister(L, "sam_monster_attack", lua_sam_monster_attack);
+		samLuaRegister(L, "sam_monster_parry", lua_sam_monster_parry);
 		samLuaRegister(L, "sam_monster_charge", lua_sam_monster_charge);
 		samLuaRegister(L, "sam_get_monster_type", lua_sam_get_monster_type);
 		samLuaRegister(L, "sam_get_monster_name", lua_sam_get_monster_name);

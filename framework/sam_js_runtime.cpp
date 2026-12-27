@@ -4280,6 +4280,23 @@ namespace
 #endif
 	}
 
+	// sam_monster_parry(uid) -> boolean. Lua parity: lua_sam_monster_parry.
+	JSValue js_sam_monster_parry(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		if ( argc < 1 ) { return JS_FALSE; }
+		int64_t uid = 0; JS_ToInt64(ctx, &uid, argv[0]);
+#ifdef SAM_JS_HAVE_BARONY
+		if ( multiplayer == CLIENT ) { SAM_WARN("JS", "sam_monster_parry refused: host only."); return JS_FALSE; }
+		std::string why;
+		const bool ok = SAMCombat::monsterParry(samResolveMonster(uid), why);
+		if ( !why.empty() ) { SAM_WARN("JS", "sam_monster_parry: " + why); }
+		return ok ? JS_TRUE : JS_FALSE;
+#else
+		(void)uid; return JS_FALSE;
+#endif
+	}
+
 	// sam_monster_charge(uid, ticks) -> boolean. Lua parity: lua_sam_monster_charge.
 	// Drives MONSTER_STATE_GENERIC_CHARGE, an implemented-but-never-triggered engine behaviour.
 	JSValue js_sam_monster_charge(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
@@ -9925,6 +9942,7 @@ namespace
 		samJsRegister(ctx, g, "sam_monster_path_to", js_sam_monster_path_to, 3);
 		samJsRegister(ctx, g, "sam_monster_face", js_sam_monster_face, 3);
 		samJsRegister(ctx, g, "sam_monster_attack", js_sam_monster_attack, 1);
+		samJsRegister(ctx, g, "sam_monster_parry", js_sam_monster_parry, 1);
 		samJsRegister(ctx, g, "sam_monster_charge", js_sam_monster_charge, 2);
 		samJsRegister(ctx, g, "sam_get_monster_type", js_sam_get_monster_type, 1);
 		samJsRegister(ctx, g, "sam_get_monster_name", js_sam_get_monster_name, 1);

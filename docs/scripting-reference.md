@@ -134,7 +134,8 @@ other half — **and it lasts one frame**. The engine writes that field from the
 single frame, so your value is an override for the current frame, not a latch: set it just
 before reading combat maths, or re-apply it from a per-frame handler. `sam_is_parrying` /
 `sam_set_parry` expose a field nothing could see, though the engine has always used it to
-produce parried damage.
+produce parried damage. They are for players; `sam_monster_parry(uid)` (unreleased) makes any other
+creature with a melee weapon parry, and `world.on_monster_attack_start` tells you when to.
 
 ```lua
 sam_set_monster_target_uid(guard_uid, intruder_uid)
@@ -651,7 +652,7 @@ end
 
 `on_monster_damaged` `on_monster_died` `on_before_monster_damage`
 `world.on_monster_spawned` `world.on_monster_spell_cast` (new in 3.16.0)
-`world.on_monster_healed` (new in 3.16.0)
+`world.on_monster_healed` (new in 3.16.0) `world.on_monster_attack_start` (unreleased)
 
 ### World
 

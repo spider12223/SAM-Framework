@@ -42,6 +42,8 @@
 
 #pragma once
 
+#include <string>
+
 class Entity;
 class Stat;
 
@@ -56,6 +58,13 @@ namespace SAMCombat
 	// Never shortens an effect the victim already has. Does nothing for a vanilla weapon, a weapon with
 	// no on_hit_effect, a victim with no stats or no health left.
 	void applyItemOnHit(int itemType, Entity* attacker, Entity* victim, Stat* victimStats);
+
+	// ---- sam_monster_parry --------------------------------------------------------------
+	//
+	// Raises a creature's weapon in a parry for 35 ticks, what a player's parry lasts. Host only.
+	// False when it cannot: `why` then says what is wrong with the call, or stays empty when the
+	// creature is only busy (swinging, casting or already parrying).
+	bool monsterParry(Entity* e, std::string& why);
 
 	// ---- species damage resistance ------------------------------------------------------
 	//

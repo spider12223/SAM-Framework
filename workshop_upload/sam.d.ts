@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 406 functions, 110 events. Each function's "Multiplayer:" line starts with
+// 407 functions, 111 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -1626,6 +1626,13 @@ declare global {
   function sam_monster_lock_slot(uid: number, slot: string, locked: boolean): any;
 
   /**
+   * Make a creature parry with the weapon in its hand, as a player does with a rapier or a claymore: for 35 ticks (0.7 seconds) the weapon counts as armour in place of its shield, and a rapier strikes back at whoever hits it. (unreleased)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+   */
+  function sam_monster_parry(uid: number): boolean;
+
+  /**
    * Path a monster to a tile using the engine's real pathfinder, then put it in the hunt state so it walks there. Tile coordinates, matching sam_get_position. Returns false when the destination is unreachable.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
@@ -3050,6 +3057,8 @@ declare global {
     | "world.on_loot_rolled"
     /** Fires a map's Text Source runs a script with @sam=namespace:name in it (new in 3.17.0). Multiplayer: Fires on the host. */
     | "world.on_map_script"
+    /** Fires a creature that is not a player begins a melee swing, before the blow lands (unreleased). Multiplayer: Fires on the host. */
+    | "world.on_monster_attack_start"
     /** Fires a creature that is not a player gets HP back from a healing spell or a thrown healing potion (new in 3.16.0). Multiplayer: Fires on the host. */
     | "world.on_monster_healed"
     /** Fires a creature's species init has finished making its starting gear (worn slots and pockets alike), on its first tick. Multiplayer: Fires on the host, for every creature on its first tick. */

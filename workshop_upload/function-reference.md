@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **406 functions** and **110 events**.
+Every script function the framework exposes: **407 functions** and **111 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,7 +15,7 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (189) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (190) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
 | `screen` (40) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (52) | Reads a player. The host can read everyone; a client can read only its own player. |
@@ -47,7 +47,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Logging](#logging) (3)
 - [Loot](#loot) (12)
 - [Mechanisms](#mechanisms) (4)
-- [Monsters](#monsters) (32)
+- [Monsters](#monsters) (33)
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
 - [Panels](#panels) (22)
@@ -67,7 +67,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Truth](#truth) (17)
 - [World](#world) (27)
 - [Your own logic](#your-own-logic) (7)
-- [Events](#events) (110)
+- [Events](#events) (111)
 
 
 ## Camera
@@ -2385,6 +2385,20 @@ The monster counterpart of sam_has_effect — e.g. react when a monster you just
 **Returns:** whether the monster has the effect (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nothing at all -- no value in Lua, `undefined` in JavaScript.
+
+### `sam_monster_parry(uid)`
+
+Make a creature parry with the weapon in its hand, as a player does with a rapier or a claymore: for 35 ticks (0.7 seconds) the weapon counts as armour in place of its shield, and a rapier strikes back at whoever hits it. (unreleased)
+
+It works with any melee weapon, though Barony lets players parry only with a rapier or a claymore: check the weapon yourself if you want the same rule. False without a word in the log while the creature is swinging, casting or already parrying; with one when it holds no melee weapon or its kind has no weapon arm (a rat, a spider). A swing it begins afterwards takes over the arm, but the parry runs on. Pair it with world.on_monster_attack_start to answer a blow.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+
+**Returns:** true if it parries now (boolean), false when it cannot
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
 
 ### `sam_monster_path_to(uid, tileX, tileY)`
 
@@ -7200,6 +7214,20 @@ Fires a map's Text Source runs a script with @sam=namespace:name in it (new in 3
 | `uid` | uid (only with @attached.sam=: the thing the script is attached to) |
 
 In Barony's map editor, put this in a Text Source: @script @sam=mymod:ambush,3,goblin. It runs when the Text Source gets power (a switch, a pressure plate, a signal timer); with @triggerif=always it runs when the floor starts. No spaces inside the tag: Barony ends a tag at a space. Every mod hears every map script, so check e.script. @attached.sam= runs once for each thing the script is attached to and gives its uid.
+
+**Multiplayer:** Fires on the host.
+
+### `world.on_monster_attack_start`
+
+Fires a creature that is not a player begins a melee swing, before the blow lands (unreleased).
+
+| field | type |
+|---|---|
+| `uid` | uid (the attacker) |
+| `target_uid` | uid (its current target, 0 when none) |
+| `weapon_type` | int (-1 with bare hands or claws) |
+
+The blow lands when the wind-up ends, about 10 ticks later for most creatures, so there is time to answer it (sam_monster_parry). It can still miss, and target_uid is who the creature is after, not necessarily who is hit. Bows, thrown weapons, staves and spells do not fire it. It fires for every creature, allies and enemies alike, and often: return early when the uid is none of yours. Do not call sam_monster_attack on the same creature from inside the handler: that fires it again.
 
 **Multiplayer:** Fires on the host.
 
