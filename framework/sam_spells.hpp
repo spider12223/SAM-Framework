@@ -24,6 +24,8 @@
 #include <vector>
 #include <map>
 
+class Entity;
+class SamValue;         // sam_value.hpp
 struct SAMModManifest;  // from sam_workshop.hpp (full type only needed in the .cpp)
 
 // Custom spell ids occupy [2000, ...). Well clear of vanilla (<225), elements
@@ -125,6 +127,13 @@ public:
 	// The name scripts see for a spell id: the "namespace:spell" a mod declared, else the
 	// engine's internal name, else "" for an id nothing defines.
 	static std::string scriptName(int spellId);
+
+	// sam_monster_cast_spell with a third argument: `caster` casts `spellId` at a creature ({ uid }),
+	// at a tile ({ x, y }) or straight ahead ({}), and a focus with `charge`. Unlike the plain call this
+	// fills CastSpellProps_t, which walls, summons, areas, touch spells and foci do nothing without.
+	// False when nothing was cast: `why` then says what is wrong with the call, or stays empty when a
+	// touch spell's target is only out of sight or reach. `missile` is null for a spell that makes none.
+	static bool castFromMonster(Entity* caster, int spellId, const SamValue& at, std::string& why, Entity*& missile);
 
 	// One occupied hotbar slot, for sam_get_hotbar. slot is 0 to 9. For a spell, `type` is the spell's
 	// id and `name` its scriptName; for an item, `type` is the item type and `name` its internal name

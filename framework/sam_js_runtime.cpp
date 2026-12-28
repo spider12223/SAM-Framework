@@ -4297,6 +4297,40 @@ namespace
 #endif
 	}
 
+	// sam_monster_defend(uid, ticks) -> boolean. Lua parity: lua_sam_monster_defend.
+	JSValue js_sam_monster_defend(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0, ticks = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_monster_defend") ) { return JS_FALSE; }
+		if ( !samJsReqI32Wide(ctx, argc, argv, 1, &ticks, "sam_monster_defend") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		if ( multiplayer == CLIENT ) { SAM_WARN("JS", "sam_monster_defend refused: host only."); return JS_FALSE; }
+		std::string why;
+		const bool ok = SAMMonsters::raiseShield(samResolveMonster(uid), ticks, why);
+		if ( !why.empty() ) { SAM_WARN("JS", "sam_monster_defend: " + why); }
+		return JS_NewBool(ctx, ok);
+#else
+		return JS_FALSE;
+#endif
+	}
+
+	// sam_set_monster_sneaking(uid, on) -> boolean. Lua parity: lua_sam_set_monster_sneaking.
+	JSValue js_sam_set_monster_sneaking(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		int64_t uid = 0;
+		if ( !samJsReqI32Wide(ctx, argc, argv, 0, &uid, "sam_set_monster_sneaking") ) { return JS_FALSE; }
+#ifdef SAM_JS_HAVE_BARONY
+		bool on = false;
+		if ( !samBoolReqJs(ctx, argc, argv, 1, "sam_set_monster_sneaking", &on) ) { return JS_FALSE; }
+		if ( multiplayer == CLIENT ) { SAM_WARN("JS", "sam_set_monster_sneaking refused: host only."); return JS_FALSE; }
+		return JS_NewBool(ctx, SAMMonsters::setSneaking(samResolveMonster(uid), on));
+#else
+		return JS_FALSE;
+#endif
+	}
+
 	// sam_monster_charge(uid, ticks) -> boolean. Lua parity: lua_sam_monster_charge.
 	// Drives MONSTER_STATE_GENERIC_CHARGE, an implemented-but-never-triggered engine behaviour.
 	JSValue js_sam_monster_charge(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
@@ -8071,6 +8105,16 @@ namespace
 		if ( !e ) { SAM_WARN("JS", "sam_monster_cast_spell: no monster uid " + std::to_string((long long)uid)); return JS_UNDEFINED; }
 		const int id = samJsResolveSpellId(spell);
 		if ( id < 0 ) { SAM_ERROR("JS", "sam_monster_cast_spell: unknown spell '" + spell + "'."); return JS_UNDEFINED; }
+		if ( samHasArg(argc, argv, 2) )
+		{
+			SamValue at;
+			std::string why;
+			Entity* aimed = nullptr;
+			if ( !samJsToValue(ctx, argv[2], at, why) ) { SAM_WARN("JS", "sam_monster_cast_spell: the third argument holds " + why + "."); return JS_FALSE; }
+			const bool ok = SAMSpells::castFromMonster(e, id, at, why, aimed);
+			if ( !why.empty() ) { SAM_WARN("JS", "sam_monster_cast_spell: " + why); }
+			return aimed ? JS_NewInt64(ctx, (int64_t)aimed->getUID()) : JS_NewBool(ctx, ok);
+		}
 		Entity* missile = samJsCastAimed(e, id, false, 0, 0);
 		return missile ? JS_NewInt64(ctx, (int64_t)missile->getUID()) : JS_UNDEFINED;
 #else
@@ -9943,6 +9987,8 @@ namespace
 		samJsRegister(ctx, g, "sam_monster_face", js_sam_monster_face, 3);
 		samJsRegister(ctx, g, "sam_monster_attack", js_sam_monster_attack, 1);
 		samJsRegister(ctx, g, "sam_monster_parry", js_sam_monster_parry, 1);
+		samJsRegister(ctx, g, "sam_monster_defend", js_sam_monster_defend, 2);
+		samJsRegister(ctx, g, "sam_set_monster_sneaking", js_sam_set_monster_sneaking, 2);
 		samJsRegister(ctx, g, "sam_monster_charge", js_sam_monster_charge, 2);
 		samJsRegister(ctx, g, "sam_get_monster_type", js_sam_get_monster_type, 1);
 		samJsRegister(ctx, g, "sam_get_monster_name", js_sam_get_monster_name, 1);
@@ -9990,7 +10036,7 @@ namespace
 		// v1.5.0 spell freedom (twins of the Lua bindings)
 		samJsRegister(ctx, g, "sam_cast_spell_at", js_sam_cast_spell_at, 3);
 		samJsRegister(ctx, g, "sam_cast_spell_pos", js_sam_cast_spell_pos, 4);
-		samJsRegister(ctx, g, "sam_monster_cast_spell", js_sam_monster_cast_spell, 2);
+		samJsRegister(ctx, g, "sam_monster_cast_spell", js_sam_monster_cast_spell, 3);
 		samJsRegister(ctx, g, "sam_get_spells", js_sam_get_spells, 1);
 		samJsRegister(ctx, g, "sam_get_hotbar", js_sam_get_hotbar, 1);
 		samJsRegister(ctx, g, "sam_player_knows_spell", js_sam_player_knows_spell, 2);

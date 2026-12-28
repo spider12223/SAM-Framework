@@ -39,6 +39,8 @@
 #include "stat.hpp"              // stats[]->inventory (the spell items addSpell creates)
 #include "entity.hpp"            // uidToEntity, actMonster: the polymorph queue (3.15.0)
 #include "game.hpp"              // currentlevel, secretlevel
+#include "collision.hpp"         // lineTrace: how far a creature's spell reaches
+#include "sam_value.hpp"         // where a creature aims (sam_monster_cast_spell)
 
 #include <fstream>
 #include <sstream>
@@ -957,4 +959,72 @@ std::string SAMSpells::getIconPath(int spellId)
 	// it runs for every spell slot on the hotbar every frame.
 	const SAMSpellDef* def = getSpell(spellId);
 	return def ? def->iconResolved : std::string();
+}
+
+bool SAMSpells::castFromMonster(Entity* caster, int spellId, const SamValue& at, std::string& why, Entity*& missile)
+{
+	why.clear();
+	missile = nullptr;
+	spell_t* spell = getSpellFromID(spellId);
+	if ( !caster || !caster->getStats() || caster->getStats()->HP <= 0 || !spell ) { return false; }
+	if ( !at.isMap() ) { why = "the third argument must be a table { uid } or { x, y }, with an optional charge."; return false; }
+	for ( const auto& kv : at.map )
+	{
+		if ( kv.first != "uid" && kv.first != "x" && kv.first != "y" && kv.first != "charge" ) { why = "unknown option '" + kv.first + "' (uid, x, y, charge)."; return false; }
+		if ( !kv.second.isNil() && !kv.second.isNumber() ) { why = kv.first + " must be a number."; return false; }
+	}
+	const auto has = [&at](const char* key) { const SamValue* v = at.get(key); return v && !v->isNil(); };
+	if ( has("x") != has("y") || (has("uid") && has("x")) ) { why = "give either uid, or both x and y."; return false; }
+
+	const long long charge = at.whole("charge", 0);
+	if ( has("charge") && (charge < 1 || charge > 127) ) { why = "charge must be 1 to 127."; return false; }
+
+	const bool touch = spell->rangefinder == RANGEFINDER_TOUCH || spell->rangefinder == RANGEFINDER_TOUCH_INTERACT;
+	if ( spell->rangefinder == RANGEFINDER_TOUCH_WALL_TILE ) { why = "a creature cannot aim a spell that is cast on a wall."; return false; }
+	if ( touch && !has("uid") ) { why = "this spell is cast on a creature or a thing: give its uid."; return false; }
+
+	CastSpellProps_t props;
+	double yaw = caster->yaw;
+	if ( has("uid") )
+	{
+		const long long uid = at.whole("uid", 0);
+		Entity* target = (uid > 0 && uid <= 0x7FFFFFFFLL) ? uidToEntity((Sint32)uid) : nullptr;
+		if ( !target ) { why = "no entity uid " + std::to_string(uid) + "."; return false; }
+		// The engine's own aim for a monster, which reads the target it is fighting.
+		const auto fighting = caster->monsterTarget;
+		caster->monsterTarget = target->getUID();
+		const bool aimed = props.setToMonsterCast(caster, spellId);
+		caster->monsterTarget = fighting;
+		if ( !aimed ) { return false; }
+		if ( target != caster ) { yaw = atan2(target->y - caster->y, target->x - caster->x); }
+	}
+	else
+	{
+		// The same reach as setToMonsterCast, stopping short of a wall. lineTrace writes the global `hit`.
+		double dist = std::max<double>(64.0, spell->distance) + 16.0;
+		if ( has("x") )
+		{
+			const double tx = at.whole("x", 0) * 16 + 8, ty = at.whole("y", 0) * 16 + 8;
+			if ( tx < 0 || ty < 0 || tx >= map.width * 16 || ty >= map.height * 16 ) { why = "that tile is off the map."; return false; }
+			const double dx = tx - caster->x, dy = ty - caster->y;
+			if ( dx != 0.0 || dy != 0.0 ) { yaw = atan2(dy, dx); }
+			dist = std::min(dist, sqrt(dx * dx + dy * dy));
+		}
+		const auto savedHit = hit;
+		const double clear = lineTrace(nullptr, caster->x, caster->y, yaw, dist, 0, false);
+		hit = savedHit;
+		if ( clear < dist ) { dist = std::max(0.0, clear - 1.0); }
+		props.caster_x = caster->x;
+		props.caster_y = caster->y;
+		props.target_x = caster->x + dist * cos(yaw);
+		props.target_y = caster->y + dist * sin(yaw);
+	}
+	// What a player's focus sends when it is let go (Entity::handleEffects): the charge, and bit 7 for "finished".
+	if ( charge > 0 ) { props.optionalData = (Uint8)(charge | (1 << 7)); }
+
+	const real_t savedYaw = caster->yaw;
+	caster->yaw = yaw;
+	missile = castSpell(caster->getUID(), spell, false, true, false, &props);
+	caster->yaw = savedYaw;
+	return true;
 }

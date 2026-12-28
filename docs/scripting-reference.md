@@ -136,6 +136,8 @@ before reading combat maths, or re-apply it from a per-frame handler. `sam_is_pa
 `sam_set_parry` expose a field nothing could see, though the engine has always used it to
 produce parried damage. They are for players; `sam_monster_parry(uid)` (unreleased) makes any other
 creature with a melee weapon parry, and `world.on_monster_attack_start` tells you when to.
+`sam_monster_defend(uid, ticks)` (unreleased) makes it hold its shield up for a time, and
+`sam_set_monster_sneaking(uid, on)` (unreleased) makes others notice it as late as a sneaking player.
 
 ```lua
 sam_set_monster_target_uid(guard_uid, intruder_uid)

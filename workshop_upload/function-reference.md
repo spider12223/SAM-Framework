@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **407 functions** and **111 events**.
+Every script function the framework exposes: **409 functions** and **111 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,7 +15,7 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (190) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (192) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
 | `screen` (40) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (52) | Reads a player. The host can read everyone; a client can read only its own player. |
@@ -47,7 +47,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Logging](#logging) (3)
 - [Loot](#loot) (12)
 - [Mechanisms](#mechanisms) (4)
-- [Monsters](#monsters) (33)
+- [Monsters](#monsters) (35)
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
 - [Panels](#panels) (22)
@@ -2342,6 +2342,21 @@ Self-terminating: it stops when the timer ends OR the instant it hits anything, 
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
 
+### `sam_monster_defend(uid, ticks)`
+
+Make a creature hold its shield up for that many ticks (50 to a second), in a fight or before one, with all a raised shield does for it. 0 lowers it. A new call replaces the time that is left. (unreleased)
+
+It does not begin an attack while the shield is up, and a swing that already began finishes first. A quiver is not a shield. The shield comes down at once when it is taken away. Barony draws the raised arm only for kinds that have one, humans among them.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `ticks` | int (0 to 500) |
+
+**Returns:** true on success (boolean); false, with the reason in the log, when it holds no shield or the time is out of range
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+
 ### `sam_monster_equip(uid, slot, item, [beatitude], [status], [count])`
 
 Put an item into a monster's equipment slot. Resolves a custom "ns:item" first and falls back to a vanilla item name. An unknown slot is refused and the valid list is logged. The last three arguments are the same three sam_grant_item takes, so a monster can be given a cursed, a broken or a stacked item.
@@ -2498,6 +2513,21 @@ A style is not kept in the save file: set it again after a load. A follower that
 **Returns:** true when the style is set (boolean); false, with the reason in the log, for a uid that is not a living monster, a range outside 1..64, a value of the wrong kind, or a font that does not load on the host or whose size is outside 8..128
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers.
+
+### `sam_set_monster_sneaking(uid, on)`
+
+Make a creature sneak, or stop: other creatures notice it as late as they notice a sneaking player, at about half the distance. (unreleased)
+
+It changes only how well others see it, not how fast it walks or how it looks. As for a player, a raised shield ends the benefit while it is up. Gone when the creature dies or the floor changes, and not saved: set it again after either.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `on` | boolean |
+
+**Returns:** true on success (boolean), false for a uid that is not a living monster
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
 
 ### `sam_set_monster_stat(uid, stat, value)`
 
@@ -4644,16 +4674,19 @@ Teach a player a spell: a vanilla SPELL_ name, a custom "namespace:spell", or th
 
 **Multiplayer:** `owner`. The state lives on the player's own machine: on the host, a call about a player on another machine (named by `player`) is carried to that machine and done there, and returns true once it is sent. A player whose game does not run S.A.M is refused with a warning. A client's call is refused with a one-time warning and returns false. Carried to the player's own machine, where their spell list lives. Works for every player whose game runs S.A.M; a player without S.A.M is refused with a warning. When granting to another player prefer the NAME, because a mod's spell numbers follow mod load order. If their game refuses (the spell is already known), the reason shows in the host's log.
 
-### `sam_monster_cast_spell(uid, spell)`
+### `sam_monster_cast_spell(uid, spell, [at])`
 
-Make a monster (or a companion) cast a spell along its own facing. Free cast, host-only.
+Make a monster (or a companion) cast a spell along its own facing. Free cast, host-only. With at (unreleased) it casts at a creature ({ uid }) or a tile ({ x, y }), as a player aims, without turning its body. Spells that need a target or a place (a touch spell, a wall, an area, a summon) need it: without it they do little or nothing.
+
+Reach is Barony's own for a creature's cast: the spell's distance, at least 4 tiles, plus one, cut short by a wall. A touch spell needs a uid in reach and in sight, and answers false without a word in the log when it is not; anything wrong with the table is false with the reason in the log. Spells cast on a wall (Tunnel, Windgate) are refused. charge does what holding a focus does for a player: a holy one (spell_foci_light_...) helps every friend around the caster, a dark one (spell_foci_dark_...) opens in front of it, up to 4 tiles away. The creature needs no focus in its hand, and its charge does not build up by itself: wait as long as you want it to take.
 
 | argument | type |
 |---|---|
 | `uid` | uid |
 | `spell` | string — one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
+| `at` *(optional)* | table (unreleased) — one of: `uid: the creature or thing to cast at`, `x, y: the tile to cast at, instead of uid`, `charge: 1 to 127, for a focus` |
 
-**Returns:** the missile's uid (int), or nil/undefined
+**Returns:** the missile's uid (int), or nil/undefined. With at: the missile's uid, true when the spell went out without a missile, or false when it did not
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript).
 

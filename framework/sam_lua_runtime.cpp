@@ -8008,6 +8008,40 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
+	// sam_monster_defend(uid, ticks) -> boolean. The work is SAMMonsters::raiseShield, shared with JavaScript.
+	int lua_sam_monster_defend(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const long long uid = (long long)samCheckInteger(Ls, 1);
+		const long long ticks = (long long)samCheckInteger(Ls, 2);
+#ifdef SAM_LUA_HAVE_BARONY
+		if ( multiplayer == CLIENT ) { SAM_WARN("LUA", "sam_monster_defend refused: host only."); lua_pushboolean(Ls, 0); return 1; }
+		std::string why;
+		const bool ok = SAMMonsters::raiseShield(samResolveMonster(uid), ticks, why);
+		if ( !why.empty() ) { SAM_WARN("LUA", "sam_monster_defend: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+		return 1;
+#else
+		(void)uid; (void)ticks; lua_pushboolean(Ls, 0); return 1;
+#endif
+	}
+
+	// sam_set_monster_sneaking(uid, on) -> boolean
+	int lua_sam_set_monster_sneaking(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const long long uid = (long long)samCheckInteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		bool on = false;
+		if ( !samBoolReq(Ls, 2, "sam_set_monster_sneaking", &on) ) { lua_pushboolean(Ls, 0); return 1; }
+		if ( multiplayer == CLIENT ) { SAM_WARN("LUA", "sam_set_monster_sneaking refused: host only."); lua_pushboolean(Ls, 0); return 1; }
+		lua_pushboolean(Ls, SAMMonsters::setSneaking(samResolveMonster(uid), on) ? 1 : 0);
+		return 1;
+#else
+		(void)uid; lua_pushboolean(Ls, 0); return 1;
+#endif
+	}
+
 	// sam_monster_charge(uid, ticks) -> boolean
 	//
 	// Send a monster into a straight-line charge for `ticks`. This drives
@@ -9676,8 +9710,9 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
-	// sam_monster_cast_spell(uid, spell) -> missile uid | nil. Make a monster cast a spell along
-	// its own facing. Host-only, free cast.
+	// sam_monster_cast_spell(uid, spell, [at]) -> missile uid | nil. Make a monster cast a spell along
+	// its own facing. Host-only, free cast. With `at` it is aimed (SAMSpells::castFromMonster, shared
+	// with JavaScript) and answers the missile's uid, true for a cast without a missile, or false.
 	int lua_sam_monster_cast_spell(lua_State* Ls)
 	{
 		SAMLogger::noteApiCall();
@@ -9690,6 +9725,17 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		if ( !e ) { SAM_WARN("LUA", "sam_monster_cast_spell: no monster uid " + std::to_string(uid)); lua_pushnil(Ls); return 1; }
 		const int id = samResolveSpellId(spell);
 		if ( id < 0 ) { SAM_ERROR("LUA", "sam_monster_cast_spell: unknown spell '" + spell + "'."); lua_pushnil(Ls); return 1; }
+		if ( !lua_isnoneornil(Ls, 3) )
+		{
+			SamValue at;
+			std::string why;
+			Entity* aimed = nullptr;
+			if ( !samLuaToValue(Ls, 3, at, why) ) { SAM_WARN("LUA", "sam_monster_cast_spell: the third argument holds " + why + "."); lua_pushboolean(Ls, 0); return 1; }
+			const bool ok = SAMSpells::castFromMonster(e, id, at, why, aimed);
+			if ( !why.empty() ) { SAM_WARN("LUA", "sam_monster_cast_spell: " + why); }
+			if ( aimed ) { lua_pushinteger(Ls, (lua_Integer)aimed->getUID()); } else { lua_pushboolean(Ls, ok ? 1 : 0); }
+			return 1;
+		}
 		Entity* missile = samCastAimed(e, id, false, 0, 0);
 		if ( !missile ) { lua_pushnil(Ls); return 1; }
 		lua_pushinteger(Ls, (lua_Integer)missile->getUID());
@@ -11810,6 +11856,8 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_monster_face", lua_sam_monster_face);
 		samLuaRegister(L, "sam_monster_attack", lua_sam_monster_attack);
 		samLuaRegister(L, "sam_monster_parry", lua_sam_monster_parry);
+		samLuaRegister(L, "sam_monster_defend", lua_sam_monster_defend);
+		samLuaRegister(L, "sam_set_monster_sneaking", lua_sam_set_monster_sneaking);
 		samLuaRegister(L, "sam_monster_charge", lua_sam_monster_charge);
 		samLuaRegister(L, "sam_get_monster_type", lua_sam_get_monster_type);
 		samLuaRegister(L, "sam_get_monster_name", lua_sam_get_monster_name);

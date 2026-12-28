@@ -835,6 +835,9 @@ namespace
 	std::unordered_map<std::uint32_t, std::uint32_t>& s_shoves = *new std::unordered_map<std::uint32_t, std::uint32_t>;   // uid -> the tick it ends
 	std::unordered_map<std::uint32_t, Order>& s_orders = *new std::unordered_map<std::uint32_t, Order>;                   // by follower uid
 
+	std::set<std::uint32_t>& s_sneaking = *new std::set<std::uint32_t>;
+	std::unordered_map<std::uint32_t, std::uint32_t>& s_shields = *new std::unordered_map<std::uint32_t, std::uint32_t>;  // uid -> the tick it ends
+
 	bool toldToWait(Entity* e)
 	{
 		if ( e->monsterAllyState != ALLY_STATE_DEFEND ) { return false; }
@@ -859,6 +862,8 @@ void SAMMonsters::clear()
 	s_tactics.clear();
 	s_orders.clear();
 	s_shoves.clear();
+	s_sneaking.clear();
+	s_shields.clear();
 	s_monsterBodies.clear();
 	s_variantsById.clear();
 	s_anyBodyDeclared = false;
@@ -1281,6 +1286,56 @@ void SAMMonsters::forgetTactics(std::uint32_t uid)
 	if ( !s_tactics.empty() ) { s_tactics.erase(uid); }
 	if ( !s_orders.empty() ) { s_orders.erase(uid); }
 	if ( !s_shoves.empty() ) { s_shoves.erase(uid); }
+	if ( !s_sneaking.empty() ) { s_sneaking.erase(uid); }
+	if ( !s_shields.empty() ) { s_shields.erase(uid); }
+}
+
+bool SAMMonsters::setSneaking(Entity* my, bool on)
+{
+	if ( !my || !my->getStats() || my->getStats()->HP <= 0 ) { return false; }
+	if ( on ) { s_sneaking.insert(my->getUID()); } else { s_sneaking.erase(my->getUID()); }
+	return true;
+}
+
+bool SAMMonsters::sneaks(std::uint32_t uid) { return !s_sneaking.empty() && s_sneaking.count(uid) > 0; }
+
+bool SAMMonsters::raiseShield(Entity* my, long long forTicks, std::string& why)
+{
+	why.clear();
+	Stat* st = my ? my->getStats() : nullptr;
+	if ( !st || st->HP <= 0 ) { return false; }
+	if ( forTicks < 0 || forTicks > 500 ) { why = "ticks must be 0 to 500 (50 to a second)."; return false; }
+	if ( forTicks == 0 )
+	{
+		const auto it = s_shields.find(my->getUID());
+		if ( it != s_shields.end() ) { it->second = ::ticks; }   // holdShield lowers it
+		return true;
+	}
+	if ( !st->shield || itemTypeIsQuiver(st->shield->type) ) { why = "the creature holds no shield. Give it one with sam_monster_equip."; return false; }
+	s_shields[my->getUID()] = ::ticks + (std::uint32_t)forTicks;
+	return true;
+}
+
+bool SAMMonsters::holdsShield(std::uint32_t uid)
+{
+	if ( s_shields.empty() ) { return false; }
+	const auto it = s_shields.find(uid);
+	return it != s_shields.end() && (std::int32_t)(it->second - ::ticks) > 0;
+}
+
+void SAMMonsters::holdShield(Entity* my)
+{
+	if ( s_shields.empty() ) { return; }
+	const auto it = s_shields.find(my->getUID());
+	if ( it == s_shields.end() ) { return; }
+	const bool up = (std::int32_t)(it->second - ::ticks) > 0;
+	if ( !up ) { s_shields.erase(it); }
+	const int want = up ? MONSTER_DEFEND_HOLD : MONSTER_DEFEND_NONE;
+	if ( my->monsterDefend != want )
+	{
+		my->monsterDefend = want;
+		serverUpdateEntitySkill(my, 47);   // the raised shield, on the clients' screens
+	}
 }
 
 void SAMMonsters::noteShove(std::uint32_t uid, int ticks) { s_shoves[uid] = ::ticks + (std::uint32_t)std::max(0, ticks); }

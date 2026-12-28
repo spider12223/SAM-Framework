@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "monstermovestest",
+  "name": "Monster Moves Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.18.0",
+  "description": "Checks what a creature can be made to do like a player: sam_monster_cast_spell aimed at a creature or a tile, and with a focus's charge; sam_set_monster_sneaking against a creature that looks for it; sam_monster_defend with and without a shield. Run it with tools/run_mod_test.sh MonsterMovesTest."
+}

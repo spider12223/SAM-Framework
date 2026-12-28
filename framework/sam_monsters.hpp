@@ -209,6 +209,19 @@ public:
 	static void noteShove(std::uint32_t uid, int ticks);
 	static bool shoved(std::uint32_t uid);
 
+	// sam_set_monster_sneaking: enemies see the creature as they see a sneaking player. Asked by
+	// Entity::entityLightAfterReductions. Barony clears Stat::sneaking for monsters every tick, so it is
+	// kept here, by uid on the host, and is gone with the creature.
+	static bool setSneaking(Entity* my, bool on);
+	static bool sneaks(std::uint32_t uid);
+
+	// sam_monster_defend: a creature holds its shield up for `forTicks` (0 lowers it) and does not begin
+	// an attack meanwhile. False when it cannot; `why` says why.
+	static bool raiseShield(Entity* my, long long forTicks, std::string& why);
+	static bool holdsShield(std::uint32_t uid);
+	// Once a tick from actMonster, before Barony decides whether the shield is up.
+	static void holdShield(Entity* my);
+
 	// The order a player gave a follower. Wait and move both end in ALLY_STATE_DEFEND, so which one it
 	// was is remembered here; called at the end of Entity::monsterAllySendCommand.
 	static void noteOrder(Entity* ally, int command, std::uint32_t target);

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "monstermovesjstest",
+  "name": "Monster Moves JS Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.18.0",
+  "description": "The JavaScript twin of MonsterMovesTest: the answers of the aimed sam_monster_cast_spell, sam_set_monster_sneaking and sam_monster_defend. Run it with tools/run_mod_test.sh MonsterMovesJsTest."
+}
