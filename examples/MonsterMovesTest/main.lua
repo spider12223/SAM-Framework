@@ -2,10 +2,10 @@
 --
 --   tools/run_mod_test.sh MonsterMovesTest        ->  PASS, exit code 0
 --
--- Everything stands on one straight line of open floor, starting at the player. Whoever must not move is
+-- The casts happen on a straight line of open floor, starting at the player. Whoever must not move is
 -- paralysed. Each cast is judged by what it did, not by its answer: Curse Flesh by its effect on the
 -- goblin, Hologram by where the copy stands, a focus by the effect it leaves.
--- Sneaking is judged by a goblin 3 tiles away that looks at Ash. Its PER is set so that it would see Ash
+-- Sneaking is judged on another line, away from the player, by a goblin 3 tiles away that looks at Ash. Its PER is set so that it would see Ash
 -- at about 4.5 tiles, and a sneaking Ash at half that.
 -- Not here: how any of it looks. Watch that by hand.
 
@@ -17,8 +17,9 @@ end
 
 local ash, goblin, acBefore
 local px, py, dx, dy, room = 0, 0, 1, 0, 0
+local lookX, lookY, lookDx, lookDy   -- the line for sneaking: the goblin on its first tile, Ash on its fourth
 local swings = 0
-local looking = false
+local looking, sawAsh = false, false
 local phase, ticksLeft = nil, nil
 
 local function at(n) return px + dx * n, py + dy * n end
@@ -34,9 +35,30 @@ local function openLine()
 	end
 end
 
-local function newGoblin(n, still)
+local function lookAt(n) return lookX + lookDx * n, lookY + lookDy * n end
+
+local function findLookLine()
+	for far = 6, 24 do
+		for ox = -far, far do
+			for oy = -far, far do
+				if math.max(math.abs(ox), math.abs(oy)) == far then
+					for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+						local n = ox * d[1] + oy * d[2] > 0 and 0 or 9      -- the player is behind the goblin's back
+						while n < 4 and sam_can_stand(ash, px + ox + d[1] * n, py + oy + d[2] * n) do n = n + 1 end
+						if n == 4 and #sam_find_entities(px + ox, py + oy, 8, "monster") == 0 then   -- nobody else to look at
+							lookX, lookY, lookDx, lookDy = px + ox, py + oy, d[1], d[2]
+							return true
+						end
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+local function newGoblin(x, y, still)
 	if goblin then sam_remove_entity(goblin) end
-	local x, y = at(n)
 	goblin = sam_spawn_monster(x, y, "goblin")
 	sam_set_monster_stat(goblin, "MAXHP", 9000)
 	sam_set_monster_stat(goblin, "HP", 9000)
@@ -50,12 +72,13 @@ local function hologramNear(x, y)
 end
 
 local function lookForAsh()
-	newGoblin(2, false)
-	local x, y = at(5)
+	local gx, gy = lookAt(0)
+	newGoblin(gx, gy, false)
+	local x, y = lookAt(3)
 	local light = math.max(24, sam_get_light_at(x, y))
 	sam_set_monster_stat(goblin, "PER", math.floor((72 - light) / 4))
-	looking = true
-	return 100
+	looking, sawAsh = true, false
+	return 150      -- it looks around once a second
 end
 
 local steps = {
@@ -67,10 +90,11 @@ local steps = {
 	end,
 	function()
 		openLine()
-		check("6 tiles of open floor to test on", room >= 6, room)
+		check("4 tiles of open floor beside the player", room >= 4, room)
 		sam_apply_monster_effect(ash, "PARALYZED", 9000)
 		put(ash, 1)
-		newGoblin(3, true)
+		local x, y = at(3)
+		newGoblin(x, y, true)
 		return 25
 	end,
 
@@ -137,29 +161,30 @@ local steps = {
 
 		-- sneaking
 		check("a uid that is nobody cannot sneak", sam_set_monster_sneaking(999999, true) == false)
-		put(ash, 5)
+		local found = findLookLine()
+		check("4 tiles of open floor away from the player", found, lookX)
+		if not found then lookX, lookY, lookDx, lookDy = px, py, dx, dy end
+		sam_set_position(ash, lookAt(3))
 		check("Ash sneaks", sam_set_monster_sneaking(ash, true) == true)
 		return lookForAsh()
 	end,
 	function()
-		check("the goblin does not see a sneaking Ash", sam_get_monster_target_uid(goblin) ~= ash, sam_get_monster_target_uid(goblin))
+		check("the goblin does not see a sneaking Ash", not sawAsh, sam_get_monster_target_uid(goblin))
 		check("Ash stops sneaking", sam_set_monster_sneaking(ash, false) == true)
 		return lookForAsh()
 	end,
 	function()
-		check("now it sees Ash", sam_get_monster_target_uid(goblin) == ash, sam_get_monster_target_uid(goblin))
+		check("now it sees Ash", sawAsh, sam_get_monster_target_uid(goblin))
 		looking = false
 		sam_remove_entity(goblin)
 		goblin = nil
 
 		-- the shield
 		sam_remove_monster_effect(ash, "PARALYZED")
-		sam_monster_unequip(ash, "shield")
-		sam_monster_equip(ash, "weapon", "IRON_SWORD")
-		return 25
-	end,
-	function()
+		put(ash, 1)
+		sam_monster_unequip(ash, "shield")      -- it falls on the floor and Ash soon picks it up again: ask at once
 		check("no shield, nothing to raise", sam_monster_defend(ash, 100) == false)
+		sam_monster_equip(ash, "weapon", "IRON_SWORD")
 		check("Ash takes a shield", sam_monster_equip(ash, "shield", "STEEL_SHIELD") == true)
 		return 25
 	end,
@@ -186,7 +211,8 @@ local steps = {
 	function()
 		check("it is down", sam_get_ac(ash) == acBefore, sam_get_ac(ash))
 		put(ash, 1)
-		newGoblin(2, true)
+		local x, y = at(2)
+		newGoblin(x, y, true)
 		sam_monster_defend(ash, 200)
 		sam_set_monster_target_uid(ash, goblin, false, true)
 		swings = 0
@@ -221,9 +247,19 @@ function on_event(e)
 end
 
 function on_tick(e)
+	if looking and sam_monster_has_effect(goblin, "ASLEEP") then   -- one new goblin in eight sleeps
+		sam_log("looking: the goblin was asleep, woken")
+		sam_remove_monster_effect(goblin, "ASLEEP")
+	end
+	if looking and sam_get_monster_target_uid(goblin) == ash then sawAsh = true end
+	if looking and ticksLeft % 25 == 0 then
+		local gx, gy = sam_get_position(goblin)
+		local ax, ay = sam_get_position(ash)
+		sam_log(string.format("looking: goblin %s,%s Ash %s,%s light %s target %s", gx, gy, ax, ay, sam_get_light_at(ax, ay), sam_get_monster_target_uid(goblin)))
+	end
 	if looking and (sam_get_monster_target_uid(goblin) or 0) == 0 then   -- it would wander off and look elsewhere
-		put(goblin, 2)
-		local x, y = at(5)
+		sam_set_position(goblin, lookAt(0))
+		local x, y = lookAt(3)
 		sam_monster_face(goblin, x, y)
 	end
 	if ticksLeft == nil then return end
