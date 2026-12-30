@@ -5,8 +5,8 @@
 -- Ash is a party member with an iron sword. The armour number (sam_get_ac) goes up while a parry is
 -- open, which is how a script can see it. Being able to parry a second time is the proof that the
 -- creature left the pose: a creature stuck in it is busy forever.
--- Then a real fight: a goblin swings at Ash, who answers each swing with a parry of a rapier. The rapier
--- strikes back, which shows as health the goblin loses while Ash is parrying and not swinging.
+-- Then a real fight: a goblin swings at Ash, who holds a shield up, so never swings, and
+-- answers each swing with a parry of a rapier. The rapier strikes back, which shows as health the goblin loses.
 -- Not here: how the arm looks. Watch that by hand.
 
 local pass, fail = 0, 0
@@ -25,6 +25,14 @@ local phase, ticksLeft = nil, nil
 local function beside(x, y)
 	for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
 		if sam_is_spawnable(x + d[1], y + d[2]) then return x + d[1], y + d[2] end
+	end
+end
+
+-- Wild creatures near Ash would join in; one rat in 50 even brings a pack of six.
+local function clearWild()
+	local x, y = sam_get_position(ash)
+	for _, uid in ipairs(sam_find_entities(x, y, 20, "monster")) do
+		if uid ~= ash then sam_remove_entity(uid) end
 	end
 end
 
@@ -70,8 +78,9 @@ local steps = {
 		return 60
 	end,
 	function()
-		sam_remove_entity(rat)
+		clearWild()
 		sam_monster_equip(ash, "weapon", "RAPIER")
+		sam_monster_equip(ash, "shield", "STEEL_SHIELD")   -- held up, so Ash never swings: what the goblin loses is the rapier's answer
 		sam_set_damage_immune(sam_get_player_uid(0), true)
 		-- two tiles in front of the player, where it can be watched, if that is free
 		local px, py = sam_get_position(sam_get_player_uid(0))
@@ -127,6 +136,7 @@ function on_tick(e)
 		if (sam_get_hp(goblin) or hpThen) < hpThen then struck, hpThen = struck + 1, nil
 		elseif windowEnd <= 0 then hpThen = nil end
 	end
+	if watching and ticksLeft % 250 == 0 then sam_monster_defend(ash, 300) end
 	if ticksLeft == nil then return end
 	ticksLeft = ticksLeft - 1
 	if ticksLeft <= 0 then

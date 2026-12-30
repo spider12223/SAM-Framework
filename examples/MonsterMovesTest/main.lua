@@ -71,14 +71,26 @@ local function hologramNear(x, y)
 	end
 end
 
+-- The light on Ash changes: some goblins carry a torch.
+local function setSight()
+	local light = math.max(24, sam_get_light_at(sam_get_position(ash)))
+	sam_set_monster_stat(goblin, "PER", math.floor((72 - light) / 4))
+end
+
 local function lookForAsh()
 	local gx, gy = lookAt(0)
 	newGoblin(gx, gy, false)
-	local x, y = lookAt(3)
-	local light = math.max(24, sam_get_light_at(x, y))
-	sam_set_monster_stat(goblin, "PER", math.floor((72 - light) / 4))
+	setSight()
 	looking, sawAsh = true, false
 	return 150      -- it looks around once a second
+end
+
+-- Wild creatures near Ash would join in.
+local function clearWild()
+	local x, y = sam_get_position(ash)
+	for _, uid in ipairs(sam_find_entities(x, y, 20, "monster")) do
+		if uid ~= ash then sam_remove_entity(uid) end
+	end
 end
 
 local steps = {
@@ -89,6 +101,8 @@ local steps = {
 		return 50              -- Barony dresses a new human a moment later
 	end,
 	function()
+		sam_set_monster_stat(ash, "MAXHP", 2000)      -- the goblin that sees Ash also attacks
+		sam_set_monster_stat(ash, "HP", 2000)
 		openLine()
 		check("4 tiles of open floor beside the player", room >= 4, room)
 		sam_apply_monster_effect(ash, "PARALYZED", 9000)
@@ -180,6 +194,7 @@ local steps = {
 		goblin = nil
 
 		-- the shield
+		clearWild()
 		sam_remove_monster_effect(ash, "PARALYZED")
 		put(ash, 1)
 		sam_monster_unequip(ash, "shield")      -- it falls on the floor and Ash soon picks it up again: ask at once
@@ -251,6 +266,7 @@ function on_tick(e)
 		sam_log("looking: the goblin was asleep, woken")
 		sam_remove_monster_effect(goblin, "ASLEEP")
 	end
+	if looking then setSight() end
 	if looking and sam_get_monster_target_uid(goblin) == ash then sawAsh = true end
 	if looking and ticksLeft % 25 == 0 then
 		local gx, gy = sam_get_position(goblin)
