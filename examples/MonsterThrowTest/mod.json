@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "monsterthrowtest",
+  "name": "Monster Throw Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.18.0",
+  "description": "Checks sam_monster_throw_item: where bots and bombs land, whose they are, the bot limit, and every refusal. Run it with tools/run_mod_test.sh MonsterThrowTest."
+}

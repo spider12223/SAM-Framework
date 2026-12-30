@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "monsterthrowjstest",
+  "name": "Monster Throw JS Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.18.0",
+  "description": "Checks what JavaScript does itself in sam_monster_throw_item: its arguments and its answer. Run it with tools/run_mod_test.sh MonsterThrowJsTest."
+}

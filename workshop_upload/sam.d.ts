@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 409 functions, 111 events. Each function's "Multiplayer:" line starts with
+// 410 functions, 111 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -1645,6 +1645,13 @@ declare global {
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
   function sam_monster_path_to(uid: number, tileX: number, tileY: number): boolean;
+
+  /**
+   * A monster throws one tinkering gadget from its pockets: a bomb, a decoy, a bot, or a mod item with the trait tinker_throwable. With at it throws just hard enough to land there; without, straight ahead. What an ally throws belongs to the player it follows, as if they had thrown it: a bot joins that player and counts against the number of bots they can control (those that have landed). A bomb stays the monster's own, so its friends do not set it off. (unreleased)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+   */
+  function sam_monster_throw_item(uid: number, item_uid: number, at?: any): any;
 
   /**
    * Empty one of a monster's equipment slots. Pairs with sam_monster_equip for disarm effects and for swapping a creature's loadout mid-fight.

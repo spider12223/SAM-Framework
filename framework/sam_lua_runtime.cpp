@@ -2885,6 +2885,26 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
+	// sam_monster_throw_item(uid, item_uid, [at]) -> { ok, reason, text }.
+	int lua_sam_monster_throw_item(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = samCheckInteger(Ls, 1);
+		const lua_Integer itemUid = samCheckInteger(Ls, 2);
+#ifdef SAM_LUA_HAVE_BARONY
+		if ( multiplayer == CLIENT ) { SAM_WARN("LUA", "sam_monster_throw_item refused: host only."); lua_pushnil(Ls); return 1; }
+		SamValue at;
+		std::string why;
+		if ( !lua_isnoneornil(Ls, 3) && !samLuaToValue(Ls, 3, at, why) ) { SAM_WARN("LUA", "sam_monster_throw_item: the third argument holds " + why + "."); lua_pushnil(Ls); return 1; }
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::throwItem(id, item, at)));
+#else
+		(void)uid; (void)itemUid;
+		lua_pushnil(Ls); return 1;
+#endif
+	}
+
 	// sam_monster_use_item(uid, item_uid, [slot]) -> { ok, reason, text }.
 	int lua_sam_monster_use_item(lua_State* Ls)
 	{
@@ -11980,6 +12000,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_monster_can_equip", lua_sam_monster_can_equip);
 		samLuaRegister(L, "sam_monster_equip_item", lua_sam_monster_equip_item);
 		samLuaRegister(L, "sam_monster_use_item", lua_sam_monster_use_item);
+		samLuaRegister(L, "sam_monster_throw_item", lua_sam_monster_throw_item);
 		samLuaRegister(L, "sam_monster_unequip_to_inventory", lua_sam_monster_unequip_to_inventory);
 		samLuaRegister(L, "sam_monster_lock_slot", lua_sam_monster_lock_slot);
 		samLuaRegister(L, "sam_monster_keep_item", lua_sam_monster_keep_item);

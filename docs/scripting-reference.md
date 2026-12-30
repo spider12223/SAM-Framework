@@ -138,6 +138,7 @@ produce parried damage. They are for players; `sam_monster_parry(uid)` (unreleas
 creature with a melee weapon parry, and `world.on_monster_attack_start` tells you when to.
 `sam_monster_defend(uid, ticks)` (unreleased) makes it hold its shield up for a time, and
 `sam_set_monster_sneaking(uid, on)` (unreleased) makes others notice it as late as a sneaking player.
+`sam_monster_throw_item(uid, item_uid, at)` (unreleased) makes it throw a bomb, a decoy or a bot from its pockets.
 
 ```lua
 sam_set_monster_target_uid(guard_uid, intruder_uid)

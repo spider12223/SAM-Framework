@@ -228,6 +228,24 @@ More reasons: `bad_slot`, `empty_slot`, `cursed_scroll` (a cursed scroll is neve
 would do nothing for that item). A refusal uses nothing up. Creatures never identify anything, so unlike a
 player's menu it does not ask for an identified item.
 
+## Throwing gadgets (unreleased)
+
+`sam_monster_throw_item(uid, item_uid, [at])` makes a monster throw one tinkering gadget from its pockets: a
+bomb, a decoy, a bot, or a mod item with the trait `tinker_throwable`.
+
+```lua
+sam_monster_throw_item(uid, sentry_uid, { x = 12, y = 7 })   -- on a tile
+sam_monster_throw_item(uid, bomb_uid, { uid = enemy })       -- at a creature
+```
+
+It throws just hard enough to land there, and no further than a player can: about 2 tiles, and a
+little more for a bomb. Without the third argument it throws straight ahead. A bot joins the
+player the ally follows and counts against the number of bots that player can control. A bomb stays the
+monster's own, so its friends do not set it off.
+
+It answers `{ ok, reason, text }`, and a refusal uses nothing up. Reasons: `no_monster`, `not_in_pockets`,
+`unsupported`, `bad_target`, `too_far`, and for a bot `no_leader` and `bot_limit`. Host only.
+
 ## Turning it off
 
 Nothing here changes a game that never calls it, and nothing is sent to a client unless a mod calls

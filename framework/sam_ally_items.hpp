@@ -93,6 +93,14 @@ namespace SAMAllyItems
 	// wrong_target (that scroll does nothing for that item).
 	Result useItem(std::uint32_t uid, std::uint32_t itemUid, const std::string& slot = "");
 
+	// A monster throws one tinkering gadget (itemIsThrowableTinkerTool) from its pockets: at a creature
+	// ({ uid }), at a tile ({ x, y }), or straight ahead (nil or {}). Aimed, it is thrown just hard enough
+	// to land there. A bomb stays the monster's own, so its friends do not set it off; anything else is the
+	// leader's, as if the leader had thrown it: a bot follows them and counts against their limit.
+	// Refused, with nothing used up: no_monster, not_in_pockets (not there, or worn), unsupported,
+	// bad_target, too_far, and for a bot no_leader and bot_limit.
+	Result throwItem(std::uint32_t uid, std::uint32_t itemUid, const SamValue& at);
+
 	// Moves an item from one ally's pockets to another's, both following the same player, at once.
 	// `count` 0 is the whole stack: the SAME Item is relinked (uid and keep mark stay). A part is a new,
 	// unmarked item. Refused, with nothing changed: no_ally, same_ally, not_owner, equipped,

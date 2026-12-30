@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **409 functions** and **111 events**.
+Every script function the framework exposes: **410 functions** and **111 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,7 +15,7 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (192) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `host` (193) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
 | `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
 | `screen` (40) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
 | `read` (52) | Reads a player. The host can read everyone; a client can read only its own player. |
@@ -51,7 +51,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
 - [Panels](#panels) (22)
-- [Party](#party) (21)
+- [Party](#party) (22)
 - [Persistence](#persistence) (13)
 - [Pictures](#pictures) (24)
 - [Player state](#player-state) (18)
@@ -3128,6 +3128,22 @@ The lock is kept in the ally's attributes under the key samlk; that key is reser
 | `locked` | boolean |
 
 **Returns:** a table { ok, reason, text }: ok is true when the slot is now locked or unlocked as asked; otherwise reason is one of no_monster, no_ally, bad_slot, empty_slot. nil/undefined when locked is left out.
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+
+### `sam_monster_throw_item(uid, item_uid, [at])`
+
+A monster throws one tinkering gadget from its pockets: a bomb, a decoy, a bot, or a mod item with the trait tinker_throwable. With at it throws just hard enough to land there; without, straight ahead. What an ally throws belongs to the player it follows, as if they had thrown it: a bot joins that player and counts against the number of bots they can control (those that have landed). A bomb stays the monster's own, so its friends do not set it off. (unreleased)
+
+It reaches no further than a player's throw: about 2 tiles, and a little more for a bomb; further is too_far. A wall or a creature in the way stops it short. A refusal uses nothing up. The gadget lands about half a second later, and Barony then places it as it does a player's: on water or lava it stays an item (a gyrobot does not), and world.on_item_deployed fires for everything but a bomb. A worn item is not_in_pockets. Any monster can throw a bomb or a decoy, but a bot needs a player to follow. The arm does not move.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `item_uid` | uid (an item in the monster's pockets) |
+| `at` *(optional)* | table — one of: `uid: the creature or thing to throw at`, `x, y: the tile to throw at, instead of uid` |
+
+**Returns:** a table { ok, reason, text }: ok is true when it was thrown; otherwise reason is one of no_monster, not_in_pockets, unsupported, bad_target, too_far, and for a bot no_leader, bot_limit. text is a sentence for the log.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 
