@@ -2,7 +2,7 @@
  * Insertable behavior-script snippets for the in-tool script editor.
  * Each has a Lua and a JS form (the same global sam_* API is available in both;
  * .ts scripts are transpiled to JS, so the JS form applies there too).
- * These are illustrative starters — the API Reference panel is the authoritative
+ * These are illustrative starters -- the API Reference panel is the authoritative
  * source for exact function signatures.
  */
 export const SNIPPETS = [
@@ -256,6 +256,104 @@ function on_event(event) {
 }`,
   },
   {
+    title: 'A druid: turn into a creature on a key (new in 3.20.0)',
+    desc: 'The player gets a key of their own in the Bindings page, and changes between a spider and themselves.',
+    lua: `sam_register_action("shift", "Change shape", "G")   -- players can rebind it
+
+function on_event(event)
+    if event.name == "on_action_pressed" and event.action == "mymod:shift" then
+        if sam_get_class(event.player) ~= "mymod:druid" then return end
+        if sam_get_form(event.player) then
+            sam_end_transform(event.player)
+        else
+            sam_transform(event.player, "spider", 60 * 50)   -- a minute at most
+        end
+    elseif event.name == "player.on_form_changed" and event.form ~= "" then
+        sam_message(event.player, "You are a " .. event.form .. " now.")
+    end
+end`,
+    js: `sam_register_action("shift", "Change shape", "G");   // players can rebind it
+
+function on_event(event) {
+    if (event.name === "on_action_pressed" && event.action === "mymod:shift") {
+        if (sam_get_class(event.player) !== "mymod:druid") return;
+        if (sam_get_form(event.player)) {
+            sam_end_transform(event.player);
+        } else {
+            sam_transform(event.player, "spider", 60 * 50);   // a minute at most
+        }
+    } else if (event.name === "player.on_form_changed" && event.form !== "") {
+        sam_message(event.player, "You are a " + event.form + " now.");
+    }
+}`,
+  },
+  {
+    title: 'A stash with pages (new in 3.20.0)',
+    desc: 'A chest beside you on every floor that is kept in the savegame, with a button for the next page of 12 stacks.',
+    lua: `local PAGES = 3
+local stash, page = nil, 1
+
+local function show(n)
+    page = n
+    sam_set_chest_stash(stash, true, "mymod:page" .. n)
+    sam_ui_button("pages", "next", 0, 0, 110, 28, "Page " .. n .. " of " .. PAGES, -1)
+end
+
+local function place()
+    local me = sam_get_player_uid(0)
+    local x, y = sam_get_position(me)
+    stash = nil
+    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+        if not stash and sam_can_stand(me, x + d[1], y + d[2]) then
+            stash = sam_spawn_chest(math.floor(x) + d[1], math.floor(y) + d[2])
+        end
+    end
+    if not stash then return end
+    sam_ui_open("pages", 0, 0, 110, 28, "", false, -1)       -- -1: every player's screen
+    sam_ui_attach("pages", "chest", "bottom", 0, 32, -1)     -- under the chest window
+    show(1)
+end
+
+function on_event(event)
+    if (event.name == "game.on_game_start" or event.name == "game.on_level_entered") and event.player == 0 then
+        sam_set_timer("stash", 25, place)   -- half a second, so everybody stands where they arrived
+    elseif event.name == "ui.on_click" and event.panel == "pages" then
+        show(page % PAGES + 1)
+    end
+end`,
+    js: `const PAGES = 3;
+let stash = null, page = 1;
+
+function show(n) {
+    page = n;
+    sam_set_chest_stash(stash, true, "mymod:page" + n);
+    sam_ui_button("pages", "next", 0, 0, 110, 28, "Page " + n + " of " + PAGES, -1);
+}
+
+function place() {
+    const me = sam_get_player_uid(0);
+    const [x, y] = sam_get_position(me);
+    stash = null;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!stash && sam_can_stand(me, x + dx, y + dy)) {
+            stash = sam_spawn_chest(Math.floor(x) + dx, Math.floor(y) + dy);
+        }
+    }
+    if (!stash) return;
+    sam_ui_open("pages", 0, 0, 110, 28, "", false, -1);       // -1: every player's screen
+    sam_ui_attach("pages", "chest", "bottom", 0, 32, -1);     // under the chest window
+    show(1);
+}
+
+function on_event(event) {
+    if ((event.name === "game.on_game_start" || event.name === "game.on_level_entered") && event.player === 0) {
+        sam_set_timer("stash", 25, place);   // half a second, so everybody stands where they arrived
+    } else if (event.name === "ui.on_click" && event.panel === "pages") {
+        show(page % PAGES + 1);
+    }
+}`,
+  },
+  {
     title: 'Starter skeleton',
     desc: 'The two entry points: on_event(event) dispatched by event.name, and on_tick(event).',
     lua: `-- Behavior script. Both handlers are optional.
@@ -325,7 +423,7 @@ end`,
   },
   {
     title: 'Cancel / reduce incoming damage',
-    desc: 'on_before_damage is the ONLY place damage can be changed — call sam_modify_damage().',
+    desc: 'on_before_damage is the ONLY place damage can be changed: call sam_modify_damage().',
     lua: `function on_event(event)
     -- NOTE: no "player." prefix on this event.
     if event.name == "on_before_damage" then

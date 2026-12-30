@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/monster.schema.json",
+  "id": "worntest:wearer",
+  "name": "Wearer",
+  "base_type": "human",
+  "stats": { "STR": 5, "HP": 100, "MAXHP": 100 },
+  "equipped_items": { "ring": { "type": "worntest:ring" }, "helmet": { "type": "worntest:hat" } }
+}

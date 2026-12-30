@@ -632,7 +632,7 @@
       "description": "One item. Most fields accept either a single value or an array (a random pick is made from the array on spawn).",
       "properties": {
         "type": {
-          "description": "Vanilla item name (lowercase, e.g. 'magicstaff_lightning', 'hat_wizard', 'spellbook_cold'), an array of names for a random pick, or 'empty' for no item. Unknown names are warned at load and fall back to a default item.",
+          "description": "Vanilla item name (lowercase, e.g. 'magicstaff_lightning', 'hat_wizard', 'spellbook_cold'), a mod's own item by its id ('mymod:sword', new in 3.20.0), an array of names for a random pick, or 'empty' for no item. Unknown names are warned at load and fall back to a default item.",
           "oneOf": [
             {
               "type": "string"

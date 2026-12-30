@@ -241,8 +241,8 @@ void SAMShots::strike(Entity* my, Entity* struck, int dmg)
 	// unowned or monster-fired shot used to leave the victim's death unexplained.
 	struck->setObituary("was shot down.");
 
-	// Attribute the hit the way the engine attributes an arrow (actarrow.cpp:1272
-	// and :1288). Without this a projectile kill granted NO experience, no
+	// Attribute the hit the way the engine attributes an arrow (actarrow.cpp).
+	// Without this a projectile kill granted NO experience, no
 	// compendium credit, and left the victim placidly unaware of who shot it --
 	// so a mod's ranged enemy could be farmed for free, and a mod's ranged weapon
 	// levelled nothing.
@@ -255,7 +255,7 @@ void SAMShots::strike(Entity* my, Entity* struck, int dmg)
 	else if ( struck->behavior == &actMonster )
 	{
 		// The trailing type test is the engine's boss guard, applied by every
-		// other damage source in the game (actarrow.cpp:1286 and eleven more).
+		// other damage source in the game (actarrow.cpp and eleven more).
 		// Bosses between LICH and SHOPKEEPER run their own scripted state
 		// machines, and forcing an attack target yanks them out of it -- so a
 		// mod projectile could break a Lich, Minotaur or Devil fight.

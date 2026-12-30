@@ -6,11 +6,11 @@
 
 	A broken mod can corrupt a save and cost the player hours. So, whenever a
 	modded game is loaded, S.A.M takes a once-per-day snapshot of the player's
-	Barony saves BEFORE the session starts — the same safety net SMAPI gives
+	Barony saves BEFORE the session starts -- the same safety net SMAPI gives
 	Stardew players. Backups go to <outputdir>/sam_backups/<timestamp>_<fp>/
 	(outside ./savegames/ so Barony's own save browser never sees them). The last
 	5 are kept; older ones are pruned. Backup failure (disk full, permissions)
-	is logged and ignored — it must NEVER block mod loading.
+	is logged and ignored -- it must NEVER block mod loading.
 
 	Game build only (needs Barony's outputdir + filesystem); the call in
 	sam_loader.cpp is #ifndef EDITOR-guarded and this .cpp is in GAME_SOURCES only.

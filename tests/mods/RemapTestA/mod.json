@@ -1,0 +1,24 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "aaremap",
+  "name": "Remap Test A (the one you disable)",
+  "author": "SAMBOSA",
+  "version": "2.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "The half of RemapTest that is switched off. Its namespace sorts FIRST, so its item, class, race, spell and effect take the low numbers and push those of Remap Test B up. Data only; Remap Test B holds the script.",
+  "classes": [
+    "classes/squire.json"
+  ],
+  "races": [
+    "races/beast.json"
+  ],
+  "items": [
+    "items/doomed_charm.json"
+  ],
+  "spells": [
+    "spells/bolt.json"
+  ],
+  "effects": [
+    "effects/mark.json"
+  ]
+}

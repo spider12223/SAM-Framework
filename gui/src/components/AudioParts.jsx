@@ -67,7 +67,7 @@ function readAudioFiles(fileList, maxBytes, maxLabel) {
   const picked = [];
   for (const f of Array.from(fileList || [])) {
     if (!AUDIO_EXT_RE.test(f.name)) { errors.push({ path: f.name, message: 'not a .ogg, .wav, .mp3 or .flac file' }); continue; }
-    if (f.size > maxBytes) { errors.push({ path: f.name, message: `is ${kb(f.size)} — the limit here is ${maxLabel}` }); continue; }
+    if (f.size > maxBytes) { errors.push({ path: f.name, message: `is ${kb(f.size)}: the limit here is ${maxLabel}` }); continue; }
     picked.push(f);
   }
   return Promise.all(picked.map((f) => new Promise((resolve) => {
@@ -149,7 +149,7 @@ export function AudioFileList({
       <div className="flex items-center gap-3 flex-wrap">
         <input ref={inputRef} type="file" accept={AUDIO_ACCEPT} multiple={!single} className="hidden" onChange={onPick} />
         <GoldButton onClick={() => inputRef.current?.click()}>{uploadLabel}</GoldButton>
-        <span className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>.ogg · .wav · .mp3 · .flac — up to {maxLabel} each</span>
+        <span className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>.ogg · .wav · .mp3 · .flac, up to {maxLabel} each</span>
       </div>
       <details className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>
         <summary className="cursor-pointer">The file is already in my mod folder…</summary>
@@ -160,7 +160,7 @@ export function AudioFileList({
           </div>
           <GoldButton onClick={addManual}>Add path</GoldButton>
         </div>
-        <div className="mt-1">Mod-relative, e.g. <span className="sam-mono">sounds/boom.ogg</span>. Nothing is uploaded — put the file there yourself before you test.</div>
+        <div className="mt-1">Mod-relative, e.g. <span className="sam-mono">sounds/boom.ogg</span>. Nothing is uploaded: put the file there yourself before you test.</div>
       </details>
     </div>
   );
@@ -202,7 +202,7 @@ export function VanillaSoundPicker({ value, onPick, initialQuery = '' }) {
   return (
     <div className="sam-well p-3">
       <TextInput value={q} onChange={setQ}
-        placeholder={`Search the game's ${VANILLA_SOUND_COUNT} sounds — e.g. swing, door, goblin, 25`}
+        placeholder={`Search the game's ${VANILLA_SOUND_COUNT} sounds, for example swing, door, goblin, 25`}
         aria-label="search vanilla sounds" />
       <div className="mt-2 overflow-y-auto" style={{ maxHeight: 300 }}>
         {!q.trim() ? (
@@ -214,7 +214,7 @@ export function VanillaSoundPicker({ value, onPick, initialQuery = '' }) {
                   className="w-full text-left px-2 py-1 text-sm cursor-pointer hover:bg-[rgba(226,176,78,0.12)]"
                   style={{ color: 'var(--color-parchment)', border: `1px solid ${isCurrent(c.name) ? 'var(--color-gold)' : 'transparent'}`, borderRadius: 3 }}>
                   <span className="sam-mono" style={{ color: 'var(--color-gold)' }}>{c.name}</span>
-                  <span style={{ color: 'var(--color-ink-dim)' }}> — {c.what}</span>
+                  <span style={{ color: 'var(--color-ink-dim)' }}> - {c.what}</span>
                   <span className="text-xs" style={{ color: 'var(--color-ink-faint)' }}> · {describeSoundTarget(c.name)?.label}</span>
                 </button>
               ))}
@@ -234,7 +234,7 @@ export function VanillaSoundPicker({ value, onPick, initialQuery = '' }) {
                   <div className="flex items-center gap-2 flex-wrap">
                     {whole ? (
                       <PickChip active={isCurrent(g.group)} onClick={() => onPick(g.group)} title="Replace every sound in this group">
-                        {g.group} — whole group ({soundsInGroup})
+                        {g.group}: whole group ({soundsInGroup})
                       </PickChip>
                     ) : (
                       <span className="sam-mono text-xs" style={{ color: 'var(--color-ink-dim)' }}>{g.group}</span>
@@ -245,7 +245,7 @@ export function VanillaSoundPicker({ value, onPick, initialQuery = '' }) {
                       // "Casting" alone is stored as its number: the name means the whole group.
                       const target = singleSoundTarget(s);
                       return (
-                        <PickChip key={s.i} active={isCurrent(target)} onClick={() => onPick(target)} title={`#${s.i} — replace just this one`}>
+                        <PickChip key={s.i} active={isCurrent(target)} onClick={() => onPick(target)} title={`#${s.i}: replace just this one`}>
                           {s.name}
                         </PickChip>
                       );
@@ -255,7 +255,7 @@ export function VanillaSoundPicker({ value, onPick, initialQuery = '' }) {
               );
             })}
             {total > groups.length && (
-              <div className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>…{total - groups.length} more — type more to narrow it down.</div>
+              <div className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>…{total - groups.length} more: type more to narrow it down.</div>
             )}
           </div>
         )}
@@ -276,14 +276,14 @@ export function VanillaMusicPicker({ value, onPick }) {
   const current = String(value ?? '').toLowerCase();
   return (
     <div className="sam-well p-3">
-      <TextInput value={q} onChange={setQ} placeholder="Search — e.g. mines, shop, boss, menu" aria-label="search vanilla music" />
+      <TextInput value={q} onChange={setQ} placeholder="Search, for example mines, shop, boss, menu" aria-label="search vanilla music" />
       <div className="mt-2 overflow-y-auto space-y-1" style={{ maxHeight: 300 }}>
         {list.map((m) => (
           <button key={m.name} type="button" onClick={() => onPick(m.name)}
             className="w-full text-left px-2 py-1 text-sm cursor-pointer hover:bg-[rgba(226,176,78,0.12)]"
             style={{ color: 'var(--color-parchment)', border: `1px solid ${m.name.toLowerCase() === current ? 'var(--color-gold)' : 'transparent'}`, borderRadius: 3 }}>
             <span className="sam-mono" style={{ color: 'var(--color-gold)' }}>{m.name}</span>
-            <span style={{ color: 'var(--color-ink-dim)' }}> — {m.what}</span>
+            <span style={{ color: 'var(--color-ink-dim)' }}> - {m.what}</span>
           </button>
         ))}
         {list.length === 0 && <div className="text-sm" style={{ color: 'var(--color-ink-faint)' }}>Nothing matches “{q}”.</div>}
@@ -304,7 +304,7 @@ export function SoundMapEditor({ rows, onChange, ownSounds, initialQuery = '', h
   return (
     <div className="space-y-2">
       {hint && <div className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>{hint}</div>}
-      {rows.length === 0 && <div className="text-sm" style={{ color: 'var(--color-ink-faint)' }}>No sounds changed — it plays the base game's.</div>}
+      {rows.length === 0 && <div className="text-sm" style={{ color: 'var(--color-ink-faint)' }}>No sounds changed: it plays the base game's.</div>}
       {rows.map((r) => {
         const target = describeSoundTarget(r.from);
         return (

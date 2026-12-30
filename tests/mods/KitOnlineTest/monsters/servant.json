@@ -1,0 +1,35 @@
+{
+  "id": "kitonline:servant",
+  "name": "Kit Servant",
+  "base_type": "human",
+  "stats": {
+    "HP": 100,
+    "MAXHP": 100
+  },
+  "equipped_items": {
+    "weapon": {
+      "type": "IRON_SWORD",
+      "status": "serviceable",
+      "beatitude": 0,
+      "count": 1,
+      "appearance": 0,
+      "identified": true
+    }
+  },
+  "properties": {
+    "fill_empty_equipment_with_defaults": false,
+    "populate_default_inventory": false,
+    "disable_miniboss_chance": true
+  },
+  "body": {
+    "limb_models": {
+      "head": "kitonline:head",
+      "torso": "kitonline:torso",
+      "leg_right": "kitonline:leg",
+      "arm_right": {
+        "model": "kitonline:arm",
+        "bent": "kitonline:arm_bent"
+      }
+    }
+  }
+}

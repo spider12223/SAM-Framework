@@ -1,8 +1,8 @@
 /*
- * Monster Editor — build a custom monster variant (monster.schema.json).
+ * Monster Editor -- build a custom monster variant (monster.schema.json).
  * Mirrors ClassEditor: identity up top, schema-driven panels, live JSON preview,
  * advisory balance hints, Save at the bottom. A monster is a VARIANT of an
- * existing base_type — its stats/gear/behaviour override the base creature.
+ * existing base_type -- its stats/gear/behaviour override the base creature.
  * Every enum here comes from the schema at runtime (see data/schemas.js).
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -22,7 +22,7 @@ import { useMod } from '@/state/ModContext.jsx';
 const MONSTER_TRAITS = [
   ['boss',            'Treated as a boss (music, health bar, death presentation)'],
   ['trader',          'Can be traded with, like a shopkeeper'],
-  ['untargetable',    'Ignored by autoaim and monster AI — decorative scenery'],
+  ['untargetable',    'Ignored by autoaim and monster AI: decorative scenery'],
   ['immobile_turret', 'Rooted in place like a sentry bot'],
   ['never_retreat',   'Fights to the death instead of fleeing'],
   ['water_walking',   'Can cross water and lava'],
@@ -119,6 +119,7 @@ const blankSpawn = () => ({
 
 /** Compact editor for one item entry (used for equipment + inventory). */
 function EntryRow({ entry, showSlot, onChange, onRemove }) {
+  const { items = [] } = useMod();
   const set = (patch) => onChange({ ...entry, ...patch });
   return (
     <div className="sam-well p-2 space-y-2">
@@ -133,10 +134,10 @@ function EntryRow({ entry, showSlot, onChange, onRemove }) {
         )}
         <div className="flex-1 min-w-0">
           <SearchSelect
-            options={ITEM_TYPES_LOWER}
+            options={[...items.map((it) => it.id), ...ITEM_TYPES_LOWER]}
             value={entry.type}
             onPick={(v) => set({ type: v })}
-            placeholder="item — e.g. steel_sword"
+            placeholder="item, for example steel_sword"
             allowCustom
           />
         </div>
@@ -394,7 +395,7 @@ export default function MonsterEditor() {
           <TextInput
             value={name}
             onChange={setName}
-            placeholder="Monster name — e.g. Goblin Captain"
+            placeholder="Monster name, for example Goblin Captain"
             style={{ fontSize: '1.5rem', padding: '0.7rem 1rem' }}
             aria-label="Monster name"
           />
@@ -427,7 +428,7 @@ export default function MonsterEditor() {
                   />
                   <span>
                     <span className="sam-mono">{key}</span>
-                    <span style={{ color: 'var(--color-ink-dim)' }}> — {blurb}</span>
+                    <span style={{ color: 'var(--color-ink-dim)' }}> - {blurb}</span>
                   </span>
                 </label>
               ))}
@@ -513,7 +514,7 @@ export default function MonsterEditor() {
               <Select
                 value={sex}
                 onChange={setSex}
-                options={[{ value: '', label: '— default —' }, { value: '0', label: 'Male' }, { value: '1', label: 'Female' }]}
+                options={[{ value: '', label: '- default -' }, { value: '0', label: 'Male' }, { value: '1', label: 'Female' }]}
               />
             </Field>
             <Field label="Appearance">
@@ -594,7 +595,7 @@ export default function MonsterEditor() {
             onChange={setSoundRows}
             ownSounds={ownSoundIds}
             initialQuery={baseType}
-            hint={`Give this monster its own voice: when its base creature (${baseType}) would play a game sound, it plays one of yours instead. Pick the game sound on the left — an exact name like RatDie or a whole group like GoblinSpot.`}
+            hint={`Give this monster its own voice: when its base creature (${baseType}) would play a game sound, it plays one of yours instead. Pick the game sound on the left: an exact name like RatDie or a whole group like GoblinSpot.`}
           />
         </Panel>
         <Panel title="Theme Music">
@@ -638,7 +639,7 @@ export default function MonsterEditor() {
 
         <Panel title="Inventory">
           <div className="text-xs mb-2" style={{ color: 'var(--color-ink-faint)' }}>
-            Carried items — e.g. spellbooks it casts, potions, loot to drop.
+            Carried items, for example spellbooks it casts, potions, loot to drop.
           </div>
           <div className="space-y-2 mb-3">
             {inventory.length === 0 && (
@@ -746,7 +747,7 @@ export default function MonsterEditor() {
       <BalanceHints hints={hints} />
       <ErrorList errors={errors} />
       <div className="flex items-center justify-end gap-3">
-        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> to this session's mod — see Mod Builder.</SavedNote>}
+        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> to this session's mod: see Mod Builder.</SavedNote>}
         <GoldButton tone="red" onClick={save} disabled={!name.trim()}>
           Save Monster
         </GoldButton>
@@ -768,19 +769,19 @@ function SpawnEditor({ spawn, setSpawn }) {
   return (
     <>
       <div className="text-xs mb-2" style={{ color: 'var(--color-ink-faint)' }}>
-        Listing a level makes S.A.M manage its random spawns — keep <span className="sam-mono">default weight</span> &gt; 0 so vanilla monsters still appear.
+        Listing a level makes S.A.M manage its random spawns: keep <span className="sam-mono">default weight</span> &gt; 0 so vanilla monsters still appear.
       </div>
       <div className="space-y-3 mb-3">
         {spawn.length === 0 && (
           <div className="text-sm py-2 text-center" style={{ color: 'var(--color-ink-faint)' }}>
-            No spawns — this monster will only appear via followers, map editor, or the console.
+            No spawns: this monster will only appear via followers, map editor, or the console.
           </div>
         )}
         {spawn.map((b, i) => (
           <div key={i} className="sam-well p-2 space-y-2">
             <div className="flex items-center gap-2">
               <div className="flex-1">
-                <TextInput value={b.level_name} onChange={(v) => set(i, { level_name: v })} placeholder="Level — e.g. The Mines" />
+                <TextInput value={b.level_name} onChange={(v) => set(i, { level_name: v })} placeholder="Level, for example The Mines" />
               </div>
               <Select className="w-28" value={b.mode} onChange={(v) => set(i, { mode: v })} options={SPAWN_MODES} />
               <button type="button" className="sam-step sam-remove" onClick={() => setSpawn((prev) => prev.filter((_, j) => j !== i))} aria-label="remove spawn">✕</button>

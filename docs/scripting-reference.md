@@ -130,7 +130,7 @@ and it has its own name rather than hiding inside `sam_mod_mp` behind a negative
 ### Blocking, parrying, and aggro
 
 `sam_is_defending` has existed since 1.2 with no way to cause it. `sam_set_defending` is the
-other half — **and it lasts one frame**. The engine writes that field from the block input every
+other half: **and it lasts one frame**. The engine writes that field from the block input every
 single frame, so your value is an override for the current frame, not a latch: set it just
 before reading combat maths, or re-apply it from a per-frame handler. `sam_is_parrying` /
 `sam_set_parry` expose a field nothing could see, though the engine has always used it to
@@ -218,7 +218,7 @@ end
 
 `e.backstab` and `e.flanking` are Barony's nearest thing to a critical hit and die as stack
 locals everywhere else, so this is the only way to see one. `e.attacker_uid` is real here, unlike
-`on_before_damage` where it is always 0 — the engine's damage funnel carries no attacker, which
+`on_before_damage` where it is always 0: the engine's damage funnel carries no attacker, which
 is why every older damage event reports zero and still does.
 
 **Charged swings.** Holding the attack button winds a swing up. Both `player.on_before_hit` and
@@ -254,12 +254,12 @@ nil. What crosses the wire is the **id**, never a model index, so machines with 
 orders agree; every player sees the change.
 
 `sam_set_scale(uid, s)` scales an entity. In multiplayer it is clamped to 1.99 with a warning,
-because Barony quantises scale on the wire in steps of 1/128 with a cap just under 2 — anything
+because Barony quantises scale on the wire in steps of 1/128 with a cap just under 2: anything
 larger would look right to you and be wrong for everyone else.
 
 `sam_set_visible(uid, shown)` hides a model without touching the entity, so it still collides
 and still acts. It **refuses** on players, monsters and ground items, whose visibility the game
-rewrites every frame — use `sam_apply_effect(uid, "INVISIBLE", ticks)` for a creature. On props,
+rewrites every frame: use `sam_apply_effect(uid, "INVISIBLE", ticks)` for a creature. On props,
 spawned entities and companions it works, custom model or not. (It used to refuse anything with
 a custom body; it no longer does, so there is no reason to `sam_clear_model` first.)
 
@@ -270,14 +270,14 @@ ordinary monster and so could not tell what it was. The host now announces the b
 and each machine resolves it against its own registry. A client that does not have the mod
 falls back to the base creature, which is the correct outcome rather than a desync.
 
-`/sam_bodies` reports what this machine resolved, announced and received — run it on the host
+`/sam_bodies` reports what this machine resolved, announced and received: run it on the host
 and on a client to tell "the host never sent it" apart from "the client could not resolve it".
 
 ### New JSON
 
 | Where | Field | What it does |
 |---|---|---|
-| race | `first_person` | `{ arm, hand_left }` — what YOU see of your own body. Local only. |
+| race | `first_person` | `{ arm, hand_left }`: what YOU see of your own body. Local only. |
 | race | `extra_limbs` | Up to 13 extra limbs: a tail, wings, horns. Seen by every player. |
 | race | `limb_models.<slot>` | May now be an object: `{ model, scale, offset, pitch, roll }`. |
 | monster | `body.cast` | Shown while casting. Seen by every player. |
@@ -294,15 +294,15 @@ not identified an item is not supposed to learn from its model whether it is ble
 
 ### Monsters
 
-`sam_spawn_monster(x, y, "ns:monster")` — the third argument now takes **your mod's own
+`sam_spawn_monster(x, y, "ns:monster")`: the third argument now takes **your mod's own
 monster id** as well as a vanilla species name. It summons the variant's base creature and
 then runs the same routine the dungeon generator uses, so the stats, equipment, traits,
 body model and followers you declared all arrive with it. Returns the uid, or nil if that
 id was never declared.
 
-`sam_set_monster_name(uid, "Grimt the Proof")` — renames a living creature. **Host-side
+`sam_set_monster_name(uid, "Grimt the Proof")`: renames a living creature. **Host-side
 only**: clients hold no Stat for an ordinary monster, which is also why
-`sam_get_monster_name` already returns nil on a client. For an enemy that is enough — the
+`sam_get_monster_name` already returns nil on a client. For an enemy that is enough: the
 host's own enemy HP bar and combat messages carry the new name to every player. A
 **follower** is the exception, because its name is drawn on its owner's own machine from a
 copy the engine sends once when it is recruited: S.A.M now carries the rename there too, so
@@ -310,15 +310,15 @@ a renamed pet shows correctly in its owner's ally panel and nametag if that owne
 S.A.M. Vanilla has no rename packet, so an owner without S.A.M keeps the old name.
 Also note Barony treats a name containing `lesser`, `young`, `enslaved`,
 `damaged`, `corrupted`, `cultist` or `encased` as generic and falls back to the species
-name — vanilla behaviour, but surprising if your epithet table contains those words.
+name: vanilla behaviour, but surprising if your epithet table contains those words.
 
-`sam_monster_equip(uid, slot, item [, beatitude [, status [, count]]])` — puts a real item
+`sam_monster_equip(uid, slot, item [, beatitude [, status [, count]]])`: puts a real item
 into one of the ten slots: `helmet breastplate gloves shoes shield weapon cloak amulet ring
 mask`. It is worn, used in combat, and dropped when the creature dies. Anything already in
 the slot is dropped on the floor rather than lost. Takes a vanilla name or a custom
 `ns:item`. `sam_monster_unequip(uid, slot)` drops what is there.
 
-`sam_attach_behavior(uid, "name")` / `sam_detach_behavior(uid)` — runs a registered
+`sam_attach_behavior(uid, "name")` / `sam_detach_behavior(uid)`: runs a registered
 behaviour every tick for one **living** monster, **after** its own AI rather than in place
 of it. This is the difference from `sam_register_behavior`, which replaces `behavior`
 outright: correct for an entity you created, fatal for a monster, because it would delete
@@ -327,25 +327,25 @@ its AI, its death handling and its drops. Register the function with
 
 ### Reading the run
 
-`sam_get_seed()` — the run seed. Stable for the whole run, identical on host and clients,
+`sam_get_seed()`: the run seed. Stable for the whole run, identical on host and clients,
 0 on the main menu.
 
-`sam_random(stream, lo, hi)` — an integer in `[lo, hi]` from a stream seeded by the run
+`sam_random(stream, lo, hi)`: an integer in `[lo, hi]` from a stream seeded by the run
 seed, your namespace and the stream name. Two machines draw the same number without
 sending anything, so a roll is safe to act on in co-op. It never touches the engine's own
 dice: drawing from those would shift every later engine roll and change the dungeon.
 `math.random` gives a different answer per machine and must not decide anything the world
 can see.
 
-`sam_get_flag(name)` — a lobby setting: `cheats friendlyfire minotaurs hunger traps
+`sam_get_flag(name)`: a lobby setting: `cheats friendlyfire minotaurs hunger traps
 hardcore classic keep_inventory lifesaving assist_items`. Returns a boolean, or nil for an
 unknown name. Valid on clients.
 
-`sam_is_ghost(player)` / `sam_is_spirit_ghost(player)` — whether a player is a ghost that
+`sam_is_ghost(player)` / `sam_is_spirit_ghost(player)`, whether a player is a ghost that
 can act, and whether that ghost is Project Spirit (the player is still alive) rather than
 death. Use the second to avoid paying out a death reward to a living caster.
 
-`sam_list_data_keys()` — the key names this mod has written with `sam_save_data`.
+`sam_list_data_keys()`: the key names this mod has written with `sam_save_data`.
 
 ### Events
 
@@ -382,7 +382,7 @@ if e.name == "on_before_monster_damage" and is_undead(e.monster_type) then
 end
 ```
 
-Setting damage to `0` negates the hit entirely. Values are clamped at zero — you can't heal
+Setting damage to `0` negates the hit entirely. Values are clamped at zero: you can't heal
 something by passing a negative.
 
 > `sam_modify_value` is the general form used by newer hooks. The two damage functions are
@@ -497,7 +497,7 @@ end
 ```
 
 Like the functions above, it runs on the machine the player plays on, where their movement is worked out: the
-host's call about a joiner is carried there. Seen in the game in singleplayer (`tests/MomentumTest`, with a
+host's call about a joiner is carried there. Seen in the game in singleplayer (`tests/mods/MomentumTest`, with a
 JavaScript twin): the stop after walking forward, the hold and when it ends, `sam_move_entity` during a hold, and
 shoves with `sam_apply_force`. Walking sideways, the recoil of a heavy crossbow, a knockback from a hit, the game's
 own dash and `sam_set_position` during a hold, a new call with ticks replacing a hold, a death or a floor change
@@ -526,7 +526,7 @@ it opened with `sam_set_usable`)
 
 > `on_before_item_pickup` fires **before** the item enters your inventory and can refuse it.
 > `on_item_pickup` fires **after** a successful world pickup and is a notification. They are
-> different moments — don't assume one is an alias of the other.
+> different moments: don't assume one is an alias of the other.
 
 ### Magic and effects
 
@@ -663,6 +663,37 @@ end
 `world.on_trap_triggered` `world.on_boulder_triggered` `world.on_switch_toggled`
 `world.on_fountain_used` `world.on_sink_used` `world.on_orb_placed`
 `world.on_projectile_hit` `world.on_teleport` `world.on_item_deployed`
+`world.on_creature_landed` (new in 3.20.0)
+
+### Asked first (new in 3.20.0)
+
+These fire before the thing happens. Return `false` and it does not; the ones that carry a number let you change it.
+
+| Event | Refused | You can change |
+|---|---|---|
+| `player.on_before_use` | nothing is used: doors, chests, fountains, items on the floor, creatures | |
+| `player.on_before_gold_collected` | the gold stays where it lies | `amount` |
+| `player.on_before_item_drop` | the item stays in the backpack | |
+| `player.on_before_item_buy`, `player.on_before_item_sell` | nothing changes hands | prices: `sam_set_shop_prices` |
+| `player.on_before_spell_learned` | the spell is not learned, the book is not used up | |
+| `world.on_trap_triggered` | the trap does not go off | `damage`, `spell_name` |
+| `world.on_boulder_triggered` | no boulder falls | |
+
+```lua
+-- Traps know their friends: a rogue walks past, everyone else is hit twice as hard.
+function on_event(e)
+  if e.name == "world.on_trap_triggered" and e.trap_type == "arrow" then
+    if e.player >= 0 and sam_is_class(e.player, "rogue") then return false end
+    e.damage = e.damage * 2
+  elseif e.name == "player.on_before_spell_learned" and sam_get_stat(e.player, "LEVEL") < 5 then
+    sam_hud_text("later", 40, 60, "You are not ready for this book.", 0xFFFFFFFF, e.player)
+    return false
+  end
+end
+```
+
+Dropping, trading and learning are asked on the player's own machine, so in a joiner's game only what works
+there may be called ([multiplayer.md](multiplayer.md)). The rest is asked on the host.
 
 ### Game
 
@@ -675,7 +706,7 @@ Plus `on_tick` (every frame), input events, and `sam_fire_hook` for script-to-sc
 ## Never hardcode an id
 
 This is the single most common way to lose an evening. The enum values are not what you'd
-guess — `TOOL_TORCH` is 148, `RAT` is 2, and the status effect is `FAST`, not `EFF_FAST`.
+guess: `TOOL_TORCH` is 148, `RAT` is 2, and the status effect is `FAST`, not `EFF_FAST`.
 A wrong number doesn't error, it just silently never matches.
 
 ```lua
@@ -714,11 +745,41 @@ Two more that catch people:
 - `sam_play_sound(76)` takes the **sound first**. There is no player argument.
 
 Events differ too: `player.on_kill` gives you both `e.player` and `e.target_uid`, but
-`on_before_monster_damage` gives you `e.monster_uid` and **no player at all** — the engine
+`on_before_monster_damage` gives you `e.monster_uid` and **no player at all**: the engine
 doesn't record who swung. If your rule needs to know, capture it in `player.on_hit` and
 stash it.
 
 ---
+
+## Picking creatures up and throwing them (new in 3.20.0)
+
+```lua
+-- Sneak and press Attack beside a creature: up it goes. Attack again: it flies.
+function on_event(e)
+  if e.name == "on_action_pressed" and e.action == "Attack" then
+    local me = sam_get_player_uid(e.player)
+    local held = sam_get_carried_creature(me)
+    if held then
+      sam_throw_creature(held, sam_get_facing(e.player), 10)
+    elseif sam_is_action_held(e.player, "Sneak") then
+      for _, uid in ipairs(sam_get_nearby_entities(e.player, 2)) do
+        if sam_get_entity_type(uid) == "monster" then sam_carry_creature(me, uid) break end
+      end
+    end
+  elseif e.name == "world.on_creature_landed" then
+    if e.hit_uid ~= 0 then sam_deal_damage(e.hit_uid, 15) end
+    if e.hit_wall == 1 then sam_deal_damage(e.uid, 10) end
+  end
+end
+```
+
+* The carrier can be a player or a creature: a troll may throw goblins.
+* A carried creature cannot move, attack or be hit. `sam_put_down_creature` lets it go.
+* `sam_throw_creature` throws any creature, carried or not. The throw hurts nobody by itself; `world.on_creature_landed`
+  says what it hit, how fast and where.
+* A ceiling keeps the throw low and short. At 8 tiles a second a creature lands about three tiles away in a corridor,
+  about six where there is no ceiling.
+* Players cannot be carried or thrown this way. `sam_apply_force` pushes one.
 
 ## Things players can press Use on (new in 3.17.0)
 
@@ -846,6 +907,11 @@ end
 | A coat that never comes off, a hood no shopkeeper knows | the traits `cannot_unequip` and `hides_identity` |
 | A class that starts as one race | `"default_race": "AUTOMATON"` in the class JSON. The player can still pick another. |
 | A race that pushes boulders | `"can_push_boulders": true` in the race JSON |
+| A druid | `sam_transform(player, "spider")`, `sam_end_transform(player)` (new in 3.20.0) |
+| A hero who is a wolf, a slime or a walking chest | `sam_set_player_body(player, "mymod:wolf")` ([custom models](custom-models.md)) (new in 3.20.0) |
+| A pack mule | `sam_set_backpack_rows(player, 3)`: 15 more slots (new in 3.20.0) |
+| A ring on every finger | `sam_set_extra_rings(player, 4)` (new in 3.20.0) |
+| A class that changes weapons by itself | `sam_equip_item(item_uid)` (new in 3.20.0) |
 | "Consume" in the menu of a rock | `sam_set_item_action("GEM_ROCK", "Consume", player)`, then `player.on_item_action` |
 | A gun | a bow or crossbow of your own, and `player.on_before_shot` |
 | Servants with arms and legs of their own | `limb_models` in the monster's `body` ([custom models](custom-models.md)) |
@@ -867,7 +933,8 @@ end
 
 Speed, weight, size and the menu entry are not in the save. Set them in `game.on_game_start`, which also
 fires when a save is continued. The size also goes at every floor change, so set it again in
-`game.on_level_entered`.
+`game.on_level_entered`. A form and a body of your own are not in the save either. The backpack rows, the
+extra rings and the rings worn in them are.
 
 ---
 
@@ -885,7 +952,7 @@ the mod loads, with the real one when it is close.
 ## Item traits
 
 Barony decides what an item *is* from hardcoded lists of vanilla items. A custom item is
-never on those lists, so it can't be a bow, hold arrows, or be thrown as a gadget — however
+never on those lists, so it can't be a bow, hold arrows, or be thrown as a gadget: however
 you configure it. Traits put it on the list.
 
 ```json
@@ -910,7 +977,7 @@ you configure it. Traits put it on the list.
 | `dual_wield` (new in 3.17.0) | For a weapon: with one in the weapon hand, equipping a second of the same item puts it in the shield hand. It is only held there; what the second blade does is up to your script. |
 | `beatitude_ac` | Blessing or cursing it raises or lowers its AC. This is what a custom **mask** needs to gain armour from being blessed, and it also makes the mask breakable like a real one |
 
-A trait puts the item on one of the game's lists, and the game then treats it the way it treats the vanilla items on that list: a `ranged` item fires like a bow, a `quiver` holds ammo, an `unbreakable` item is not worn down, and none of that needs a script. Some traits only open the door and leave the work to your script — pair
+A trait puts the item on one of the game's lists, and the game then treats it the way it treats the vanilla items on that list: a `ranged` item fires like a bow, a `quiver` holds ammo, an `unbreakable` item is not worn down, and none of that needs a script. Some traits only open the door and leave the work to your script: pair
 `tinker_throwable` with `world.on_item_deployed` to build a real trap.
 
 ### A weapon that puts an effect on what it hits (new in 3.6.0)
@@ -955,7 +1022,67 @@ A trait puts the item on one of the game's lists, and the game then treats it th
   the four spell keys. The game reads a few more on its own items (for example `UNSELLABLE`, `UNVOIDABLE`,
   `UNVANDALISABLE`, `UNBURNABLE`, `no_stack`), which S.A.M has not tested on a mod item, and a key the game
   never reads does nothing. A stat key such as `"CHR": 2` on armor or a ring is printed in the tooltip as a
-  stat line but gives no bonus. To make an item give a stat, use a script with `sam_add_stat_modifier`.
+  stat line but gives no bonus. To make an item give a stat, use `while_worn` below.
+
+### A weapon that fights like one of the game's own (new in 3.20.0)
+
+```json
+"category": "WEAPON",
+"slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+"attack_like": "LONGBOW",
+"model": "models/mymod/bow.vox",
+"model_states": { "attack": "models/mymod/bow_drawn.vox" }
+```
+
+A mod's weapon swings like a plain sword. `attack_like` gives it another weapon's moves, for players, allies and
+monsters who hold it, with no script:
+
+| `attack_like` | What it does |
+|---|---|
+| `SLING`, `SHORTBOW`, `LONGBOW`, `COMPOUND_BOW` | Pulled back, then shot. Quivers work. |
+| `CROSSBOW`, `HEAVY_CROSSBOW` | Shot at once, then loaded. Quivers work. |
+| `IRON_SPEAR`, `STEEL_HALBERD` | A stab. |
+| `RAPIER` | A thrust, and a riposte with Defend. |
+| `CLAYMORE_SWORD` | A heavy swing that reaches everyone in front, and a parry with Defend. |
+| `STEEL_FLAIL` | Spun, then swung, a bit further than a sword. |
+| `TOOL_WHIP` | Cracks two tiles away, and can disarm. |
+
+* It brings its skill with it: a bow or a whip trains Ranged. `weapon_skill` changes that for the melee ones.
+* The item's box lists what the move does, as on the game's own weapon. The damage is your own `ATK`.
+* A bow, a crossbow and a whip look different in the middle of an attack: pulled back, just shot, cracking. `"attack"` in
+  `model_states` is that look, and in `model_fp_states` the first-person one. Without it your weapon keeps its ordinary
+  model. As with the game's own, other players see the whip change, but not a bow or a crossbow. With no `model` at all, use `"model_from_item"`
+  with the same weapon, and the game's own models are used for all of it.
+* The flail's chain and ball in first person stay the game's.
+* The game knows a held weapon by its model, so two weapons that share one `.vox` file are held the same way. Give each its own.
+
+### An item that does something while it is worn (new in 3.20.0)
+
+```json
+"category": "RING",
+"slot": "EQUIPPABLE_IN_SLOT_RING",
+"while_worn": {
+  "stats": { "STR": 2, "MAXHP": 10, "SPEED": 1.1 },
+  "effects": ["LEVITATING", "mymod:glow"],
+  "immune": ["POISONED"]
+}
+```
+
+No script needed. It works in every slot, a weapon in the hand included, and for monsters and allies who wear the
+item as well as for players.
+
+* `stats`: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `AC`, `ATTACK`, `VISION`, `SNEAK_VISION`, `MAXHP` and `MAXMP` are
+  added. `SPEED` multiplies walking speed, 0.1 to 3, so 1.1 is 10% faster. Two of the same item count twice.
+* `effects`: what the wearer has for as long as it is on. A vanilla name or one of your own effects by its exact id. An
+  effect the wearer already has for longer, from a potion for example, is left alone and outlives the item. Species that are
+  immune to an effect stay immune, and `on_before_effect_applied` is asked.
+* `immune`: effects that cannot take hold. One the wearer already has when the item goes on runs its course.
+* The item's box in the game lists all of it, so there is no need to write it into `description`.
+* A blessing or a curse does not change it. It stops while a player is turned into a creature, as the game's own gear does.
+* A wrong name or number is left out with a warning in `sam_log.txt`, and the rest still works.
+
+A script can do more with the same item: `player.on_equip` and `player.on_unequip` say when it goes on and off, and
+`sam_add_stat_modifier` gives a bonus that comes and goes.
 
 ---
 
@@ -1068,7 +1195,7 @@ game's own word is used, as it is for a vanilla race (with the box ticked, a tau
 too). Vanilla races are not changed.
 
 Seen in the game's log with a test race on the human body, for a human and a shopkeeper turning on the player
-(`tests/TauntTest`). The box, polymorph and shapeshift cases were checked by asking the naming function directly with
+(`tests/mods/TauntTest`). The box, polymorph and shapeshift cases were checked by asking the naming function directly with
 them set on the player, not by playing them. Talking to one that has already turned, the Wanted tooltip, the examine
 line, a follower's line, a race on any other body, and multiplayer were read in the code, not tried.
 
@@ -1092,7 +1219,7 @@ the race's own body: with "disable monster abilities" ticked, or while polymorph
 own noise stays. A race that lists sounds never makes its body's noise: a sound id no loaded mod registers is
 silent, with one line in `sam_log.txt`.
 
-Seen in the game (`tests/EmoteTest`, three races): on the human body a Use on nothing played one of its two
+Seen in the game (`tests/mods/EmoteTest`, three races): on the human body a Use on nothing played one of its two
 sounds, a second Use at once played nothing, and one after the wait played again; on the skeleton body the
 race's sound did not repeat after a second and a half; and on the goblin body a race whose only sound no mod
 registers was silent (the engine's answer, logged; the goblin's own noise cannot be heard by a test). The
@@ -1230,7 +1357,7 @@ S.A.M 3.10.1 and older show no race pages.
 ## Monster traits
 
 Same idea. A custom monster is a variant of a vanilla creature, so it inherits that
-creature's type — traits are how you say it's something else.
+creature's type: traits are how you say it's something else.
 
 ```json
 "traits": ["boss", "never_retreat"]
@@ -1240,7 +1367,7 @@ creature's type — traits are how you say it's something else.
 |---|---|
 | `boss` | A boss: health bar, music, boss death handling |
 | `trader` | Something you can shop with |
-| `untargetable` | Invisible to autoaim, AI and tooltips — scenery and props |
+| `untargetable` | Invisible to autoaim, AI and tooltips: scenery and props |
 | `immobile_turret` | Rooted in place, attacks from where it stands |
 | `never_retreat` | Fight to the death. Also immune to Fear, Pacify and Cowardice |
 | `water_walking` | Able to cross water **and lava** unharmed |
@@ -1283,7 +1410,7 @@ is its own id. A monster body needs a declared `ns:id`. See [custom-models.md](c
 for the whole picture, and run `/sam_models` in game to see what actually registered.
 
 It changes **only how the creature looks**. Its behaviour, AI, hitbox, speed and attacks all
-still come from `base_type` — so choose the base whose movement suits you, and set the stats
+still come from `base_type`, so choose the base whose movement suits you, and set the stats
 you want. That is the honest trade: you get any body you can model, on top of an existing
 creature's brain.
 
@@ -1294,7 +1421,7 @@ Three things worth knowing before you build around it:
   announced by name and each machine resolves it against its own registry, so every player who
   *does* have the mod sees your model; falling back to the base creature for the others is the
   correct outcome rather than a desync. (See "Custom monster bodies now reach every player"
-  above — this used to be host-only.)
+  above: this used to be host-only.)
 - **Limbs stay vanilla on humanoid bases.** On a base creature built from separate body parts,
   your model replaces the main body; the limbs still come from the base. Single-model bases
   (rat, spider, scarab and similar) have no limbs and swap cleanly.
@@ -1307,7 +1434,7 @@ is buildable today.
 slime, and the robots). Every other monster already recolours.
 
 A script reads them back with `sam_monster_has_trait(uid, "undead")`. That's how you write
-a rule about a *kind* of monster rather than one specific monster — a custom boss is still
+a rule about a *kind* of monster rather than one specific monster: a custom boss is still
 a skeleton as far as `monster_type` is concerned, so the type would match every skeleton in
 the dungeon. The trait is the real question.
 
@@ -1321,7 +1448,7 @@ An item only shows up in chests, shops and floor loot if it says what depth it b
 "level": 3
 ```
 
-`-1` (the default) keeps it out of random generation entirely — which is what you want for
+`-1` (the default) keeps it out of random generation entirely, which is what you want for
 quest items and anything a class starts with.
 
 ---
@@ -1397,7 +1524,32 @@ co-op game by yourself on one computer (two copies of the game, each with its ow
 
 ---
 
-## Two other things worth knowing
+## Three other things worth knowing
+
+**A long job can wait in the middle (new in 3.20.0).** Lua mods have the `coroutine` library, so a scene can be
+written from top to bottom:
+
+```lua
+local scene
+local function wait(ticks) for _ = 1, ticks do coroutine.yield() end end
+
+function on_event(e)
+	if e.name == "game.on_game_start" then
+		scene = coroutine.create(function()
+			sam_message(0, "Something wakes up below...")
+			wait(150)
+			sam_camera_shake(0, 10)
+		end)
+	end
+end
+
+function on_tick()
+	if scene and coroutine.status(scene) ~= "dead" then
+		local ok, why = coroutine.resume(scene)
+		if not ok then sam_log(why) end   -- an error in a coroutine stops only the coroutine
+	end
+end
+```
 
 **Weapons need to say what they are.** A custom weapon with no `weapon_skill` trains no
 skill, gets no damage variance, and its tooltip claims Sword. Set `"weapon_skill": "axe"`

@@ -1,0 +1,8 @@
+{
+  "namespace": "askonline",
+  "name": "Ask Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "Unattended two-player test: what a joiner is asked, and what the host refuses for them. The map is AskTest's."
+}

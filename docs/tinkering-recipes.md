@@ -62,7 +62,7 @@ Either scrap or your own items, not both.
 The total must be at least 1. A recipe costing nothing renders in the grid and then
 permanently fails to craft, because the engine's affordability check bails when both are zero.
 
-**Your own items** — up to two kinds, any quantity:
+**Your own items**: up to two kinds, any quantity:
 
 ```json
 "materials": [

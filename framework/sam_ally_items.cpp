@@ -259,7 +259,7 @@ namespace
 		return s->type == AUTOMATON ? 5 : 9;   // Barony's own numbers for what an ally will pick up (entity.cpp, monsterAddNearbyItemToInventory)
 	}
 
-	// Barony's test (entity.cpp:25545): no more room once the list holds capacity + 1.
+	// Barony's test (entity.cpp): no more room once the list holds capacity + 1.
 	bool pocketsFull(Stat* s)
 	{
 		return list_Size(&s->inventory) >= pocketCapacity(s) + 1;
@@ -531,7 +531,7 @@ namespace SAMAllyItems
 	bool canUnequipQuiet(const Item* it, const Stat* wielder)
 	{
 		if ( !it ) { return true; }
-		// NOTE: the engine has a "spellbooks always unequippable" branch at items.cpp:6259,
+		// NOTE: the engine has a "spellbooks always unequippable" branch at items.cpp,
 		// and it is INSIDE a /* */ block: "Spellbooks are no longer equipable." It never
 		// runs, and its literals are stale anyway (100-103 are rings, not books). It was
 		// copied here by mistake and is deliberately absent now.
@@ -539,7 +539,7 @@ namespace SAMAllyItems
 		if ( samItemHasTrait(it->type, SAMItemTrait::CANNOT_UNEQUIP) ) { return false; }
 		if ( wielder )
 		{
-			// An automaton is never stuck with anything (items.cpp:6279).
+			// An automaton is never stuck with anything (items.cpp).
 			if ( wielder->type == AUTOMATON ) { return true; }
 			// Succubus and friends: a BLESSING is what sticks, not a curse.
 			if ( shouldInvertEquipmentBeatitude(wielder) ) { return it->beatitude <= 0; }

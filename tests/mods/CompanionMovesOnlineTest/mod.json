@@ -1,0 +1,8 @@
+{
+  "namespace": "companionmovesonline",
+  "name": "Companion Moves Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.19.0",
+  "description": "Unattended two-player test: the joiner's companion parries, raises a shield, throws a bot and wears a name with a glint, and the joiner's own game shows all of it."
+}

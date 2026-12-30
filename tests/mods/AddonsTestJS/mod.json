@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "addonstestjs",
+  "name": "Addons Test JS",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.5.0",
+  "description": "Companion to AddonsTest: answers its hooks by calling the JavaScript sam_get_hotbar and sam_item_has_trait, so both runtimes are checked against the same game. Run together: tools/run_mod_test.sh AddonsTest,AddonsTestJS --race addonstest:pinned"
+}

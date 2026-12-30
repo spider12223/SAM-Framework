@@ -10,18 +10,14 @@
 
 #include <cctype>
 
-#ifndef EDITOR
-#	include "main.hpp"
-#	include "items.hpp"      // items[], ItemGeneric, NUM_ITEM_SLOTS, ItemTooltips
-#	include "monster.hpp"    // monstertypename, NUMMONSTERS
-#	include "mod_tools.hpp"   // ItemTooltips: the engine name -> item id table
-#	include "magic/magic.hpp"
-#	define SAM_CATALOG_HAVE_BARONY 1
-#endif
+#include "main.hpp"
+#include "items.hpp"      // items[], ItemGeneric, NUM_ITEM_SLOTS, ItemTooltips
+#include "monster.hpp"    // monstertypename, NUMMONSTERS
+#include "mod_tools.hpp"   // ItemTooltips: the engine name -> item id table
+#include "magic/magic.hpp"
 
 namespace
 {
-#ifdef SAM_CATALOG_HAVE_BARONY
 	// Anything at or above this id was registered by a mod through S.A.M, not shipped with
 	// the game. A browser wants to say which is which.
 	bool isCustomItem(int type)
@@ -34,13 +30,11 @@ namespace
 		for ( char& c : s ) { c = (char)std::tolower((unsigned char)c); }
 		return s;
 	}
-#endif
 }
 
 std::vector<SAMCatalog::ItemEntry> SAMCatalog::items(const std::string& categoryFilter)
 {
 	std::vector<ItemEntry> out;
-#ifdef SAM_CATALOG_HAVE_BARONY
 	const std::string want = lower(categoryFilter);
 	out.reserve(256);
 	for ( int t = 0; t < NUM_ITEM_SLOTS; ++t )
@@ -65,19 +59,12 @@ std::vector<SAMCatalog::ItemEntry> SAMCatalog::items(const std::string& category
 		e.custom = isCustomItem(t);
 		out.push_back(e);
 	}
-#else
-	(void)categoryFilter;
-#endif
 	return out;
 }
 
 bool SAMCatalog::itemInfo(int type, ItemEntry& out, std::map<std::string, int>& attributes)
 {
 	attributes.clear();
-#ifndef SAM_CATALOG_HAVE_BARONY
-	(void)type; (void)out;
-	return false;
-#else
 	if ( type < 0 || type >= NUM_ITEM_SLOTS ) { return false; }
 	const ItemGeneric& g = ::items[type];
 	const char* nm = g.getIdentifiedName();
@@ -94,13 +81,11 @@ bool SAMCatalog::itemInfo(int type, ItemEntry& out, std::map<std::string, int>& 
 	out.custom = isCustomItem(type);
 	for ( const auto& kv : g.attributes ) { attributes[kv.first] = (int)kv.second; }
 	return true;
-#endif
 }
 
 bool SAMCatalog::itemTypes(const std::string& kind, std::set<int>& out)
 {
 	const std::size_t before = out.size();
-#ifdef SAM_CATALOG_HAVE_BARONY
 	const std::string want = lower(kind);
 	for ( int t = 0; t < NUM_ITEM_SLOTS && !want.empty(); ++t )
 	{
@@ -108,7 +93,6 @@ bool SAMCatalog::itemTypes(const std::string& kind, std::set<int>& out)
 		if ( nm && nm[0] && ( want == "*" || want == lower(SAMItems::categoryName((int)::items[t].category)) ) ) { out.insert(t); }
 	}
 	if ( out.size() != before ) { return true; }
-#endif
 	const int one = itemTypeFor(kind);
 	if ( one >= 0 ) { out.insert(one); }
 	return one >= 0;
@@ -116,10 +100,6 @@ bool SAMCatalog::itemTypes(const std::string& kind, std::set<int>& out)
 
 int SAMCatalog::itemTypeFor(const std::string& nameOrId)
 {
-#ifndef SAM_CATALOG_HAVE_BARONY
-	(void)nameOrId;
-	return -1;
-#else
 	if ( nameOrId.empty() ) { return -1; }
 	// An all-digits string is an item TYPE that arrived as text. Lua accepted this already,
 	// because lua_isnumber treats "42" as a number, while QuickJS's JS_IsNumber does not --
@@ -187,13 +167,11 @@ int SAMCatalog::itemTypeFor(const std::string& nameOrId)
 		}
 	}
 	return -1;
-#endif
 }
 
 std::vector<SAMCatalog::MonsterEntry> SAMCatalog::monsters()
 {
 	std::vector<MonsterEntry> out;
-#ifdef SAM_CATALOG_HAVE_BARONY
 	for ( int t = 0; t < NUMMONSTERS; ++t )
 	{
 		const char* nm = monstertypename[t];
@@ -213,14 +191,12 @@ std::vector<SAMCatalog::MonsterEntry> SAMCatalog::monsters()
 		e.custom = false;
 		out.push_back(e);
 	}
-#endif
 	return out;
 }
 
 std::vector<SAMCatalog::SpellEntry> SAMCatalog::spells()
 {
 	std::vector<SpellEntry> out;
-#ifdef SAM_CATALOG_HAVE_BARONY
 	for ( const auto& kv : allGameSpells )
 	{
 		spell_t* s = kv.second;
@@ -242,6 +218,5 @@ std::vector<SAMCatalog::SpellEntry> SAMCatalog::spells()
 		e.custom = false;
 		out.push_back(e);
 	}
-#endif
 	return out;
 }

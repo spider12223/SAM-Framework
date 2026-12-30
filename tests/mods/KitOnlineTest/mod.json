@@ -1,0 +1,19 @@
+{
+  "namespace": "kitonline",
+  "name": "Kit Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended two-player test of what KitTest checks alone, on the joiner.",
+  "classes": ["classes/shadow.json"],
+  "items": ["items/fang.json", "items/coat.json", "items/hood.json"],
+  "races": ["races/golem.json"],
+  "monsters": ["monsters/servant.json"],
+  "models": [
+    { "id": "kitonline:head", "file": "models/head.vox" },
+    { "id": "kitonline:torso", "file": "models/torso.vox" },
+    { "id": "kitonline:leg", "file": "models/leg.vox" },
+    { "id": "kitonline:arm", "file": "models/arm.vox" },
+    { "id": "kitonline:arm_bent", "file": "models/arm_bent.vox" }
+  ]
+}

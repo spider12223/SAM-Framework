@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "kittest:fang",
+  "name_identified": "fang",
+  "name_unidentified": "fang",
+  "description": "A test item.",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "model_from_item": "IRON_DAGGER",
+  "weight": 4,
+  "gold_value": 30,
+  "level": -1,
+  "stackable": false,
+  "traits": ["dual_wield"]
+}

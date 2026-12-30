@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "batch4",
+  "name": "Batch 4 Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "2.8.0",
+  "description": "Self-verifying test for the combat batch: the damage and healing verbs, the combat-math readers, the mana verbs, blocking and parrying, monster-versus-monster aggro, the consequence verbs, the species damage-resistance override and the on_damage_multiplier hook. Ships a Lua half and a JavaScript half so the two runtimes are checked against each other. Start a game and read sam_log.txt: pass 1 runs on entering a floor, pass 2 runs two seconds later once the test monsters have had a tick to finish initialising. The last lines are a pass and fail total. Everything it damages, it spawned itself, and it clears up after itself."
+}

@@ -1,7 +1,7 @@
-# S.A.M Framework — GUI Tool
+# S.A.M Framework: GUI Tool
 
 A pure-frontend React app for building Barony JSON mods (classes + items) for the
-S.A.M Framework — no C++, no backend. Everything lives in React state for the
+S.A.M Framework: no C++, no backend. Everything lives in React state for the
 session (no localStorage by design); the output is a drop-in mod `.zip`.
 
 ## Run
@@ -25,9 +25,9 @@ npm run build    # static bundle in dist/
 
 ## Schemas are the source of truth
 
-Every enum the UI offers — the 524 vanilla item types, 16 `PRO_` skills, 15
+Every enum the UI offers (the 524 vanilla item types, 16 `PRO_` skills, 15
 categories, 11 equip slots, statuses, roll stats, and all id/version/namespace
-patterns — is **read at runtime** from the three schema files in
+patterns) is **read at runtime** from the three schema files in
 `SAM-Framework/schemas/` (aliased as `@schemas`). Nothing is hardcoded: update a
 schema on the C++ side and the editors follow automatically.
 

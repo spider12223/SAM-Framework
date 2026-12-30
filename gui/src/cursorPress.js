@@ -7,7 +7,7 @@
  * still flashes the pressed gauntlet (the game's mouseAnim decay, ~5 frames).
  *
  * Listeners are on window with capture so a release that lands outside the element
- * — or off the page entirely — still clears the state; blur covers alt-tabbing while
+ * -- or off the page entirely -- still clears the state; blur covers alt-tabbing while
  * held. Right/middle buttons are ignored: the game only reacts to MenuLeftClick.
  */
 const LINGER_MS = 90; // ~ the game's 0.5→0.25 decay before it reverts to the open hand

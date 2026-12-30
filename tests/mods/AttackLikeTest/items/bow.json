@@ -1,0 +1,20 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "attacklike:bow",
+  "name_identified": "bow",
+  "name_unidentified": "bow",
+  "description": "A test item.",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "attack_like": "LONGBOW",
+  "model": "models/attacklike/bow.vox",
+  "model_states": {
+    "attack": "models/attacklike/bow_drawn.vox"
+  },
+  "weight": 1,
+  "gold_value": 30,
+  "level": -1,
+  "attributes": {
+    "ATK": 10
+  }
+}

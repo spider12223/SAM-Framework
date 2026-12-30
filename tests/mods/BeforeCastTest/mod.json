@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "beforecasttest",
+  "name": "Before Cast Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.15.0",
+  "description": "Checks that player.on_before_spell_cast can refuse a cast before it starts (no mana, no player.on_spell_cast) and that a cast it lets go is cast as usual. Run: tools/run_mod_test.sh BeforeCastTest --class wizard --probe select:beforecasttest:hop",
+  "dependencies": [],
+  "classes": [],
+  "items": [],
+  "spells": [
+    "spells/hop.json"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "townonline",
+  "name": "Town Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "Unattended two-player test of exits, travel by map name, returning to a floor, map rules and interface colours, with the JOINER using the exit. Run it with tests/tools/run_mp_test.sh."
+}

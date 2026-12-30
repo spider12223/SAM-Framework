@@ -1,0 +1,8 @@
+{
+  "namespace": "kittestjs",
+  "name": "Kit Test (JavaScript half)",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "The same functions from JavaScript. Run with KitTest."
+}

@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------------
 
 	S.A.M Framework (Support All Mods)
-	sam_bodies.hpp — custom BODY models for living creatures.
+	sam_bodies.hpp -- custom BODY models for living creatures.
 
 	A custom monster in S.A.M is a VARIANT of a vanilla Monster type, so it inherits
 	that type's body: initMonster(<hardcoded model index>) inside the vanilla per-type
@@ -11,8 +11,8 @@
 	THE KEY DECISION: the override lives at the DRAW SITE (glDrawVoxel), not in
 	entity->sprite.
 
-	entity->sprite is read by ~70 GAMEPLAY predicates — getMonsterTypeFromSprite,
-	targeting, tooltips, the client's behavior reconstruction in clientActions — and it
+	entity->sprite is read by ~70 GAMEPLAY predicates -- getMonsterTypeFromSprite,
+	targeting, tooltips, the client's behavior reconstruction in clientActions -- and it
 	is on the wire. Writing a custom index there would mean fighting the engine in
 	seventy places and putting a load-order-dependent number into network packets.
 	glDrawVoxel is the ONLY place the engine turns an entity into a model, so overriding
@@ -118,6 +118,15 @@ public:
 	// The id a script set on this entity, or "" if none. Not the JSON body: only what a
 	// script put there, because that is the only thing a script can meaningfully read back.
 	static std::string bodyIdFor(uint32_t uid);
+
+	// ---- a player as one whole model (sam_set_player_body) --------------------------
+	// Host. `look` is a model id, or a monster of a mod ("ns:id") whose "body" is one model with its
+	// frames. It is drawn in place of the player and all their limbs, standing on the floor. `hands`
+	// is the model the player sees as their own hands, "" for none. "" as look takes it back.
+	// Kept by player, not by uid: it survives a new floor, and forms (sam_forms.hpp).
+	static bool setPlayerBody(int player, const std::string& look, const std::string& hands, double lift, std::string& why);
+	// Drawn as such a model: it stays level while the player looks up and down.
+	static bool isPlayerBody(const Entity* entity);
 
 	// The model a death gib should carry: the body's `death` state if declared, else whatever
 	// it was already drawing. Called by spawnGib, because a monster is gone the tick it dies.

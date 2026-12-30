@@ -1,7 +1,7 @@
 /*
  * Behavior-script editor: a monospace code area plus a click-to-insert side
  * panel (API functions / events / snippets) driven by data/samApi.js +
- * data/snippets.js. Dependency-light (no CodeMirror) — inserts at the cursor.
+ * data/snippets.js. Dependency-light (no CodeMirror) -- inserts at the cursor.
  * Controlled: props { code, onCode, lang, onLang }.
  */
 import { useMemo, useRef, useState } from 'react';
@@ -51,7 +51,7 @@ export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'c
   const [tab, setTab] = useState('api'); // api | events | snippets
   const [query, setQuery] = useState('');
   // Basic = build it from blocks; Advanced = write the code. Prefer Basic when there are
-  // saved blocks to restore (so reopening shows the bricks, not raw Lua) — but ONLY if the
+  // saved blocks to restore (so reopening shows the bricks, not raw Lua) -- but ONLY if the
   // saved code still matches what those blocks generate. If someone built blocks, switched to
   // Advanced and hand-edited the Lua, the code has diverged and the blocks are no longer the
   // source of truth: stay in Advanced so those edits stay visible and aren't regenerated over.
@@ -62,7 +62,7 @@ export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'c
       // the class block used to write `sam_get_class(player) == "X"`
       const now = trimmed.replace(/sam_get_class\(player\) == ("(?:[^"\\]|\\.)*")/g, 'sam_is_class(player, $1)');
       try { if (now === generateLua({ rules: blocks }).trim()) return 'basic'; } catch { /* fall through */ }
-      return 'advanced'; // code diverged from the blocks — keep the hand edits
+      return 'advanced'; // code diverged from the blocks -- keep the hand edits
     }
     return trimmed ? 'advanced' : 'basic';
   });
@@ -125,7 +125,7 @@ export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'c
       ))}
       <span className="text-xs ml-2" style={{ color: 'var(--color-ink-faint)' }}>
         {mode === 'basic'
-          ? 'Pick a trigger, add conditions and actions — it writes the Lua for you.'
+          ? 'Pick a trigger, add conditions and actions: it writes the Lua for you.'
           : 'Full editor with the API, events and snippets.'}
       </span>
     </div>
@@ -195,11 +195,11 @@ export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'c
             <ul className="space-y-1">
               {diagnostics.slice(0, 20).map((d, i) => (
                 <li key={i} className="text-xs" style={{ color: 'var(--color-parchment)' }}>
-                  <span className="sam-mono" style={{ color: 'var(--color-gold-dim)' }}>line {d.line}</span> — {d.message}
+                  <span className="sam-mono" style={{ color: 'var(--color-gold-dim)' }}>line {d.line}</span> - {d.message}
                 </li>
               ))}
             </ul>
-            <div className="text-xs mt-1" style={{ color: 'var(--color-ink-faint)' }}>advisory — checked against the SAM API; never blocks saving/export</div>
+            <div className="text-xs mt-1" style={{ color: 'var(--color-ink-faint)' }}>advisory: checked against the SAM API; never blocks saving/export</div>
           </div>
         )}
       </div>
@@ -239,7 +239,7 @@ export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'c
               onClick={() => insert(callTemplate(f))}
             >
               <span className="sam-mono" style={{ color: 'var(--color-gold)', fontSize: '0.72rem' }}>{callSignature(f)}</span>
-              {f.hostOnly && <span className="sam-hostonly" title="Host-authoritative — runs on host/singleplayer only">host</span>}
+              {f.hostOnly && <span className="sam-hostonly" title="Host-authoritative: runs on host/singleplayer only">host</span>}
               <span className="block text-xs" style={{ color: 'var(--color-ink-faint)' }}>{f.desc}</span>
             </button>
           ))}
@@ -253,7 +253,7 @@ export default function ScriptEditor({ code, onCode, lang, onLang, pathHint = 'c
             >
               <span className="sam-mono" style={{ color: 'var(--color-gold)', fontSize: '0.72rem' }}>{e.name}</span>
               {e.cancellable && <span className="sam-hostonly" style={{ background: 'var(--color-edge)' }}>cancel</span>}
-              <span className="block text-xs" style={{ color: 'var(--color-ink-faint)' }}>{e.whenFired}{e.gotcha ? ` — ${e.gotcha}` : ''}</span>
+              <span className="block text-xs" style={{ color: 'var(--color-ink-faint)' }}>{e.whenFired}{e.gotcha ? ` - ${e.gotcha}` : ''}</span>
             </button>
           ))}
           {tab === 'snippets' && snippets.map((s) => (

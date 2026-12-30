@@ -1,7 +1,7 @@
 /*
  * Single source of truth: the JSON schemas in SAM-Framework/schemas/.
  * Every enum list the GUI shows (item types, skills, categories, slots,
- * statuses, roll stats, monster base types...) is DERIVED from them here —
+ * statuses, roll stats, monster base types...) is DERIVED from them here --
  * never hardcoded. If the C++ side gains an item type or skill, updating the
  * schema updates the GUI automatically.
  */
@@ -39,7 +39,7 @@ export const FRAMEWORK_ITEMS = [
 export const SKILLS = Object.keys(classSchema.properties.skills.properties);
 
 /**
- * The name the GAME shows for a skill — which is NOT the PRO_ constant with the underscores
+ * The name the GAME shows for a skill -- which is NOT the PRO_ constant with the underscores
  * stripped. Barony renamed several: PRO_LOCKPICKING is "Tinkering", PRO_APPRAISAL is "Lore",
  * the weapon skills are plural, and PRO_SHIELD is "Blocking". Source of truth is the shipped
  * data/skillsheet_entries.json (keyed by the same PRO_ index), cross-checked against
@@ -104,7 +104,7 @@ export const NAMESPACE_PATTERN = new RegExp(modSchema.properties.namespace.patte
 export const VERSION_PATTERN = new RegExp(modSchema.properties.version.pattern);
 
 /* ------------------------------------------------------------------ */
-/* Monster enums (from monster.schema.json — note it uses $defs, not   */
+/* Monster enums (from monster.schema.json -- note it uses $defs, not   */
 /* definitions like the class/item schemas).                           */
 /* ------------------------------------------------------------------ */
 
@@ -118,7 +118,7 @@ export const MONSTER_STAT_KEYS = Object.keys(monsterSchema.properties.stats.prop
 export const MONSTER_RANDOM_STAT_KEYS =
   Object.keys(monsterSchema.properties.random_stats.properties);
 
-/** Engine skill display names (Tinkering..Alchemy — NOT the PRO_ constants). */
+/** Engine skill display names (Tinkering..Alchemy -- NOT the PRO_ constants). */
 export const MONSTER_PROFICIENCIES =
   monsterSchema.properties.proficiencies.propertyNames.enum;
 
@@ -144,7 +144,7 @@ export const STORE_TYPES =
 export const SPAWN_MODES = monsterSchema.properties.spawn.items.properties.mode.enum;
 
 /** Lowercase vanilla item names for monster gear (Barony's itemNameStrings
- *  are lowercase — the class schema's enum is the uppercase twin). */
+ *  are lowercase -- the class schema's enum is the uppercase twin). */
 export const ITEM_TYPES_LOWER = ITEM_TYPES.map((t) => t.toLowerCase());
 
 /* ------------------------------------------------------------------ */
@@ -168,5 +168,5 @@ export const DEP_PATTERN = new RegExp(modSchema.properties.dependencies.items.pa
 export const BARONY_VERSION_PATTERN = new RegExp(modSchema.properties.barony_min_version.pattern);
 
 /** A class's starting_spells accepts a vanilla SPELL_X constant OR a custom
- *  "namespace:spell" id — this matches either form. */
+ *  "namespace:spell" id -- this matches either form. */
 export const CLASS_SPELL_REF_PATTERN = /^(SPELL_[A-Z0-9_]+|[a-z][a-z0-9_]*:[a-z][a-z0-9_]*)$/;

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "emotetest",
+  "name": "Emote Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.13.0",
+  "description": "Checks a race's emote_sounds, the noise on a Use that hits nothing. Run once per race: tools/run_mod_test.sh EmoteTest --race emotetest:purrkin (human body: purrs or hisses, five-second wait), emotetest:rattlekin (skeleton body: its own sound waits five seconds, not the skeleton's one) or emotetest:hushed (goblin body, an unregistered sound: silent) --class rogue --keep-log /tmp/et.log, then tests/EmoteTest/check_log.sh /tmp/et.log.",
+  "dependencies": [],
+  "classes": [],
+  "items": [],
+  "races": [
+    "races/purrkin.json",
+    "races/rattlekin.json",
+    "races/hushed.json"
+  ],
+  "sounds": [
+    {
+      "id": "purr",
+      "file": [
+        "sounds/purr_a.wav",
+        "sounds/purr_b.wav"
+      ]
+    },
+    {
+      "id": "hiss",
+      "file": "sounds/hiss.wav"
+    }
+  ]
+}

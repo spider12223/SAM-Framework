@@ -1,0 +1,8 @@
+{
+  "namespace": "windowtestjs",
+  "name": "Window Test (JavaScript half)",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "The same functions from JavaScript. Run with WindowTest."
+}

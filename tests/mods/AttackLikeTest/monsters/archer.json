@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/monster.schema.json",
+  "id": "attacklike:archer",
+  "name": "Archer",
+  "base_type": "goblin",
+  "stats": {
+    "STR": 5,
+    "DEX": 5,
+    "HP": 100,
+    "MAXHP": 100
+  },
+  "equipped_items": {
+    "weapon": {
+      "type": "attacklike:bow"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **411 functions** and **111 events**.
+Every script function the framework exposes: **442 functions** and **119 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -15,13 +15,13 @@ the kind, so the line is always what really happens:
 
 | kind | what it means for your script |
 |---|---|
-| `host` (193) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
-| `owner` (15) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
-| `screen` (40) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
-| `read` (52) | Reads a player. The host can read everyone; a client can read only its own player. |
+| `host` (205) | Runs on the host, where your events and timers already run. A client's call is refused with a one-time warning. The result reaches every player. |
+| `owner` (18) | Changes something that lives on the player's own machine (their backpack, their spells). Call it on the host; S.A.M carries it to that player's machine. |
+| `screen` (47) | Shows something on one player's screen. Name the player, or leave it out inside an event about a player; -1 means every player. S.A.M carries it to their machine. |
+| `read` (53) | Reads a player. The host can read everyone; a client can read only its own player. |
 | `all` (17) | Changes a table every machine keeps (class and item patches, species resists). A host call runs everywhere and reaches players who join later. |
-| `local` (31) | Answers for the machine running it: its clock, its files, its music. |
-| `any` (63) | The same answer on every machine. Safe anywhere. |
+| `local` (32) | Answers for the machine running it: its clock, its files, its music. |
+| `any` (70) | The same answer on every machine. Safe anywhere. |
 
 Every event ends with a **Multiplayer:** line that says which machine it fires on and for
 whom. The whole model, with examples, and how to test co-op on one computer:
@@ -31,50 +31,50 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 
 ## Contents
 
-- [Camera](#camera) (8)
+- [Camera](#camera) (13)
 - [Combat](#combat) (21)
 - [Context](#context) (13)
 - [Custom events](#custom-events) (2)
 - [Damage](#damage) (10)
 - [Entities](#entities) (11)
 - [Game content](#game-content) (5)
-- [HUD](#hud) (4)
+- [HUD](#hud) (5)
 - [Hooks](#hooks) (2)
-- [Input](#input) (11)
-- [Inventory](#inventory) (35)
+- [Input](#input) (14)
+- [Inventory](#inventory) (40)
 - [Live patching](#live-patching) (6)
 - [Lobby](#lobby) (4)
 - [Logging](#logging) (3)
 - [Loot](#loot) (12)
 - [Mechanisms](#mechanisms) (4)
-- [Monsters](#monsters) (35)
+- [Monsters](#monsters) (40)
 - [Multiplayer](#multiplayer) (3)
 - [Networking](#networking) (1)
 - [Panels](#panels) (22)
 - [Party](#party) (22)
 - [Persistence](#persistence) (13)
-- [Pictures](#pictures) (24)
-- [Player state](#player-state) (18)
+- [Pictures](#pictures) (27)
+- [Player state](#player-state) (22)
 - [Presentation](#presentation) (9)
 - [Rewards](#rewards) (5)
 - [Rules](#rules) (15)
 - [Settings](#settings) (4)
 - [Sound & music](#sound-music) (6)
 - [Spells](#spells) (10)
-- [Status effects](#status-effects) (9)
-- [Terrain](#terrain) (10)
+- [Status effects](#status-effects) (12)
+- [Terrain](#terrain) (11)
 - [Timers](#timers) (3)
 - [Truth](#truth) (17)
-- [World](#world) (27)
+- [World](#world) (28)
 - [Your own logic](#your-own-logic) (7)
-- [Events](#events) (111)
+- [Events](#events) (119)
 
 
 ## Camera
 
 ### `sam_get_camera(player)`
 
-Where the camera actually is, in the same tile units the setters take. mode is "vanilla", "orbit" or "absolute".
+Where the camera actually is, in the same tile units the setters take. mode is "vanilla", "orbit", "absolute", or "flat" with sam_set_camera_flat (new in 3.20.0).
 
 It reports what is ON SCREEN, not what you asked for. Those differ the moment the boom hits a wall, and a mod placing a camera has no other way to find out whether it got there.
 
@@ -98,11 +98,24 @@ Hand the camera back to the engine. Call it when your mod unloads, or the player
 
 **Multiplayer:** `screen`. Shows on the screen of the player `player` names; -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
 
+### `sam_set_ambient_light(player, [color])`
+
+The least light this player sees by. Dark places get at least this colour, and torches and spells still light up above it: 0x182038FF makes a cold blue night in which nothing is pitch black. It is only a picture: monsters see the player exactly as well as before. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `color` *(optional)* | int (0xRRGGBBAA; left out: only the light that is there) |
+
+**Returns:** true on success (boolean)
+
+**Multiplayer:** `screen`. Shows on the screen of the player `player` names; -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
+
 ### `sam_set_camera_angle(player, [yaw], [pitch])`
 
 Point the camera somewhere fixed. Yaw is radians, the same way sam_get_facing reports them. Called with no angle it goes back to following the player's own look, which is what the mouse drives.
 
-Pitch is positive DOWNWARD, which is Barony's convention throughout, and is held inside a right angle so the view cannot roll over — the engine clamps the player's own pitch for the same reason.
+Pitch is positive DOWNWARD, which is Barony's convention throughout, and is held inside a right angle so the view cannot roll over: the engine clamps the player's own pitch for the same reason.
 
 | argument | type |
 |---|---|
@@ -124,6 +137,36 @@ Only WALLS shorten the boom. It walks the level's wall tiles from the player out
 |---|---|
 | `player` | int |
 | `on` | boolean |
+
+**Returns:** true on success (boolean)
+
+**Multiplayer:** `screen`. Shows on the screen of the player `player` names; -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
+
+### `sam_set_camera_flat(player, options)`
+
+Turn the game 2D: the whole picture is drawn without perspective, from above, so every tile is the same size wherever it is on the screen. tiles is how many tiles fit across a wide (16:9) screen (4 to 80, 20 if left out). tilt is how much of the walls and of anything tall you see: 0 is a plan straight from above, 1 (the default) shows walls at their full height like a 2D adventure, up to 1.5. turn turns the picture in radians: 0 has north at the top, math.pi/4 with a tilt of 0.7 is the isometric look. lead (0 to 1) slides the picture toward the pointer, smooth is how many seconds the camera takes to catch up, see_through (true by default) fades a wall or a big monster that hides the player, and sight (true by default) draws only what the player could see; false draws the whole floor. walls and edges are colours (0xRRGGBBAA) for the inside of the walls, which is black without them, and for a line where a wall meets a floor. outline is a colour for a line around every creature, one drawn pixel wide, which is what makes small bodies stand out from the floor; outline_self is the line around the player's own body, so they find themselves in a crowd. Calling it again with some options changes only those. (new in 3.20.0)
+
+It shows the player's body by itself and hides the first-person hands. sam_set_camera_position(player, x, y) pins the picture to a place instead of the player: a fixed screen for each room. Ceilings are gone. The keys still walk and turn the way the player looks until sam_set_controls changes that.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `options` | table/object (tiles, tilt, turn, lead, smooth, see_through, sight, walls, edges, outline, outline_self), or true, or false to go back |
+
+**Returns:** true if the view changed (boolean); false, with the reason in the log, for a bad option
+
+**Multiplayer:** `screen`. Shows on the screen of the player `player` names; -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. The host's call for a player on another machine is carried there. Every player can have another view of the same game.
+
+### `sam_set_camera_fov(player, [degrees])`
+
+How wide the camera sees, in degrees up and down: a small number zooms in like a spyglass, a big one feels faster. The player's own setting is not changed and comes back when you leave degrees out. (new in 3.20.0)
+
+A flat view has no field of view: use its tiles instead.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `degrees` *(optional)* | number (5 to 150; left out or 0: the player's own setting) |
 
 **Returns:** true on success (boolean)
 
@@ -178,11 +221,24 @@ If the subject dies the camera holds its last angle rather than snapping to a de
 
 **Multiplayer:** `screen`. Shows on the screen of the player `player` names; -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
 
+### `sam_set_pixel_size(player, size)`
+
+Draw the world in big square pixels. size is how many lines of a 720 line picture one pixel covers, so 3 looks the same on every screen. Only the world is drawn that way: names, bars, menus and everything a mod draws on the screen stay sharp. It works in first person as well as with sam_set_camera_flat, and it makes the game lighter to draw. With a flat view the number of tiles is then rounded a little, so that every pixel of the game's own art stays whole. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `size` | number (1 to 32; 1 is the game's own picture) |
+
+**Returns:** true on success (boolean)
+
+**Multiplayer:** `screen`. Shows on the screen of the player `player` names; -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
+
 ### `sam_show_own_body(player, on)`
 
 Whether you can see your own character. Normally you cannot: the camera is inside your head, so the engine hides your body and draws a first-person weapon instead. Turning this on shows the body and hides that weapon, which is what any camera outside the head needs.
 
-This is the engine's own switch, the one /thirdperson flips, so it costs nothing and behaves exactly as the game already does. Refused while a player is on the death camera, which owns the same switch — taking it would strand them.
+This is the engine's own switch, the one /thirdperson flips, so it costs nothing and behaves exactly as the game already does. Refused while a player is on the death camera, which owns the same switch: taking it would strand them.
 
 | argument | type |
 |---|---|
@@ -192,6 +248,21 @@ This is the engine's own switch, the one /thirdperson flips, so it costs nothing
 **Returns:** true on success (boolean)
 
 **Multiplayer:** `screen`. Shows on the screen of the player `player` names; -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
+
+### `sam_world_to_screen(player, x, y, [height])`
+
+Where a place in the world is on the player's screen right now, in any view: to put a name above a monster, a line to a door, a marker on the edge of the screen for something outside it. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `x` | number |
+| `y` | number |
+| `height` *(optional)* | number (tiles above the floor) |
+
+**Returns:** a table/object with x, y (the pixels sam_hud_text and sam_hud_image take), on_screen, and behind = true when the place is behind a first-person camera; nil/null for a player who does not play here
+
+**Multiplayer:** `local`. Answers for the machine running the script. Given a player on another machine (`player`), it is refused with a one-time warning and returns nil (undefined in JavaScript). Works for a player on this machine: the picture of a player on another machine is made there.
 
 
 ## Combat
@@ -205,7 +276,7 @@ False is a real answer as well as a failure: the engine refuses shadows and lich
 | argument | type |
 |---|---|
 | `entity_uid` | uid |
-| `slot` *(optional)* | string — one of: `helmet`, `breastplate`, `armor`, `gloves`, `boots`, `shoes`, `shield`, `cloak`, `mask` |
+| `slot` *(optional)* | string, one of: `helmet`, `breastplate`, `armor`, `gloves`, `boots`, `shoes`, `shield`, `cloak`, `mask` |
 
 **Returns:** true if the piece degraded (boolean)
 
@@ -228,7 +299,7 @@ One engine exception: a VAMPIRE player who cannot afford the cost has the shortf
 
 ### `sam_drain_mp(entity_uid, amount, [notify])`
 
-Take mana, and take anything you cannot afford out of HEALTH instead. That overdraw is the point — it is how a blood-magic cost is expressed.
+Take mana, and take anything you cannot afford out of HEALTH instead. That overdraw is the point: it is how a blood-magic cost is expressed.
 
 This can kill. It has its own name rather than hiding inside sam_mod_mp behind a negative number for exactly that reason. Use sam_consume_mp when you want the safe version.
 
@@ -256,7 +327,7 @@ The melee attack figure the engine itself would use for this creature's next swi
 
 ### `sam_get_bonus_attack_vs(entity_uid, target_uid)`
 
-How much extra attack this creature gets against that particular target — slayer enchantments and the like.
+How much extra attack this creature gets against that particular target: slayer enchantments and the like.
 
 | argument | type |
 |---|---|
@@ -464,7 +535,7 @@ Change a shot that is already in the air: stop it, turn it, speed it up, let it 
 | argument | type |
 |---|---|
 | `uid` | int (from sam_spawn_projectile) |
-| `opts` | table/object — any field of sam_spawn_projectile's options, and { angle, speed, damage, lifetime } |
+| `opts` | table/object: any field of sam_spawn_projectile's options, and { angle, speed, damage, lifetime } |
 
 **Returns:** true if the shot changed (boolean); false, with the reason in the log, for a uid that is no script's shot or a field of the wrong type
 
@@ -478,13 +549,13 @@ Fire a moving projectile with its own speed, model, damage and lifetime. Until t
 |---|---|
 | `tile_x` | number (fractional tiles allowed) |
 | `tile_y` | number |
-| `angle` | number (radians — sam_get_facing returns one) |
+| `angle` | number (radians: sam_get_facing returns one) |
 | `speed` | number (world pixels per tick; must be > 0) |
 | `damage` *(optional)* | int (optional, default 0) |
 | `lifetime` *(optional)* | int ticks (optional, default 100 ≈ 2s, max 1000) |
-| `model` *(optional)* | string (optional — a model from your mod's "models", or a vanilla model index) |
+| `model` *(optional)* | string (optional: a model from your mod's "models", or a vanilla model index) |
 | `owner` *(optional)* | int player 0..3 (optional, default -1 = unowned) |
-| `opts` *(optional)* | table/object (optional, new in 3.18.0) — { bounces, pierce, homing, homing_range, returns, orbit, height, fall, friends, owner, skip, through_walls } |
+| `opts` *(optional)* | table/object (optional, new in 3.18.0): { bounces, pierce, homing, homing_range, returns, orbit, height, fall, friends, owner, skip, through_walls } |
 
 **Returns:** the projectile's entity uid (int), or nil/undefined if it could not be spawned
 
@@ -659,8 +730,8 @@ Undo sam_set_species_damage_resist. No arguments clears everything, a species al
 
 | argument | type |
 |---|---|
-| `species` *(optional)* | string — one of: `human`, `rat`, `goblin`, `slime`, `troll`, `bat`, `spider`, `ghoul`, `skeleton`, `scorpion`, `imp`, `crab`, `gnome`, `demon`, `succubus`, `mimic`, `lich`, `minotaur`, `devil`, `shopkeeper`, `kobold`, `scarab`, `crystalgolem`, `incubus`, `vampire`, `shadow`, `cockatrice`, `insectoid`, `goatman`, `automaton`, `lichice`, `lichfire`, `sentrybot`, `spellbot`, `gyrobot`, `dummybot`, `bugbear`, `dryad`, `myconid`, `salamander`, `gremlin`, `revenant_skull`, `minimimic`, `monster_adorcised_weapon`, `flame_elemental`, `hologram`, `moth`, `earth_elemental`, `duck_small` |
-| `type` *(optional)* | string — one of: `sword`, `mace`, `axe`, `polearm`, `ranged`, `magic`, `unarmed` |
+| `species` *(optional)* | string, one of: `human`, `rat`, `goblin`, `slime`, `troll`, `bat`, `spider`, `ghoul`, `skeleton`, `scorpion`, `imp`, `crab`, `gnome`, `demon`, `succubus`, `mimic`, `lich`, `minotaur`, `devil`, `shopkeeper`, `kobold`, `scarab`, `crystalgolem`, `incubus`, `vampire`, `shadow`, `cockatrice`, `insectoid`, `goatman`, `automaton`, `lichice`, `lichfire`, `sentrybot`, `spellbot`, `gyrobot`, `dummybot`, `bugbear`, `dryad`, `myconid`, `salamander`, `gremlin`, `revenant_skull`, `minimimic`, `monster_adorcised_weapon`, `flame_elemental`, `hologram`, `moth`, `earth_elemental`, `duck_small` |
+| `type` *(optional)* | string, one of: `sword`, `mace`, `axe`, `polearm`, `ranged`, `magic`, `unarmed` |
 
 **Returns:** how many overrides were removed (int)
 
@@ -686,29 +757,29 @@ Without a player, nobody gets the kill or its XP, and only creatures are hurt. T
 
 Deal damage of a particular weapon class, so the target's own resistance applies. 10 magic damage is 5 against something that halves magic and 20 against something that doubles it, without your script needing to know which. Both stages the engine applies are applied here, in its order: the species damage table, then live effects such as blood ward and sanctuary.
 
-Barony's damage types are WEAPON CLASSES, not elements. There is no fire/ice/lightning axis anywhere in the damage funnel — the seven are sword, mace, axe, polearm, ranged, magic and unarmed. Returns 0 honestly when resistance eats the hit.
+Barony's damage types are WEAPON CLASSES, not elements. There is no fire/ice/lightning axis anywhere in the damage funnel: the seven are sword, mace, axe, polearm, ranged, magic and unarmed. Returns 0 honestly when resistance eats the hit.
 
 | argument | type |
 |---|---|
 | `entity_uid` | uid |
 | `amount` | int |
-| `type` | string — one of: `sword`, `mace`, `axe`, `polearm`, `ranged`, `magic`, `unarmed` |
+| `type` | string, one of: `sword`, `mace`, `axe`, `polearm`, `ranged`, `magic`, `unarmed` |
 | `player` *(optional)* | int (whose hit it is, as in sam_deal_damage) (new in 3.17.0) |
 
-**Returns:** the damage actually dealt after resistance (int)
+**Returns:** the damage actually dealt after resistance (int); nil/undefined when that creature is gone or cannot be hurt
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns 0.
 
 ### `sam_get_damage_resist(entity_uid, [type])`
 
-How much of a given weapon class this creature actually takes: 1.0 normal, 0.5 half, 2.0 double. Equipment, effects and magic resistance are all included — it is the same call the character sheet makes to draw the number a player sees. Defaults to "magic".
+How much of a given weapon class this creature actually takes: 1.0 normal, 0.5 half, 2.0 double. Equipment, effects and magic resistance are all included: it is the same call the character sheet makes to draw the number a player sees. Defaults to "magic".
 
 Needs the target's stats, so it is host-only for monsters. Reading it for your own player on a client is safe.
 
 | argument | type |
 |---|---|
 | `entity_uid` | uid |
-| `type` *(optional)* | string — one of: `sword`, `mace`, `axe`, `polearm`, `ranged`, `magic`, `unarmed` |
+| `type` *(optional)* | string, one of: `sword`, `mace`, `axe`, `polearm`, `ranged`, `magic`, `unarmed` |
 
 **Returns:** the damage multiplier this creature takes, or nil (number)
 
@@ -730,7 +801,7 @@ The raw magic-resistance point count. Each point is a separate reduction: this i
 
 Restore health to any player or monster by UID. Returns what actually landed, not what you asked for: health is clamped to the maximum, so a 50-point heal on something three short of full restores three.
 
-sam_deal_damage cannot do this. It forces its amount negative, so both signs damage — before this the only way to heal was an absolute sam_set_stat write, which does not exist for monsters.
+sam_deal_damage cannot do this. It forces its amount negative, so both signs damage. Before this the only way to heal was an absolute sam_set_stat write, which does not exist for monsters.
 
 | argument | type |
 |---|---|
@@ -777,8 +848,8 @@ IT CANNOT GRANT IMMUNITY. Your number only seeds the multiplier; the engine then
 
 | argument | type |
 |---|---|
-| `species` | string — one of: `human`, `rat`, `goblin`, `slime`, `troll`, `bat`, `spider`, `ghoul`, `skeleton`, `scorpion`, `imp`, `crab`, `gnome`, `demon`, `succubus`, `mimic`, `lich`, `minotaur`, `devil`, `shopkeeper`, `kobold`, `scarab`, `crystalgolem`, `incubus`, `vampire`, `shadow`, `cockatrice`, `insectoid`, `goatman`, `automaton`, `lichice`, `lichfire`, `sentrybot`, `spellbot`, `gyrobot`, `dummybot`, `bugbear`, `dryad`, `myconid`, `salamander`, `gremlin`, `revenant_skull`, `minimimic`, `monster_adorcised_weapon`, `flame_elemental`, `hologram`, `moth`, `earth_elemental`, `duck_small` |
-| `type` | string — one of: `sword`, `mace`, `axe`, `polearm`, `ranged`, `magic`, `unarmed` |
+| `species` | string, one of: `human`, `rat`, `goblin`, `slime`, `troll`, `bat`, `spider`, `ghoul`, `skeleton`, `scorpion`, `imp`, `crab`, `gnome`, `demon`, `succubus`, `mimic`, `lich`, `minotaur`, `devil`, `shopkeeper`, `kobold`, `scarab`, `crystalgolem`, `incubus`, `vampire`, `shadow`, `cockatrice`, `insectoid`, `goatman`, `automaton`, `lichice`, `lichfire`, `sentrybot`, `spellbot`, `gyrobot`, `dummybot`, `bugbear`, `dryad`, `myconid`, `salamander`, `gremlin`, `revenant_skull`, `minimimic`, `monster_adorcised_weapon`, `flame_elemental`, `hologram`, `moth`, `earth_elemental`, `duck_small` |
+| `type` | string, one of: `sword`, `mace`, `axe`, `polearm`, `ranged`, `magic`, `unarmed` |
 | `multiplier` | number |
 
 **Returns:** true if it took (boolean)
@@ -865,7 +936,7 @@ What kind of thing a uid refers to. Lets one handler deal with a mixed list of u
 
 ### `sam_get_facing(player)`
 
-Read which way a player is looking. 0 = +x (east), increasing toward +y — so the forward unit vector is (cos yaw, sin yaw) and 'behind' is yaw + π. Use it to place things relative to a player's facing (a marker in front, a follower behind) or to aim. Host-authoritative for remote players; a client always sees its own facing correctly.
+Read which way a player is looking. 0 = +x (east), increasing toward +y, so the forward unit vector is (cos yaw, sin yaw) and 'behind' is yaw + π. Use it to place things relative to a player's facing (a marker in front, a follower behind) or to aim. Host-authoritative for remote players; a client always sees its own facing correctly.
 
 | argument | type |
 |---|---|
@@ -884,7 +955,7 @@ nil for every other creature (a rat, a slime, a ghoul, even a bugbear with its s
 | argument | type |
 |---|---|
 | `uid` | int |
-| `part` | string — one of: `torso`, `right_leg`, `left_leg`, `right_arm`, `left_arm`, `weapon`, `shield`, `cloak`, `helmet`, `mask`, `extra_1`, `extra_2`, `extra_3`, `extra_4`, `extra_5`, `extra_6`, `extra_7`, `extra_8`, `extra_9`, `extra_10`, `extra_11`, `extra_12`, `extra_13` |
+| `part` | string, one of: `torso`, `right_leg`, `left_leg`, `right_arm`, `left_arm`, `weapon`, `shield`, `cloak`, `helmet`, `mask`, `extra_1`, `extra_2`, `extra_3`, `extra_4`, `extra_5`, `extra_6`, `extra_7`, `extra_8`, `extra_9`, `extra_10`, `extra_11`, `extra_12`, `extra_13` |
 
 **Returns:** a table/object with sprite, model, visible, x, y, z, yaw, pitch, roll, focalx, focaly, focalz, scalex, scaley, scalez, or nil
 
@@ -968,7 +1039,7 @@ List every item the game knows about, including items added by mods (those have 
 
 ### `sam_list_monsters()`
 
-List the game's monster types. Note what this does NOT include: a S.A.M custom monster is a variant of a base species rather than a new entry in the engine's table, so it will not appear here as its own row — you will see the species it is built on. The NOTHING sentinel and the engine's reserved padding slots are filtered out. Pair with sam_spawn_monster for an arena mod, or with a panel for a bestiary.
+List the game's monster types. Note what this does NOT include: a S.A.M custom monster is a variant of a base species rather than a new entry in the engine's table, so it will not appear here as its own row: you will see the species it is built on. The NOTHING sentinel and the engine's reserved padding slots are filtered out. Pair with sam_spawn_monster for an arena mod, or with a panel for a bestiary.
 
 **Returns:** array of { type, name }
 
@@ -987,7 +1058,7 @@ List the spells a player can actually be given, with their mana cost. Spells the
 
 ### `sam_hud_bar(id, x, y, w, h, frac, [color], [player])`
 
-Show or update a horizontal bar — a custom resource, a charge meter, a boss health track. frac is clamped to 0..1; 0 draws as empty rather than a sliver.
+Show or update a horizontal bar: a custom resource, a charge meter, a boss health track. frac is clamped to 0..1; 0 draws as empty rather than a sliver.
 
 Up to 3.16.0 the bar never appeared on screen, though the call answered true; from 3.17.0 it does.
 
@@ -1050,6 +1121,22 @@ Show or update a line of text on screen. Calling again with the same id moves/re
 
 **Multiplayer:** `screen`. Shows on one player's own screen, picked by the optional last argument `player`: left out, the player the current event is about, else this machine's own; -1 is every player. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message. To name a player without a colour, pass nil (null in JS) for the colour.
 
+### `sam_set_hud_visible(part, on, [player])`
+
+Hide one of the game's own HUD parts, to draw your own in its place, and bring it back later. The parts are "hp", "mp", "xp", "hotbar", "minimap", "allies", "effects", "enemy_bar" (the bars over monsters and at the top), "prompts" (the name and key beside something you can use), "level_up", "timer", "crosshair", "log" (the messages) and "all". (new in 3.20.0)
+
+Only the picture goes: a hidden hotbar still answers its keys. Everything comes back by itself when the mod unloads or a new run starts.
+
+| argument | type |
+|---|---|
+| `part` | string, one of: `all`, `hp`, `mp`, `xp`, `hotbar`, `minimap`, `allies`, `effects`, `enemy_bar`, `prompts`, `level_up`, `timer`, `crosshair`, `log` |
+| `on` | boolean |
+| `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
+
+**Returns:** true on success (boolean)
+
+**Multiplayer:** `screen`. Shows on the screen of the player `player` names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+
 
 ## Hooks
 
@@ -1080,6 +1167,22 @@ Rewrite the number the engine is about to use, from inside any hook that offers 
 
 ## Input
 
+### `sam_block_input(player, action, [on])`
+
+Keep one of the game's own actions from the game while your mod goes on hearing it. The player presses Attack, the game does nothing, and on_action_pressed and sam_is_action_held still tell your script: that is how you replace the game's swing, block or movement with your own on the key players already use. What a script holds with sam_hold_input or sam_press_input still reaches the game. (new in 3.20.0)
+
+It lasts until you turn it off or a new run starts, so turn it off when your own version is not running (a menu, a cutscene that ended), or the key does nothing at all.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `action` | string (one of the sam_hold_input actions, or "all") |
+| `on` *(optional)* | boolean (default true) |
+
+**Returns:** true on success (boolean); false, with the reason in the log, for an action that cannot be blocked or a player whose game does not run S.A.M
+
+**Multiplayer:** `owner`. The state lives on the player's own machine: on the host, a call about a player on another machine (named by `player`) is carried to that machine and done there, and returns true once it is sent. A player whose game does not run S.A.M is refused with a warning. A client's call is refused with a one-time warning and returns false. As sam_hold_input.
+
 ### `sam_claim_use(target, modifier)`
 
 Take over Use with a modifier key held on a creature: with this claim, Use with Shift (or Ctrl, or Alt) on a monster that follows the player who pressed it no longer opens Barony's companion menu, and player.on_use_entity fires instead. "own_follower" is the only target so far. Claiming the same pair twice is fine. Every loaded mod gets every claimed use, not only the mod that claimed that key, so a handler checks e.shift / e.ctrl / e.alt for the key it claimed. Call it at top level: a claim lasts until the mods are loaded again. (new in 3.16.0)
@@ -1088,8 +1191,8 @@ The keys are read from the keyboard, so only the player with the keyboard can ma
 
 | argument | type |
 |---|---|
-| `target` | string — one of: `own_follower` |
-| `modifier` | string — one of: `shift`, `ctrl`, `alt` |
+| `target` | string, one of: `own_follower` |
+| `modifier` | string, one of: `shift`, `ctrl`, `alt` |
 
 **Returns:** true if the claim is in place (boolean); false, with a warning in the log, for an unknown target or modifier
 
@@ -1097,16 +1200,28 @@ The keys are read from the keyboard, so only the player with the keyboard can ma
 
 ### `sam_get_action_binding(player, action)`
 
-What the player actually has an action bound to — use it to print a correct prompt instead of guessing a key.
+What the player actually has an action bound to: use it to print a correct prompt instead of guessing a key.
 
 | argument | type |
 |---|---|
 | `player` | int |
-| `action` | string — one of: `Attack`, `Defend`, `Use`, `Cast Spell`, `Sneak`, `Hotbar Up / Select`, `Hotbar Down / Cancel`, `Hotbar Left`, `Hotbar Right`, `Call Out`, `Command NPC`, `Quick Turn` |
+| `action` | string, one of: `Attack`, `Defend`, `Use`, `Cast Spell`, `Sneak`, `Hotbar Up / Select`, `Hotbar Down / Cancel`, `Hotbar Left`, `Hotbar Right`, `Call Out`, `Command NPC`, `Quick Turn` |
 
 **Returns:** the physical input, e.g. "Mouse3" (string; nil/undefined if unbound)
 
 **Multiplayer:** `read`. The host can read every player; a client can read only its own player (`player`), and asking about another is refused with a one-time warning and returns nil (undefined in JavaScript). On the host, a player on another machine answers with the binding their game reported (nil until it has).
+
+### `sam_get_pointer(player)`
+
+What the player points at in the world, after sam_set_controls gave them a pointer: aim a blast at a spot on the floor, mark the monster under it, build where they click. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `player` | int |
+
+**Returns:** a table/object with x, y (tiles), angle (radians from the player to it), uid (the creature or thing under it, if there is one), and on the player's own machine screen_x, screen_y; nil/null when the player has no pointer
+
+**Multiplayer:** `read`. The host can read every player; a client can read only its own player (`player`), and asking about another is refused with a one-time warning and returns nil (undefined in JavaScript). On the host it works for every player: a joiner's game reports its pointer.
 
 ### `sam_hold_input(player, action, [strength])`
 
@@ -1117,7 +1232,7 @@ A hold lasts until you release it, or until a new run starts: release it, or a p
 | argument | type |
 |---|---|
 | `player` | int |
-| `action` | string — one of: `Move Forward`, `Move Backward`, `Move Left`, `Move Right`, `Turn Left`, `Turn Right`, `Look Up`, `Look Down`, `Quick Turn`, `Use`, `Attack`, `Cast Spell`, `Defend`, `Sneak` |
+| `action` | string, one of: `Move Forward`, `Move Backward`, `Move Left`, `Move Right`, `Turn Left`, `Turn Right`, `Look Up`, `Look Down`, `Quick Turn`, `Use`, `Attack`, `Cast Spell`, `Defend`, `Sneak` |
 | `strength` *(optional)* | number (0..1, default 1) |
 
 **Returns:** true if the action is now held (boolean); false, with the reason in the log, for an action that cannot be held or a player whose game does not run S.A.M
@@ -1131,7 +1246,7 @@ Check whether a BOUND action is held. Reads Barony's own binding, so it follows 
 | argument | type |
 |---|---|
 | `player` | int |
-| `action` | string — one of: `Attack`, `Defend`, `Use`, `Cast Spell`, `Sneak`, `Hotbar Up / Select`, `Hotbar Down / Cancel`, `Hotbar Left`, `Hotbar Right`, `Call Out`, `Command NPC`, `Quick Turn` |
+| `action` | string, one of: `Attack`, `Defend`, `Use`, `Cast Spell`, `Sneak`, `Hotbar Up / Select`, `Hotbar Down / Cancel`, `Hotbar Left`, `Hotbar Right`, `Call Out`, `Command NPC`, `Quick Turn` |
 
 **Returns:** whether the action is active (boolean)
 
@@ -1157,7 +1272,7 @@ Tap one of the game's own actions for a player: it is held for ticks game ticks 
 | argument | type |
 |---|---|
 | `player` | int |
-| `action` | string — one of: `Move Forward`, `Move Backward`, `Move Left`, `Move Right`, `Turn Left`, `Turn Right`, `Look Up`, `Look Down`, `Quick Turn`, `Use`, `Attack`, `Cast Spell`, `Defend`, `Sneak` |
+| `action` | string, one of: `Move Forward`, `Move Backward`, `Move Left`, `Move Right`, `Turn Left`, `Turn Right`, `Look Up`, `Look Down`, `Quick Turn`, `Use`, `Attack`, `Cast Spell`, `Defend`, `Sneak` |
 | `ticks` *(optional)* | int (1..3000, default 3) |
 
 **Returns:** true if the press was started (boolean); false, with the reason in the log, as for sam_hold_input
@@ -1188,11 +1303,26 @@ Let go of an action a script holds for a player, or of every action the scripts 
 | argument | type |
 |---|---|
 | `player` | int |
-| `action` *(optional)* | string — one of: `Move Forward`, `Move Backward`, `Move Left`, `Move Right`, `Turn Left`, `Turn Right`, `Look Up`, `Look Down`, `Quick Turn`, `Use`, `Attack`, `Cast Spell`, `Defend`, `Sneak` |
+| `action` *(optional)* | string, one of: `Move Forward`, `Move Backward`, `Move Left`, `Move Right`, `Turn Left`, `Turn Right`, `Look Up`, `Look Down`, `Quick Turn`, `Use`, `Attack`, `Cast Spell`, `Defend`, `Sneak` |
 
 **Returns:** true when the player plays on that machine, even if nothing was held (boolean); false for a player whose game does not run S.A.M
 
 **Multiplayer:** `owner`. The state lives on the player's own machine: on the host, a call about a player on another machine (named by `player`) is carried to that machine and done there, and returns true once it is sent. A player whose game does not run S.A.M is refused with a warning. A client's call is refused with a one-time warning and returns false. As sam_hold_input.
+
+### `sam_set_controls(player, [options])`
+
+Change how the keys and the mouse steer a player, for any view that is not from the eyes. move = "screen" makes the movement keys push up, down, left and right on the screen whichever way the player looks ("facing" is the game's own). aim = "pointer" shows a pointer the mouse moves, and the player turns to it, attacks, throws and casts toward it, and uses the thing nearest to it; on a controller the right stick points. aim = "move" turns the player the way they walk. aim = "facing" is the game's own. pointer is a picture for the pointer (one of your images, or "none"), pointer_size its size in pixels, and reach how many tiles away a controller points. Calling it again changes only what you name. (new in 3.20.0)
+
+Made for sam_set_camera_flat, and it also works with the game's own view or a third-person camera. Menus, the inventory and chat keep the normal mouse.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `options` *(optional)* | table/object (move, aim, pointer, pointer_size, reach); left out: the game's own controls |
+
+**Returns:** true on success (boolean); false, with the reason in the log, for a bad option or a player whose game does not run S.A.M
+
+**Multiplayer:** `owner`. The state lives on the player's own machine: on the host, a call about a player on another machine (named by `player`) is carried to that machine and done there, and returns true once it is sent. A player whose game does not run S.A.M is refused with a warning. A client's call is refused with a one-time warning and returns false. As sam_hold_input: it runs on the machine the player plays on.
 
 ### `sam_set_facing(player, yaw)`
 
@@ -1276,20 +1406,47 @@ Each call replaces the whole set, so name every option you want to keep. One ite
 | argument | type |
 |---|---|
 | `item` | int (one item's uid) or string (every item of that kind: a name such as "IRON_SWORD" or "mymod:item", a category such as "RING", or "*") (names are new in 3.18.0) |
-| `options` *(optional)* | table (nil or null gives the item back as it was) — one of: `name: string (one line, 64 bytes at most; shown wherever its own name is)`, `name_color: colour (0xRRGGBBAA, its name in the item box) (new in 3.18.0)`, `rows: list (8 at most, under the game's own rows and always in view; each is a string or a table { icon = picture, text = string of at most 120 bytes, color = colour }; light brown, or your colour; a -5 is drawn red and a [word] purple) (new in 3.18.0)`, `tooltip: string or list of strings (lines of text at the end of its tooltip, seen after View item details; green; a +5 is drawn light brown and a -5 red, as in the game's own)`, `label: string (32 bytes at most, in the box's bottom corner instead of Uncursed) (new in 3.18.0)`, `label_color: colour (new in 3.18.0)`, `frame: colour, or a picture (the box's border: the game's painted in that colour, or your picture cut in nine, 16 pixels at the sides, 28 on top and 26 below, 40 by 60 at least) (new in 3.18.0)`, `icon: picture (in the backpack, the hotbar and everywhere else it has one) (new in 3.18.0)`, `badge: picture (the small one in the corner of its slot, 16 by 16) (new in 3.18.0)`, `actions: list of strings (entries of its right-click menu, as sam_set_item_action's, 31 bytes at most each) (new in 3.18.0)`, `weight: number (times its own weight, 0 to 100)`, `unbreakable: boolean (it never wears out)` |
+| `options` *(optional)* | table (nil or null gives the item back as it was), one of: `name: string (one line, 64 bytes at most; shown wherever its own name is)`, `name_color: colour (0xRRGGBBAA, its name in the item box) (new in 3.18.0)`, `rows: list (8 at most, under the game's own rows and always in view; each is a string or a table { icon = picture, text = string of at most 120 bytes, color = colour }; light brown, or your colour; a -5 is drawn red and a [word] purple) (new in 3.18.0)`, `tooltip: string or list of strings (lines of text at the end of its tooltip, seen after View item details; green; a +5 is drawn light brown and a -5 red, as in the game's own)`, `label: string (32 bytes at most, in the box's bottom corner instead of Uncursed) (new in 3.18.0)`, `label_color: colour (new in 3.18.0)`, `frame: colour, or a picture (the box's border: the game's painted in that colour, or your picture cut in nine, 16 pixels at the sides, 28 on top and 26 below, 40 by 60 at least) (new in 3.18.0)`, `icon: picture (in the backpack, the hotbar and everywhere else it has one) (new in 3.18.0)`, `badge: picture (the small one in the corner of its slot, 16 by 16) (new in 3.18.0)`, `actions: list of strings (entries of its right-click menu, as sam_set_item_action's, 31 bytes at most each) (new in 3.18.0)`, `weight: number (times its own weight, 0 to 100)`, `unbreakable: boolean (it never wears out)` |
 
 **Returns:** true on success (boolean); false, with a warning in the log, when it is refused
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Works on any player's item, a creature's and a shop's. Every S.A.M player sees it, with the pictures of their own copy of your mod; an item of a player whose game does not run S.A.M is refused.
 
-### `sam_get_equipped_item(player, slot)`
+### `sam_equip_item(item_uid, [on])`
 
-Get the item NAME equipped in a slot (ARMOR==BREASTPLATE, BOOTS==SHOES). Vanilla items only — it can't name a custom item, so use sam_get_equipped_item_id to test for one. In JavaScript player and slot are required.
+Put on or wield an item a player carries, or take it off with false. It does what Equip in the item menu does, so what was in that slot goes back into the bag, a cursed item stays on, and player.on_equip and player.on_unequip fire. Good for loadouts and for a class that changes weapons by itself. (new in 3.20.0)
+
+It cannot be called while another item is being put on, so not from player.on_equip itself: wait a tick with sam_wait.
+
+| argument | type |
+|---|---|
+| `item_uid` | int (from sam_get_inventory) |
+| `on` *(optional)* | boolean (optional, default true) |
+
+**Returns:** true when the item is worn, or off when on is false (boolean); false, with the reason in the log, when the game did not allow it
+
+**Multiplayer:** `owner`. The state lives on the player's own machine: on the host, a call about a player on another machine (named by `item_uid`) is carried to that machine and done there, and returns true once it is sent. A player whose game does not run S.A.M is refused with a warning. A client's call is refused with a one-time warning and returns false. Call it on the host. An item uid that sam_get_inventory(p) gave you for a player on another machine is carried to that player's machine and changed there, so true means the change was SENT; if their game refuses it (the item was used up, it is equipped, it is over the stack limit) the reason shows in the host's log. The host's copy shows the change after that player's next report, a few ticks later, so reading it back in the same tick still gives the old value. Do NOT call one of these every tick for another player's item: every call is carried over the reliable channel whether or not it changes anything, so call it when the value changes. If the item is one that player is WEARING, the host's own copy of it (the one combat, AC and sam_can_unequip read) is corrected too; if they swap to a different item in the same instant the correction is dropped and logged rather than applied to the wrong item, unless the two share a type AND an appearance, which the host cannot tell apart. A player whose game does not run S.A.M is refused with a warning.
+
+### `sam_get_backpack_rows(player)`
+
+The rows mods added to a player's backpack. The Backpack cloak's rows are not counted. (new in 3.20.0)
 
 | argument | type |
 |---|---|
 | `player` | int |
-| `slot` | string — one of: `WEAPON`, `SHIELD`, `HELMET`, `HELM`, `ARMOR`, `BREASTPLATE`, `GLOVES`, `BOOTS`, `SHOES`, `RING`, `AMULET`, `CLOAK`, `MASK` |
+
+**Returns:** how many rows sam_set_backpack_rows gave the player (number), 0 for none
+
+**Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+
+### `sam_get_equipped_item(player, slot)`
+
+Get the item NAME equipped in a slot (ARMOR==BREASTPLATE, BOOTS==SHOES). Vanilla items only: it can't name a custom item, so use sam_get_equipped_item_id to test for one. In JavaScript player and slot are required.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `slot` | string, one of: `WEAPON`, `SHIELD`, `HELMET`, `HELM`, `ARMOR`, `BREASTPLATE`, `GLOVES`, `BOOTS`, `SHOES`, `RING`, `AMULET`, `CLOAK`, `MASK` |
 
 **Returns:** the item name (string; nil/undefined if slot empty)
 
@@ -1297,16 +1454,28 @@ Get the item NAME equipped in a slot (ARMOR==BREASTPLATE, BOOTS==SHOES). Vanilla
 
 ### `sam_get_equipped_item_id(player, slot)`
 
-Get the item ID equipped in a slot. Compare it against sam_item_id("namespace:item") to check whether YOUR custom item is equipped — the id is a number, so the name-returning version above can never match it. In JavaScript player and slot are required.
+Get the item ID equipped in a slot. Compare it against sam_item_id("namespace:item") to check whether YOUR custom item is equipped: the id is a number, so the name-returning version above can never match it. In JavaScript player and slot are required.
 
 | argument | type |
 |---|---|
 | `player` | int |
-| `slot` | string — one of: `WEAPON`, `SHIELD`, `HELMET`, `HELM`, `ARMOR`, `BREASTPLATE`, `GLOVES`, `BOOTS`, `SHOES`, `RING`, `AMULET`, `CLOAK`, `MASK` |
+| `slot` | string, one of: `WEAPON`, `SHIELD`, `HELMET`, `HELM`, `ARMOR`, `BREASTPLATE`, `GLOVES`, `BOOTS`, `SHOES`, `RING`, `AMULET`, `CLOAK`, `MASK` |
 
 **Returns:** the numeric item id (int; nil/undefined if slot empty)
 
 **Multiplayer:** `read`. The host can read every player; a client can read only its own player (`player`), and asking about another is refused with a one-time warning and returns nil (undefined in JavaScript). Ask on the host for anyone but yourself: the host's copy of every player's worn items is exact.
+
+### `sam_get_extra_rings(player)`
+
+How many rings a player may wear beside the one in the ring slot. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `player` | int |
+
+**Returns:** how many extra rings sam_set_extra_rings lets the player wear (number), 0 for none
+
+**Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
 
 ### `sam_get_inventory_count(player, item_name)`
 
@@ -1564,7 +1733,7 @@ The item counterpart of sam_monster_has_trait. Takes a TYPE. Answers for the twe
 | argument | type |
 |---|---|
 | `item_type` | int |
-| `trait` | string — one of: `RANGED`, `QUIVER`, `FOCI`, `INSTRUMENT`, `THROWN_BALL`, `SHIELD_SLOT`, `POTION_BAD`, `AUTOMATON_FOOD`, `TINKER_THROWABLE`, `USABLE`, `BEATITUDE_AC`, `UNBREAKABLE` |
+| `trait` | string, one of: `RANGED`, `QUIVER`, `FOCI`, `INSTRUMENT`, `THROWN_BALL`, `SHIELD_SLOT`, `POTION_BAD`, `AUTOMATON_FOOD`, `TINKER_THROWABLE`, `USABLE`, `BEATITUDE_AC`, `UNBREAKABLE` |
 
 **Returns:** true if the type has that trait (boolean)
 
@@ -1579,12 +1748,42 @@ One question a player at a time: another mod's is answered with item_uid 0. Clos
 | argument | type |
 |---|---|
 | `id` | string (your name for this question) |
-| `options` *(optional)* | table (nil or null calls the question off, with no event) — one of: `text: string (the words at the top of the screen; default "Choose an item")`, `items: string or list of strings (what may be picked: names, "mymod:item", categories such as "WEAPON"; default anything)`, `with_data: string (only items with this key of your sam_set_item_data)`, `without_data: string (only items without it)` |
+| `options` *(optional)* | table (nil or null calls the question off, with no event), one of: `text: string (the words at the top of the screen; default "Choose an item")`, `items: string or list of strings (what may be picked: names, "mymod:item", categories such as "WEAPON"; default anything)`, `with_data: string (only items with this key of your sam_set_item_data)`, `without_data: string (only items without it)` |
 | `player` *(optional)* | int (who picks; left out: the player the current event is about, else this machine's own; -1: every player) |
 
 **Returns:** true when the player is being asked (boolean); false, with a warning in the log, when it is refused
 
 **Multiplayer:** `screen`. Shows on the screen of the player `player` names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+
+### `sam_set_backpack_rows(player, rows)`
+
+Give a player more room: rows of 5 slots under the normal backpack. The Backpack cloak's 2 rows come on top, 5 in all. The rows are kept in the savegame. (new in 3.20.0)
+
+When rows go away, what lay in them falls to the floor, as it does when the Backpack cloak comes off. A screen split top and bottom has room for 2 rows.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `rows` | int (0 to 5; 0 is the normal bag) |
+
+**Returns:** true on success (boolean); false, with a warning in the log, for a bad player or a number out of range
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A player whose game does not run S.A.M keeps the normal bag.
+
+### `sam_set_extra_rings(player, count)`
+
+Let a player wear more rings than one. With a ring in the ring slot, Equip on another ring puts that one on as well: it stays in the backpack with the worn mark, and its power counts. Equip on it again takes it off, unless it is cursed. player.on_equip and player.on_unequip fire with slot "ring". The count and the worn rings are kept in the savegame. (new in 3.20.0)
+
+sam_get_equipped_item(player, "ring") names the ring in the ring slot only. sam_get_inventory marks every worn ring as equipped.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `count` | int (0 to 4; 0 is the normal game) |
+
+**Returns:** true on success (boolean); false, with a warning in the log, for a bad player or a number out of range
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A player whose game does not run S.A.M wears one ring.
 
 ### `sam_set_item_action(item, words, [player])`
 
@@ -1690,7 +1889,7 @@ Set an item's condition, as a name or as a number from 0 (BROKEN) to 4 (EXCELLEN
 | argument | type |
 |---|---|
 | `uid` | int |
-| `status` | string name or int 0-4 — one of: `BROKEN`, `DECREPIT`, `WORN`, `SERVICABLE`, `EXCELLENT` |
+| `status` | string name or int 0-4, one of: `BROKEN`, `DECREPIT`, `WORN`, `SERVICABLE`, `EXCELLENT` |
 
 **Returns:** true on success (boolean), false if the status is out of range
 
@@ -1705,8 +1904,8 @@ Grant a class a permanent status effect at character creation (bakes at creation
 
 | argument | type |
 |---|---|
-| `class` | any — one of: `classnum (int)`, `"namespace:class" (string)` |
-| `effect` | any — one of: `EFF_ id (int)`, `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `class` | any, one of: `classnum (int)`, `"namespace:class" (string)` |
+| `effect` | any, one of: `EFF_ id (int)`, `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** true on success (boolean)
 
@@ -1718,7 +1917,7 @@ Override a class's STARTING stats/skills (patch = { STR, DEX, ..., MAXHP, skills
 
 | argument | type |
 |---|---|
-| `class` | any — one of: `classnum (int)`, `"namespace:class" (string)` |
+| `class` | any, one of: `classnum (int)`, `"namespace:class" (string)` |
 | `patch` | table |
 
 **Returns:** true on success (boolean)
@@ -1731,7 +1930,7 @@ Override an item type's base fields live: { weight, value/gold_value, level, cat
 
 | argument | type |
 |---|---|
-| `item` | any — one of: `item id (int)`, `vanilla name (string)`, `"ns:item" (string)` |
+| `item` | any, one of: `item id (int)`, `vanilla name (string)`, `"ns:item" (string)` |
 | `patch` | table |
 
 **Returns:** true on success (boolean); false if a category or slot name is not recognised, and then nothing at all is changed
@@ -1744,7 +1943,7 @@ Override a monster type's base stats (e.g. { HP, MAXHP, STR }) for future spawns
 
 | argument | type |
 |---|---|
-| `monster` | any — one of: `monster type id (int)`, `monster type name (string)` |
+| `monster` | any, one of: `monster type id (int)`, `monster type name (string)` |
 | `patch` | table |
 
 **Returns:** true if any field applied (boolean)
@@ -1757,8 +1956,8 @@ Remove a class passive effect previously added.
 
 | argument | type |
 |---|---|
-| `class` | any — one of: `classnum (int)`, `"namespace:class" (string)` |
-| `effect` | any — one of: `EFF_ id (int)`, `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `class` | any, one of: `classnum (int)`, `"namespace:class" (string)` |
+| `effect` | any, one of: `EFF_ id (int)`, `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** true on success (boolean)
 
@@ -1770,7 +1969,7 @@ Revert a class stat/skill patch.
 
 | argument | type |
 |---|---|
-| `class` | any — one of: `classnum (int)`, `"namespace:class" (string)` |
+| `class` | any, one of: `classnum (int)`, `"namespace:class" (string)` |
 
 **Returns:** true on success (boolean)
 
@@ -1827,7 +2026,7 @@ Only while a lobby is open: from lobby.on_lobby_opened, lobby.on_slot_action, lo
 | argument | type |
 |---|---|
 | `slot` | int (1-3) |
-| `card` | table — one of: `title: string (up to 31 bytes)`, `edit_title: boolean (the host can type over the title; sent as control "title", input "text")`, `rows: array of up to 5 rows, each one of { text = "..." } | { cycle = "control", text = "..." } | { buttons = { "control", ... }, labels = { "...", ... } } (1 to 3 buttons; text and labels up to 40 bytes, and a letter outside plain English takes 2 to 4; a control id is letters, digits, _ . -, up to 32)`, `preview: { race = "human", class = "warrior", sex = "male" | "female", appearance = 0-17 } ((new in 3.16.0) the slot shows this character above the card, the way a player's slot shows theirs: ids from sam_party_choices, the class's starting gear; left out = no character)`, `note: { "...", ... } ((new in 3.16.0) up to 3 lines of up to 40 bytes, drawn in a strip under the card: what the card's choices mean; left out = no strip)` |
+| `card` | table, one of: `title: string (up to 31 bytes)`, `edit_title: boolean (the host can type over the title; sent as control "title", input "text")`, `rows: array of up to 5 rows, each one of { text = "..." } | { cycle = "control", text = "..." } | { buttons = { "control", ... }, labels = { "...", ... } } (1 to 3 buttons; text and labels up to 40 bytes, and a letter outside plain English takes 2 to 4; a control id is letters, digits, _ . -, up to 32)`, `preview: { race = "human", class = "warrior", sex = "male" | "female", appearance = 0-17 } ((new in 3.16.0) the slot shows this character above the card, the way a player's slot shows theirs: ids from sam_party_choices, the class's starting gear; left out = no character)`, `note: { "...", ... } ((new in 3.16.0) up to 3 lines of up to 40 bytes, drawn in a strip under the card: what the card's choices mean; left out = no strip)` |
 
 **Returns:** true when the card is shown (boolean); false, with the reason in the log, for a slot with a player in it, a slot the lobby has closed, a slot another mod holds, a card that breaks a limit or is too long in all to send (about 430 bytes of text), no lobby open, a saved game's lobby, or a call on a client
 
@@ -1888,7 +2087,7 @@ A creature's pockets are what it DROPS when it dies, so this is also "give this 
 | argument | type |
 |---|---|
 | `uid` | int (a chest, or a creature) |
-| `item` | any — one of: `item type (int)`, `vanilla name`, `"namespace:item"` |
+| `item` | any, one of: `item type (int)`, `vanilla name`, `"namespace:item"` |
 | `count` *(optional)* | int |
 | `status` *(optional)* | int (0 BROKEN .. 4 EXCELLENT) |
 | `beatitude` *(optional)* | int |
@@ -1907,10 +2106,10 @@ level in each entry is the sheet's item_level, the floor threshold; weight is th
 
 | argument | type |
 |---|---|
-| `category` | string — one of: `WEAPON`, `ARMOR`, `AMULET`, `POTION`, `SCROLL`, `MAGICSTAFF`, `RING`, `SPELLBOOK`, `GEM`, `THROWN`, `TOOL`, `FOOD`, `BOOK` |
+| `category` | string, one of: `WEAPON`, `ARMOR`, `AMULET`, `POTION`, `SCROLL`, `MAGICSTAFF`, `RING`, `SPELLBOOK`, `GEM`, `THROWN`, `TOOL`, `FOOD`, `BOOK` |
 | `min_level` | int |
 | `max_level` | int |
-| `context` *(optional)* | string — one of: `floor`, `chest`, `shop`, `monster`, `recipe`, `console`, `other` |
+| `context` *(optional)* | string, one of: `floor`, `chest`, `shop`, `monster`, `recipe`, `console`, `other` |
 
 **Returns:** array of { type, name, level, weight }, or nil/undefined for a category that is not one
 
@@ -1925,7 +2124,7 @@ sam_get_container_items does not list item uids, so removal by type is the usual
 | argument | type |
 |---|---|
 | `uid` | int (a chest, or a creature) |
-| `item` | any — one of: `an item uid the container's list holds`, `item type (int)`, `vanilla name`, `"namespace:item"` |
+| `item` | any, one of: `an item uid the container's list holds`, `item type (int)`, `vanilla name`, `"namespace:item"` |
 | `count` *(optional)* | int (0 or omitted: the whole stack) |
 
 **Returns:** true if something was removed (boolean)
@@ -1940,10 +2139,10 @@ It draws from the game's own local generator, the one gameplay uses for a monste
 
 | argument | type |
 |---|---|
-| `category` | string — one of: `WEAPON`, `ARMOR`, `AMULET`, `POTION`, `SCROLL`, `MAGICSTAFF`, `RING`, `SPELLBOOK`, `GEM`, `THROWN`, `TOOL`, `FOOD`, `BOOK` |
+| `category` | string, one of: `WEAPON`, `ARMOR`, `AMULET`, `POTION`, `SCROLL`, `MAGICSTAFF`, `RING`, `SPELLBOOK`, `GEM`, `THROWN`, `TOOL`, `FOOD`, `BOOK` |
 | `min_level` | int |
 | `max_level` | int |
-| `context` *(optional)* | string — one of: `floor`, `chest`, `shop`, `monster`, `recipe`, `console`, `other` |
+| `context` *(optional)* | string, one of: `floor`, `chest`, `shop`, `monster`, `recipe`, `console`, `other` |
 
 **Returns:** an item type (int), or nothing (Lua: no value, JS: undefined) when refused
 
@@ -1957,7 +2156,7 @@ Weighting every category 0 is refused at roll time (the vanilla draw is used and
 
 | argument | type |
 |---|---|
-| `category` | string — one of: `WEAPON`, `ARMOR`, `AMULET`, `POTION`, `SCROLL`, `MAGICSTAFF`, `RING`, `SPELLBOOK`, `GEM`, `THROWN`, `TOOL`, `FOOD`, `BOOK` |
+| `category` | string, one of: `WEAPON`, `ARMOR`, `AMULET`, `POTION`, `SCROLL`, `MAGICSTAFF`, `RING`, `SPELLBOOK`, `GEM`, `THROWN`, `TOOL`, `FOOD`, `BOOK` |
 | `weight` | int |
 
 **Returns:** true on success (boolean)
@@ -1972,8 +2171,8 @@ The recipe context exists so a randomizer does not teach the player to brew an a
 
 | argument | type |
 |---|---|
-| `item` | any — one of: `item type (int)`, `vanilla name`, `"namespace:item"` |
-| `context` | string — one of: `floor`, `chest`, `shop`, `monster`, `recipe`, `console`, `other` |
+| `item` | any, one of: `item type (int)`, `vanilla name`, `"namespace:item"` |
+| `context` | string, one of: `floor`, `chest`, `shop`, `monster`, `recipe`, `console`, `other` |
 | `allowed` | boolean |
 
 **Returns:** true on success (boolean)
@@ -1988,9 +2187,9 @@ The fallback is not weighed, windowed or context-tested: it is returned as named
 
 | argument | type |
 |---|---|
-| `category` | string — one of: `ANY`, `WEAPON`, `ARMOR`, `AMULET`, `POTION`, `SCROLL`, `MAGICSTAFF`, `RING`, `SPELLBOOK`, `GEM`, `THROWN`, `TOOL`, `FOOD`, `BOOK` |
-| `item` | any — one of: `item type (int)`, `vanilla name`, `"namespace:item"`, `nil: vanilla again` |
-| `context` *(optional)* | string — one of: `floor`, `chest`, `shop`, `monster`, `recipe`, `console`, `other` |
+| `category` | string, one of: `ANY`, `WEAPON`, `ARMOR`, `AMULET`, `POTION`, `SCROLL`, `MAGICSTAFF`, `RING`, `SPELLBOOK`, `GEM`, `THROWN`, `TOOL`, `FOOD`, `BOOK` |
+| `item` | any, one of: `item type (int)`, `vanilla name`, `"namespace:item"`, `nil: vanilla again` |
+| `context` *(optional)* | string, one of: `floor`, `chest`, `shop`, `monster`, `recipe`, `console`, `other` |
 
 **Returns:** true on success (boolean)
 
@@ -2004,7 +2203,7 @@ This is the dungeon floor the roll happens on, not the roll's level window: a ch
 
 | argument | type |
 |---|---|
-| `item` | any — one of: `item type (int)`, `vanilla name`, `"namespace:item"` |
+| `item` | any, one of: `item type (int)`, `vanilla name`, `"namespace:item"` |
 | `min_floor` | int |
 | `max_floor` *(optional)* | int |
 
@@ -2020,7 +2219,7 @@ Weight 0 removes the item from the pool but does not change how many random numb
 
 | argument | type |
 |---|---|
-| `item` | any — one of: `item type (int)`, `vanilla name, e.g. "ARTIFACT_SWORD"`, `"namespace:item"` |
+| `item` | any, one of: `item type (int)`, `vanilla name, e.g. "ARTIFACT_SWORD"`, `"namespace:item"` |
 | `weight` | int |
 
 **Returns:** true on success (boolean)
@@ -2065,7 +2264,7 @@ A spell that has no spellbook or tome can never be produced by a roll however dr
 
 | argument | type |
 |---|---|
-| `spell` | any — one of: `"SPELL_FIREBALL" (a SPELL_ name)`, `"namespace:spell"`, `spell id (int)` |
+| `spell` | any, one of: `"SPELL_FIREBALL" (a SPELL_ name)`, `"namespace:spell"`, `spell id (int)` |
 | `allowed` | boolean |
 | `min_floor` *(optional)* | int |
 
@@ -2091,7 +2290,7 @@ Power a mechanism on or off, as a switch wired to it would.
 
 ### `sam_set_door(uid, open)`
 
-Open or close a door. Find one with sam_find_entities(x, y, r, "door").
+Open or close a door. Find one with sam_find_entities(x, y, r, "door"), or "iron_door" (new in 3.20.0).
 
 | argument | type |
 |---|---|
@@ -2150,13 +2349,30 @@ Apply a status effect to a monster by UID for N ticks. Optional strength (new in
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 | `ticks` | int |
 | `strength` *(optional)* | int 1-255 (new in 3.18.0) |
 
 **Returns:** true unless immune (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+
+### `sam_carry_creature(carrier_uid, uid, [forward], [up])`
+
+Pick a creature up. From now on it is wherever the carrier's hands are, facing the same way, until sam_put_down_creature or sam_throw_creature. It cannot move or attack, and nothing can hit it. Call it again to change how it is held. (new in 3.20.0)
+
+One creature in one pair of hands, and a creature that carries something cannot be picked up itself. A carrier who dies or leaves lets go. Nobody takes it along to the next floor. Held high, it is out of a player's own first-person view; held low and close, it fills it.
+
+| argument | type |
+|---|---|
+| `carrier_uid` | uid (a player's sam_get_player_uid, or another creature) |
+| `uid` | uid (the creature to pick up) |
+| `forward` *(optional)* | number (tiles in front, 0 to 3, default 0.8) |
+| `up` *(optional)* | number (tiles off the floor, -0.5 to 1, default 0.3) |
+
+**Returns:** true once it is held (boolean); false, with the reason in the log, for a uid that is no living creature, a player as the one to carry, hands that are full, or a creature somebody else holds
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees it in the carrier's hands without delay; in a stock game it follows a little behind and stays on the floor.
 
 ### `sam_clear_monster_nametag(uid)`
 
@@ -2174,7 +2390,7 @@ Put Barony's own nametag back on a creature styled with sam_set_monster_nametag:
 
 Make a monster forget its current target.
 
-The engine can REFUSE — a monster whose AI insists keeps its target unless you pass force — and that refusal is passed straight through, so false means "it would not" rather than "nothing happened".
+The engine can REFUSE (a monster whose AI insists keeps its target unless you pass force) and that refusal is passed straight through, so false means "it would not" rather than "nothing happened".
 
 | argument | type |
 |---|---|
@@ -2184,6 +2400,18 @@ The engine can REFUSE — a monster whose AI insists keeps its target unless you
 **Returns:** true if it let go (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+
+### `sam_get_carried_creature(carrier_uid)`
+
+Whom a player or a creature carries. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `carrier_uid` | uid |
+
+**Returns:** the uid of the creature it carries, or nil/undefined for empty hands
+
+**Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
 
 ### `sam_get_monster_data(uid, key)`
 
@@ -2205,7 +2433,7 @@ How many ticks of an effect a monster has left.
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** remaining ticks (int; 0 inactive, -1 permanent; nil on a client)
 
@@ -2218,7 +2446,7 @@ A monster effect's strength/magnitude.
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** strength/tier (int; 0 if inactive)
 
@@ -2243,7 +2471,7 @@ Read a monster's stat by UID. DEX aliases SPEED.
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `stat` | string — one of: `STR`, `DEX`, `SPEED`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `LEVEL`, `LVL` |
+| `stat` | string, one of: `STR`, `DEX`, `SPEED`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `LEVEL`, `LVL` |
 
 **Returns:** the stat value (number; 0 if not a monster)
 
@@ -2364,7 +2592,7 @@ Put an item into a monster's equipment slot. Resolves a custom "ns:item" first a
 | argument | type |
 |---|---|
 | `uid` | int |
-| `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+| `slot` | string, one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 | `item` | string ("ns:item" from your mod, or a vanilla item name) |
 | `beatitude` *(optional)* | int (default 0; negative is cursed, positive blessed) |
 | `status` *(optional)* | int (0 BROKEN to 4 EXCELLENT, default 4) |
@@ -2390,12 +2618,12 @@ Turn a monster to look at a tile. Aims at the tile centre. Pair it with sam_mons
 
 ### `sam_monster_has_effect(uid, effect)`
 
-The monster counterpart of sam_has_effect — e.g. react when a monster you just hit is POISONED. Pass a monster UID (from a monster event or sam_get_nearby_entities).
+The monster counterpart of sam_has_effect, for example to react when a monster you just hit is POISONED. Pass a monster UID (from a monster event or sam_get_nearby_entities).
 
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** whether the monster has the effect (boolean)
 
@@ -2419,7 +2647,7 @@ It works with any melee weapon, though Barony lets players parry only with a rap
 
 Path a monster to a tile using the engine's real pathfinder, then put it in the hunt state so it walks there. Tile coordinates, matching sam_get_position. Returns false when the destination is unreachable.
 
-Barony has no per-species AI — every creature runs one shared state machine — so this steers that machine rather than replacing a brain.
+Barony has no per-species AI (every creature runs one shared state machine) so this steers that machine rather than replacing a brain.
 
 | argument | type |
 |---|---|
@@ -2438,20 +2666,32 @@ Empty one of a monster's equipment slots. Pairs with sam_monster_equip for disar
 | argument | type |
 |---|---|
 | `uid` | int |
-| `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+| `slot` | string, one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 
 **Returns:** true on success (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
 
+### `sam_put_down_creature(uid)`
+
+Let a carried creature go. It drops to the floor where it is held, or to the nearest free spot, and is itself again a moment later. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `uid` | uid (the carried creature) |
+
+**Returns:** true if it was carried (boolean); false, with the reason in the log, when nobody carries it
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+
 ### `sam_remove_monster_effect(uid, effect)`
 
-Clear a status effect from a monster by UID — the monster counterpart of sam_remove_effect.
+Clear a status effect from a monster by UID: the monster counterpart of sam_remove_effect.
 
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** true on success (boolean)
 
@@ -2466,7 +2706,7 @@ It is about creatures and players. Two creatures still judge each other by their
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `allegiance` | string — one of: `peaceful`, `recruitable`, `hostile`, `default` |
+| `allegiance` | string, one of: `peaceful`, `recruitable`, `hostile`, `default` |
 
 **Returns:** true on success (boolean); false, with the reason in the log, for a uid that is not a creature or another word
 
@@ -2508,7 +2748,7 @@ A style is not kept in the save file: set it again after a load. A follower that
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `opts` *(optional)* | table — one of: `color: int (0xRRGGBBAA; default the vanilla colour)`, `font: string (a font path inside your mod, the form sam_ui_font takes, e.g. "fonts/myfont.ttf#32#2"; default Barony's own)`, `glow: boolean (a soft pulse and a few sparkle motes; default false)`, `glow_size: number (the sparkle motes' size, times the default; 0.5 to 4, default 1)`, `glow_image: string (a picture inside your mod drawn as each sparkle mote, up to 64 x 64, e.g. "images/spark.png"; default a + in the tag's font)`, `glint: int (0xRRGGBBAA, e.g. 0xFFD700FF for gold; new in 3.19.0; a band of light in this colour crosses the letters every 3 seconds; default none)`, `range: number (tiles from the viewing player; 1 to 64, default 8)`, `height: number (how far above Barony's own height the tag sits, in world units, 16 to a tile; negative is lower; past -6 or 6 counts as that; default 0)`, `everyone: boolean (every player sees it; false: only its leader's machine; default true)` |
+| `opts` *(optional)* | table, one of: `color: int (0xRRGGBBAA; default the vanilla colour)`, `font: string (a font path inside your mod, the form sam_ui_font takes, e.g. "fonts/myfont.ttf#32#2"; default Barony's own)`, `glow: boolean (a soft pulse and a few sparkle motes; default false)`, `glow_size: number (the sparkle motes' size, times the default; 0.5 to 4, default 1)`, `glow_image: string (a picture inside your mod drawn as each sparkle mote, up to 64 x 64, e.g. "images/spark.png"; default a + in the tag's font)`, `glint: int (0xRRGGBBAA, e.g. 0xFFD700FF for gold; new in 3.19.0; a band of light in this colour crosses the letters every 3 seconds; default none)`, `range: number (tiles from the viewing player; 1 to 64, default 8)`, `height: number (how far above Barony's own height the tag sits, in world units, 16 to a tile; negative is lower; past -6 or 6 counts as that; default 0)`, `everyone: boolean (every player sees it; false: only its leader's machine; default true)` |
 
 **Returns:** true when the style is set (boolean); false, with the reason in the log, for a uid that is not a living monster, a range outside 1..64, a value of the wrong kind, or a font that does not load on the host or whose size is outside 8..128
 
@@ -2536,7 +2776,7 @@ Set a monster's stat by UID (bounded). MAXHP is capped at 32767, the enemy HP ba
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `stat` | string — one of: `STR`, `DEX`, `SPEED`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `LEVEL`, `LVL` |
+| `stat` | string, one of: `STR`, `DEX`, `SPEED`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `LEVEL`, `LVL` |
 | `value` | int |
 
 **Returns:** true on success (boolean)
@@ -2545,14 +2785,14 @@ Set a monster's stat by UID (bounded). MAXHP is capped at 32767, the enemy HP ba
 
 ### `sam_set_monster_tactics(uid, [tactics])`
 
-(new in 3.16.0) Tell one creature how to fight, a follower or an enemy. With keep_distance it steps back from a target closer than that, facing it, at Barony's own backing-up speed, round an obstacle when it can; with no way out it stands and fights. It never steps back farther than it can see its target in the dark. With approach_to it walks closer to a target farther than that, and stays put in between; without it, it walks closer when its weapon does not reach (10 tiles for one that holds no ranged weapon). With retreat_below it backs away while its health is under that part of the maximum, also when it follows a player, which Barony otherwise never allows. Each call replaces what was set, and nil (or an empty table) puts the creature back to normal.
+(new in 3.16.0) Tell one creature how to fight, a follower or an enemy. With keep_distance it steps back from a target closer than that, facing it, at Barony's own backing-up speed, round an obstacle when it can; with no way out it stands and fights. It never steps back farther than it can see its target in the dark. With approach_to it walks closer to a target farther than that, and stays put in between; without it, it walks closer when its weapon does not reach (10 tiles for one that holds no ranged weapon). With retreat_below it backs away while its health is under that part of the maximum, also when it follows a player, which Barony otherwise never allows. With attacks = false it walks and turns as always but never strikes, shoots or casts by itself, so your script can give it moves of its own (sam_show_attack for the swing, sam_world_image for the warning on the floor, sam_deal_damage for the blow); sam_monster_attack still makes it strike (new in 3.20.0). Each call replaces what was set, and nil (or an empty table) puts the creature back to normal.
 
 It only changes how the creature moves in a fight. It still attacks with what it holds when a target is in reach, so give a melee creature a reason to stand back: a ranged weapon, or spells your mod casts for it. Barony's own rules win: a rooted, frightened or knocked back creature ignores its tactics, and so does a follower told to wait (and not ordered to attack since). Gone when the creature dies or the floor changes, and not saved: set it again after either.
 
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `tactics` *(optional)* | table, or nil/null for none — one of: `keep_distance: number (0 to 20 tiles)`, `approach_to: number (0 to 20 tiles, not below keep_distance)`, `retreat_below: number (0 to 1, a part of its health)` |
+| `tactics` *(optional)* | table, or nil/null for none, one of: `keep_distance: number (0 to 20 tiles)`, `approach_to: number (0 to 20 tiles, not below keep_distance)`, `retreat_below: number (0 to 1, a part of its health)`, `attacks: boolean (false: it never strikes by itself; new in 3.20.0)` |
 
 **Returns:** true when the tactics are set or cleared (boolean); false, with the reason in the log, for a uid that is not a living monster, an unknown key or a value out of range (nothing changes then)
 
@@ -2588,6 +2828,21 @@ sam_set_monster_target takes a player INDEX and can only ever aim at a player, s
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
 
+### `sam_show_attack(uid, [move])`
+
+Play the attack move and nothing else: the arm swings with what it holds, and nobody is hit, no arrow flies and no weapon wears down. For attacks your script works out itself: block the Attack key with sam_block_input, show the swing with this, and hurt who stands in front with sam_deal_damage. A creature shows its own wind-up first. (new in 3.20.0)
+
+A player sees their own body move only from outside: with sam_set_camera_flat or a third-person camera.
+
+| argument | type |
+|---|---|
+| `uid` | uid (a creature or a player) |
+| `move` *(optional)* | string (for a player: "chop", "swing" or "stab"), one of: `chop`, `swing`, `stab` |
+
+**Returns:** true if the move began (boolean); false, with the reason in the log, for something that is not a living creature or player
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+
 ### `sam_show_speech_bubble(player, uid, text)`
 
 A creature says a line in Barony's own speech bubble, the one a follower answers an order with. Only that player sees it, and the line goes in their message log too (in splitscreen, only the first player's: Barony's own rule). It types itself out, follows the creature, fades out beyond 8 tiles and stays 3 seconds, plus 2 for each extra line of text. (new in 3.16.0)
@@ -2617,6 +2872,23 @@ Spawn `count` (1-8) monsters of a type near an anchor entity's UID. They are ord
 **Returns:** the number actually spawned (number)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns 0.
+
+### `sam_throw_creature(uid, yaw, speed, [up])`
+
+Throw a creature. It need not be carried: a catapult or an explosion can throw one from the floor. It flies straight until a wall, a creature or something solid stops it or it comes down, and world.on_creature_landed says which. (new in 3.20.0)
+
+The throw itself hurts nobody: deal the damage in world.on_creature_landed. It flies over water, lava and holes, and comes to stand on the nearest floor. It never hits the one who threw it. Under a ceiling it cannot go high, so it comes down sooner: thrown at 8 tiles a second it lands about three tiles away in a corridor and about six under an open sky.
+
+| argument | type |
+|---|---|
+| `uid` | uid |
+| `yaw` | number (radians, as sam_get_facing gives it) |
+| `speed` | number (tiles a second, 0 to 30) |
+| `up` *(optional)* | number (tiles a second upwards, 0 to 30, default 3) |
+
+**Returns:** true once it flies (boolean); false, with the reason in the log, for a uid that is no living creature, a player, or a number out of range
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the flight; in a stock game the creature slides along the floor.
 
 
 ## Multiplayer
@@ -2690,7 +2962,7 @@ The game opens it on its next frame, so sam_is_window_open still says no right a
 
 | argument | type |
 |---|---|
-| `window` *(optional)* | string (nil or null closes everything) — one of: `inventory`, `spells`, `sheet`, `skills`, `map`, `log` |
+| `window` *(optional)* | string (nil or null closes everything), one of: `inventory`, `spells`, `sheet`, `skills`, `map`, `log` |
 | `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
 
 **Returns:** true on success (boolean); false, with a warning in the log, for a window only the game can open or a player who is not in the game
@@ -2706,8 +2978,8 @@ Its buttons answer the mouse only; a player with a controller cannot reach them,
 | argument | type |
 |---|---|
 | `panel` | string (a panel you opened with sam_ui_open) |
-| `window` *(optional)* | string (nil or null: a panel of its own again) — one of: `inventory`, `character (the preview with your worn items)`, `backpack`, `spells`, `chest`, `shop`, `tinker`, `alchemy`, `feather`, `scroll`, `mail`, `assist`, `sheet`, `skills`, `book`, `sign`, `map`, `log`, `hotbar`, `health`, `mana`, `xp`, `minimap`, `screen` |
-| `corner` *(optional)* | string (default "topleft") — one of: `topleft`, `top`, `topright`, `left`, `center`, `right`, `bottomleft`, `bottom`, `bottomright` |
+| `window` *(optional)* | string (nil or null: a panel of its own again), one of: `inventory`, `character (the preview with your worn items)`, `backpack`, `spells`, `chest`, `shop`, `tinker`, `alchemy`, `feather`, `scroll`, `mail`, `assist`, `sheet`, `skills`, `book`, `sign`, `map`, `log`, `hotbar`, `health`, `mana`, `xp`, `minimap`, `screen` |
+| `corner` *(optional)* | string (default "topleft"), one of: `topleft`, `top`, `topright`, `left`, `center`, `right`, `bottomleft`, `bottom`, `bottomright` |
 | `x` *(optional)* | int (default 0) |
 | `y` *(optional)* | int (default 0) |
 | `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
@@ -2745,7 +3017,7 @@ Each call replaces the whole style, so name every option you want to keep. The p
 |---|---|
 | `panel` | string |
 | `id` | string (the id of a sam_ui_button) |
-| `options` *(optional)* | table (nil or null: a plain button again) — one of: `image: string (the button's picture: one of your mod's, or "game:images/..." for one of the game's)`, `hover: string (its picture under the mouse)`, `pressed: string (its picture while held down)`, `color: colour (0xRRGGBBAA, over the picture, or the button's own colour without one)`, `text_color: colour`, `disabled: boolean (greyed out: it takes no clicks and no items)`, `tip: string (words beside the button while the mouse is over it, greyed out or not)` |
+| `options` *(optional)* | table (nil or null: a plain button again), one of: `image: string (the button's picture: one of your mod's, or "game:images/..." for one of the game's)`, `hover: string (its picture under the mouse)`, `pressed: string (its picture while held down)`, `color: colour (0xRRGGBBAA, over the picture, or the button's own colour without one)`, `text_color: colour`, `disabled: boolean (greyed out: it takes no clicks and no items)`, `tip: string (words beside the button while the mouse is over it, greyed out or not)` |
 | `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
 
 **Returns:** true on success (boolean); false, with a warning in the log, when it is refused
@@ -2754,7 +3026,7 @@ Each call replaces the whole style, so name every option you want to keep. The p
 
 ### `sam_ui_clear(panel, [player])`
 
-Remove every widget from a panel but leave the panel itself open. This is how you rebuild a changing screen — clear, then re-declare the rows — without the window flickering shut and open again.
+Remove every widget from a panel but leave the panel itself open. This is how you rebuild a changing screen (clear, then re-declare the rows) without the window flickering shut and open again.
 
 | argument | type |
 |---|---|
@@ -2771,7 +3043,7 @@ Close one panel, or every panel your mod has open if you pass nothing (sam_ui_cl
 
 | argument | type |
 |---|---|
-| `panel` *(optional)* | string (optional — omit to close ALL of your mod's panels) |
+| `panel` *(optional)* | string (optional: omit to close ALL of your mod's panels) |
 | `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
 
 **Returns:** true, or false if that panel was not open (boolean)
@@ -2780,7 +3052,7 @@ Close one panel, or every panel your mod has open if you pass nothing (sam_ui_cl
 
 ### `sam_ui_font(panel, id, font, [player])`
 
-Change the font of one widget, or of an entire panel by passing an empty id -- which is the only way to restyle a panel's text in one call rather than widget by widget. Panels default to a small 16px face because the game's standard 32px font makes any list look enormous. The number after the first # is the pixel size — raise it for a heading, and raise the row height to match if it is a list.
+Change the font of one widget, or of an entire panel by passing an empty id -- which is the only way to restyle a panel's text in one call rather than widget by widget. Panels default to a small 16px face because the game's standard 32px font makes any list look enormous. The number after the first # is the pixel size: raise it for a heading, and raise the row height to match if it is a list.
 
 | argument | type |
 |---|---|
@@ -2815,7 +3087,7 @@ Put one of your mod's pictures in a panel, scaled to w by h. Resolves the same w
 
 ### `sam_ui_input(panel, id, x, y, w, h, [text], [player])`
 
-Put an editable text box in a panel — a search field, a name entry, a price offer. Read what the player typed with sam_ui_input_text. Place the box clear of any label: a label wide enough to overlap the box will sit on top of it.
+Put an editable text box in a panel: a search field, a name entry, a price offer. Read what the player typed with sam_ui_input_text. Place the box clear of any label: a label wide enough to overlap the box will sit on top of it.
 
 | argument | type |
 |---|---|
@@ -2896,7 +3168,7 @@ Mark an item button: an outline around it (selected, say) and a small picture in
 
 ### `sam_ui_label(panel, id, x, y, w, text, [color], [player])`
 
-Put a line of text in a panel. x/y are measured from the panel's top-left corner, not the screen. Give w enough room for the text or it will be cut off — sam_ui_text_size measures a string before you place it. Re-declaring the same id replaces the text, which is how you update a running total.
+Put a line of text in a panel. x/y are measured from the panel's top-left corner, not the screen. Give w enough room for the text or it will be cut off: sam_ui_text_size measures a string before you place it. Re-declaring the same id replaces the text, which is how you update a running total.
 
 | argument | type |
 |---|---|
@@ -2915,7 +3187,7 @@ Put a line of text in a panel. x/y are measured from the panel's top-left corner
 
 ### `sam_ui_list(panel, id, x, y, w, h, [player])`
 
-Create an empty scrolling list in a panel. Fill it with sam_ui_list_add. This is the widget for a shop's stock, a bestiary, a recipe index or a quest log — anything with more entries than fit on screen.
+Create an empty scrolling list in a panel. Fill it with sam_ui_list_add. This is the widget for a shop's stock, a bestiary, a recipe index or a quest log: anything with more entries than fit on screen.
 
 | argument | type |
 |---|---|
@@ -2933,7 +3205,7 @@ Create an empty scrolling list in a panel. Fill it with sam_ui_list_add. This is
 
 ### `sam_ui_list_add(panel, id, row_id, text, [color], [player])`
 
-Append one row to a list. Clicking a row fires "ui.on_select" with .panel, .widget set to the list and .value set to the row_id you chose here — so make row_id something you can act on, like an item id, rather than a display string.
+Append one row to a list. Clicking a row fires "ui.on_select" with .panel, .widget set to the list and .value set to the row_id you chose here, so make row_id something you can act on, like an item id, rather than a display string.
 
 | argument | type |
 |---|---|
@@ -2979,7 +3251,7 @@ Set how tall each row of a list is. Raise it if you switched that list to a larg
 
 ### `sam_ui_open(panel, x, y, w, h, [title], [modal], [player])`
 
-Open one of your mod's panels at a position and size given in VIRTUAL screen units (1280x720 at the default UI scale, not your monitor's pixels). modal = true frees the mouse cursor so the player can click your widgets, and hands camera control back when the panel closes — use it for anything with buttons. A controller works in it too (new in 3.18.0): the first button has the focus, the D-pad or the left stick moves it to the next button, item button or list row that way, A presses and B is ui.on_cancel. It does not reach text boxes. A non-modal panel is display-only and leaves the player in normal look-around mode. Opening a panel id that is already open re-positions it instead of opening a second one.
+Open one of your mod's panels at a position and size given in VIRTUAL screen units (1280x720 at the default UI scale, not your monitor's pixels). modal = true frees the mouse cursor so the player can click your widgets, and hands camera control back when the panel closes: use it for anything with buttons. A controller works in it too (new in 3.18.0): the first button has the focus, the D-pad or the left stick moves it to the next button, item button or list row that way, A presses and B is ui.on_cancel. It does not reach text boxes. A non-modal panel is display-only and leaves the player in normal look-around mode. Opening a panel id that is already open re-positions it instead of opening a second one.
 
 | argument | type |
 |---|---|
@@ -2998,7 +3270,7 @@ Open one of your mod's panels at a position and size given in VIRTUAL screen uni
 
 ### `sam_ui_panel_style(panel, background, border, [border_width], [player])`
 
-Recolour a panel's background and border. Nothing about a panel's look is fixed by the framework — set the background fully transparent for a bare overlay, or opaque for a solid window. Colours accept the same forms as the HUD calls.
+Recolour a panel's background and border. Nothing about a panel's look is fixed by the framework: set the background fully transparent for a bare overlay, or opaque for a solid window. Colours accept the same forms as the HUD calls.
 
 | argument | type |
 |---|---|
@@ -3019,7 +3291,7 @@ Measure a string before you place it. This is how you lay a panel out properly i
 | argument | type |
 |---|---|
 | `text` | string |
-| `font` *(optional)* | string (optional; defaults to the standard panel face, NOT whatever font you set on a particular panel — this call takes no panel) |
+| `font` *(optional)* | string (optional; defaults to the standard panel face, NOT whatever font you set on a particular panel: this call takes no panel) |
 
 **Returns:** width, height in pixels (two ints), or nil/undefined if the font could not be loaded
 
@@ -3067,7 +3339,7 @@ Barony ships no class rules for allies. A mod that wants one (only warriors wear
 |---|---|
 | `uid` | uid |
 | `item` | uid or item (an item uid, an item type, a vanilla name or "namespace:item") |
-| `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+| `slot` | string, one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 
 **Returns:** a table { ok, reason, text }: ok is true when the ally may wear it; otherwise reason is one of no_monster, no_ally, bad_slot, unknown_item, wrong_slot, race, cursed_in_slot, mod_veto, and text is a sentence you can show a player. Both are empty when ok is true.
 
@@ -3080,7 +3352,7 @@ Puts an item from an ally's pockets on it. It runs the checks sam_monster_can_eq
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+| `slot` | string, one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 | `item_uid` | uid (an item in the ally's pockets) |
 
 **Returns:** a table { ok, reason, text }: ok is true when the item is now worn; otherwise reason is one of no_monster, no_ally, bad_slot, not_in_pockets, wrong_slot, race, cursed_in_slot, mod_veto, and text is a sentence you can show a player.
@@ -3124,7 +3396,7 @@ The lock is kept in the ally's attributes under the key samlk; that key is reser
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+| `slot` | string, one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 | `locked` | boolean |
 
 **Returns:** a table { ok, reason, text }: ok is true when the slot is now locked or unlocked as asked; otherwise reason is one of no_monster, no_ally, bad_slot, empty_slot. nil/undefined when locked is left out.
@@ -3141,7 +3413,7 @@ It reaches no further than a player's throw: about 2 tiles, and a little more fo
 |---|---|
 | `uid` | uid |
 | `item_uid` | uid (an item in the monster's pockets) |
-| `at` *(optional)* | table — one of: `uid: the creature or thing to throw at`, `x, y: the tile to throw at, instead of uid` |
+| `at` *(optional)* | table, one of: `uid: the creature or thing to throw at`, `x, y: the tile to throw at, instead of uid` |
 
 **Returns:** a table { ok, reason, text }: ok is true when it was thrown; otherwise reason is one of no_monster, not_in_pockets, unsupported, broken, bad_target, too_far, and for a bot no_leader, bot_limit. text is a sentence for the log.
 
@@ -3156,7 +3428,7 @@ item.on_before_monster_equip does not fire here: taking something off is not wea
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `slot` | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+| `slot` | string, one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 
 **Returns:** a table { ok, reason, text }: ok is true when the item is now in the pockets; otherwise reason is one of no_monster, no_ally, bad_slot, empty_slot, cursed, pockets_full.
 
@@ -3172,7 +3444,7 @@ Anything else is unsupported, and so are polymorph, an empty bottle and the stor
 |---|---|
 | `uid` | uid |
 | `item_uid` | uid (an item in the monster's pockets) |
-| `slot` *(optional)* | string — one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
+| `slot` *(optional)* | string, one of: `helmet`, `breastplate`, `gloves`, `shoes`, `shield`, `weapon`, `cloak`, `amulet`, `ring`, `mask` |
 
 **Returns:** a table { ok, reason, text }: ok is true when it drank or read; otherwise reason is one of no_monster, not_in_pockets, unsupported, refused, and for a scroll bad_slot, empty_slot, cursed_scroll, wrong_target. text is a sentence for the log.
 
@@ -3291,7 +3563,7 @@ Change a party member's options after it exists. Only the keys you give change. 
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `options` | table — one of: `wait_at_exit: boolean`, `respawn: boolean`, `grow_like_class: boolean`, `carry_on: boolean`, `move_to_exit: boolean (new in 3.16.0)`, `tag: string (up to 31 characters)` |
+| `options` | table, one of: `wait_at_exit: boolean`, `respawn: boolean`, `grow_like_class: boolean`, `carry_on: boolean`, `move_to_exit: boolean (new in 3.16.0)`, `tag: string (up to 31 characters)` |
 
 **Returns:** true when the options are set (boolean); false, with the reason in the log, for a creature that is not a party member, a value of the wrong kind, a tag over 31 characters, carry_on turned on once every player is down, or a call that does not run on the host (nothing changes then)
 
@@ -3306,7 +3578,7 @@ Spawn from game.on_game_start or later (a timer of a tick is safest): before the
 | argument | type |
 |---|---|
 | `leader` | int (the player it follows, 0-3) |
-| `spec` | table — one of: `name: string (up to 31 characters; a random player name when left out)`, `race: string | int (an id from sam_party_choices, e.g. "human", "goblin", "mymod:lizardfolk"; default "human")`, `class: string | int (an id from sam_party_choices, e.g. "warrior", "mymod:knight"; default "warrior")`, `sex: "male" | "female" (random when left out)`, `appearance: int (0-17, humans only; default 0)`, `tag: string (up to 31 characters; yours to read back, e.g. "mymod:2"; default your namespace)`, `wait_at_exit: boolean (default true)`, `respawn: boolean (default true)`, `grow_like_class: boolean (default true)`, `carry_on: boolean (default false: when every player is down and a member with this on still stands, the run goes on instead of ending)`, `move_to_exit: boolean ((new in 3.16.0) default true: while it carries the run, 20 s with no exit it can reach places it at the nearest exit)`, `pickup: "unowned" | "all" | "none" (what it picks up off the floor; default "unowned")` |
+| `spec` | table, one of: `name: string (up to 31 characters; a random player name when left out)`, `race: string | int (an id from sam_party_choices, e.g. "human", "goblin", "mymod:lizardfolk"; default "human")`, `class: string | int (an id from sam_party_choices, e.g. "warrior", "mymod:knight"; default "warrior")`, `sex: "male" | "female" (random when left out)`, `appearance: int (0-17, humans only; default 0)`, `tag: string (up to 31 characters; yours to read back, e.g. "mymod:2"; default your namespace)`, `wait_at_exit: boolean (default true)`, `respawn: boolean (default true)`, `grow_like_class: boolean (default true)`, `carry_on: boolean (default false: when every player is down and a member with this on still stands, the run goes on instead of ending)`, `move_to_exit: boolean ((new in 3.16.0) default true: while it carries the run, 20 s with no exit it can reach places it at the nearest exit)`, `pickup: "unowned" | "all" | "none" (what it picks up off the floor; default "unowned")` |
 
 **Returns:** the new party member's uid (int), or nil/undefined when refused (the reason is in the log)
 
@@ -3454,7 +3726,7 @@ List the keys your mod has saved for this character. Handy for migrating an olde
 
 ### `sam_world_load(key)`
 
-Read a value back from the current character's savegame. nil on a key you have never written is the signal that this is a fresh character — that is the natural place to run first-time setup, like anchoring a home floor.
+Read a value back from the current character's savegame. nil on a key you have never written is the signal that this is a fresh character: that is the natural place to run first-time setup, like anchoring a home floor.
 
 | argument | type |
 |---|---|
@@ -3466,7 +3738,7 @@ Read a value back from the current character's savegame. nil on a key you have n
 
 ### `sam_world_save(key, value)`
 
-Save a value inside the CURRENT character's savegame. A brand new character starts with none of it, so a hub's unlock flags, a quest's progress or a bank balance cannot leak from one run into the next. Deliberately size-capped (8KB per value, 64KB across all mods) because oversized save data can produce a savegame that fails to load — keep flags and counters here and keep items in a stash chest, which the game persists properly on its own.
+Save a value inside the CURRENT character's savegame. A brand new character starts with none of it, so a hub's unlock flags, a quest's progress or a bank balance cannot leak from one run into the next. Deliberately size-capped (8KB per value, 64KB across all mods) because oversized save data can produce a savegame that fails to load: keep flags and counters here and keep items in a stash chest, which the game persists properly on its own.
 
 | argument | type |
 |---|---|
@@ -3535,7 +3807,7 @@ Read one of Barony's entity flags by name. An unknown name gives you nil, never 
 | argument | type |
 |---|---|
 | `uid` | int |
-| `flag` | string — one of: `BRIGHT`, `INVISIBLE`, `NOUPDATE`, `UPDATENEEDED`, `GENIUS`, `OVERDRAW`, `SPRITE`, `BLOCKSIGHT`, `BURNING`, `BURNABLE`, `UNCLICKABLE`, `PASSABLE`, `USERFLAG1`, `USERFLAG2`, `INVISIBLE_DITHER`, `NOCLIP_WALLS`, `NOCLIP_CREATURES`, `ENTITY_SKIP_CULLING`, `STASIS_DITHER` |
+| `flag` | string, one of: `BRIGHT`, `INVISIBLE`, `NOUPDATE`, `UPDATENEEDED`, `GENIUS`, `OVERDRAW`, `SPRITE`, `BLOCKSIGHT`, `BURNING`, `BURNABLE`, `UNCLICKABLE`, `PASSABLE`, `USERFLAG1`, `USERFLAG2`, `INVISIBLE_DITHER`, `NOCLIP_WALLS`, `NOCLIP_CREATURES`, `ENTITY_SKIP_CULLING`, `STASIS_DITHER` |
 
 **Returns:** true or false (boolean), or nil/undefined if the flag name is not one of the ones listed, if the uid is gone, or if the uid is a shared engine marker (0, -2, -3, -4)
 
@@ -3611,7 +3883,7 @@ A PERSISTENT picture that rides on one follower's bar in Barony's own ally list 
 
 ### `sam_hud_image(id, x, y, w, h, image, [color], [player])`
 
-The image is a name from your mod.json "images" list, a path inside your mod folder, or "game:" and a path to one of Barony's own pictures ("game:images/ui/HUD/..."), which is read where it is so your mod never ships a copy ("game:" is new in 3.16.0). A PERSISTENT picture in the script HUD — a portrait, a custom gauge, a marker. Stays until sam_hud_clear(id) or the mod unloads, unlike the overlay. w/h of 0 means the picture's own pixel size. The colour is MIXED into the art, so white (the default) leaves it untouched and the alpha byte fades it.
+The image is a name from your mod.json "images" list, a path inside your mod folder, or "game:" and a path to one of Barony's own pictures ("game:images/ui/HUD/..."), which is read where it is so your mod never ships a copy ("game:" is new in 3.16.0). A PERSISTENT picture in the script HUD: a portrait, a custom gauge, a marker. Stays until sam_hud_clear(id) or the mod unloads, unlike the overlay. The parts of the HUD are drawn in the alphabetical order of their ids, texts and bars included, so name what lies behind "1_frame" and what lies on it "2_fill". w/h of 0 means the picture's own pixel size. The colour is MIXED into the art, so white (the default) leaves it untouched and the alpha byte fades it.
 
 | argument | type |
 |---|---|
@@ -3678,7 +3950,7 @@ Not kept in the save file and dropped at a floor change (uids are not kept acros
 |---|---|
 | `uid` | uid |
 | `color` | int (0xRRGGBBAA) |
-| `opts` *(optional)* | table — one of: `model: boolean (the entity's model, and for a creature its limbs and gear; default true)`, `fire: boolean (the sprites it gives off, its flames while it burns; default true)`, `mode: string ("tint" multiplies and keeps the model's own shading; "fill" repaints every voxel in the colour, keeping only its brightness; default "tint")` |
+| `opts` *(optional)* | table, one of: `model: boolean (the entity's model, and for a creature its limbs and gear; default true)`, `fire: boolean (the sprites it gives off, its flames while it burns; default true)`, `mode: string ("tint" multiplies and keeps the model's own shading; "fill" repaints every voxel in the colour, keeping only its brightness; default "tint")` |
 
 **Returns:** true when the colour is set (boolean); false, with the reason in the log, for a uid that names nothing, an unknown mode, or model and fire both false
 
@@ -3691,7 +3963,7 @@ Turn one of Barony's entity flags on or off, and tell the other players about it
 | argument | type |
 |---|---|
 | `uid` | int |
-| `flag` | string — one of: `BRIGHT`, `GENIUS`, `OVERDRAW`, `SPRITE`, `BLOCKSIGHT`, `BURNABLE`, `UNCLICKABLE`, `PASSABLE`, `USERFLAG1`, `USERFLAG2`, `INVISIBLE_DITHER`, `NOCLIP_WALLS`, `NOCLIP_CREATURES`, `ENTITY_SKIP_CULLING` |
+| `flag` | string, one of: `BRIGHT`, `GENIUS`, `OVERDRAW`, `SPRITE`, `BLOCKSIGHT`, `BURNABLE`, `UNCLICKABLE`, `PASSABLE`, `USERFLAG1`, `USERFLAG2`, `INVISIBLE_DITHER`, `NOCLIP_WALLS`, `NOCLIP_CREATURES`, `ENTITY_SKIP_CULLING` |
 | `on` | boolean |
 
 **Returns:** true on success (boolean); false for an unknown or read-only flag, or an entity you may not write to
@@ -3724,6 +3996,22 @@ Swap any entity's model while the game is running. What crosses the wire is the 
 **Returns:** true on success (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. The model crosses BY NAME and in order, and a player who joins later is told as well, so every machine that has the mod draws the same model whatever order their mods loaded in. A player whose game does not run S.A.M keeps seeing the entity's original look.
+
+### `sam_set_player_body(player, look, [options])`
+
+Give a player a whole new body while the game is running: a wolf, a slime, a walking chest. The model takes the place of the player and everything they wear, and stands on the floor by itself. With one of your monsters as the look, its walking, attack and casting frames play too. options: hands (a model the player sees as their own hands; without it they see none) and lift (how far off the floor, for something that flies). (new in 3.20.0)
+
+Looks only: the player keeps their speed, their stats and their equipment. For a creature's abilities call sam_transform as well; the body stays on through it. It stays on a new floor and is taken off when the run ends. It is not in the save: set it again in game.on_game_start.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `look` | string ("ns:model" from your mod's models list, or "ns:monster", one of your monsters with a "body") or nil to give the player their own body back |
+| `options` *(optional)* | table |
+
+**Returns:** true on success (boolean); false, with the reason in the log, for a look nobody registered or a monster whose body is made of parts
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game has the mod sees the body, including one who joins later. Anybody else sees the player as they were.
 
 ### `sam_set_scale(uid, scale)`
 
@@ -3791,7 +4079,7 @@ Cover a player's screen with one of the mod's pictures, over the world AND the H
 | `image` | string |
 | `duration_ms` *(optional)* | int |
 | `alpha` *(optional)* | int |
-| `fit` *(optional)* | string — one of: `stretch`, `contain` |
+| `fit` *(optional)* | string, one of: `stretch`, `contain` |
 
 **Returns:** true if the picture resolved (boolean)
 
@@ -3799,7 +4087,7 @@ Cover a player's screen with one of the mod's pictures, over the world AND the H
 
 ### `sam_show_image_at(player, image, x, y, w, h, [duration_ms], [alpha])`
 
-The same overlay, placed rather than full-screen. Coordinates are virtual screen pixels (the space sam_hud_text uses), so a fixed layout survives any resolution. w or h of 0 means the picture's own size on that axis. Still drawn over the HUD — for a picture that sits IN the HUD, use sam_hud_image.
+The same overlay, placed rather than full-screen. Coordinates are virtual screen pixels (the space sam_hud_text uses), so a fixed layout survives any resolution. w or h of 0 means the picture's own size on that axis. Still drawn over the HUD. For a picture that sits IN the HUD, use sam_hud_image.
 
 | argument | type |
 |---|---|
@@ -3815,6 +4103,38 @@ The same overlay, placed rather than full-screen. Coordinates are virtual screen
 **Returns:** true if the picture resolved (boolean)
 
 **Multiplayer:** `screen`. Shows on the screen of the player `player` names; -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen.
+
+### `sam_world_image(id, image, x, y, [options], [player])`
+
+Put a picture or a shape in the world, in tiles, until you clear it or its life is over: a warning on the floor before a blow lands, a glowing circle to stand in, a slash, a bullet, a shadow, a sign over a door. The same id again moves and changes it. Options: color 0xRRGGBBAA; life in seconds, fade_in and fade_out; size and size_y in tiles for a picture; for shapes radius, arc in radians (cone), length and width (line, and width for a ring) and fill (the seconds it takes to fill up from its middle, to show when the blow comes); height in tiles, vx, vy and rise in tiles a second, grow in tiles a second; angle and spin; follow = a uid it sticks to, x and y then being the distance from it, and turn_with = true to turn with it; frames and fps for a strip of pictures side by side; stand = true to stand up instead of lying on the floor; lit = true to be lit like the room; over = true to be drawn over everything; walls = true to end at a wall; seen = true to be drawn only where the player can see the place; once = true to stop on the last picture of a strip instead of starting over; flip. (new in 3.20.0)
+
+It moves by itself, so set vx and life once instead of calling every tick: every call for a player on another machine is a message. It is only a picture and hurts nobody: check who stands in it with your own numbers.
+
+| argument | type |
+|---|---|
+| `id` | string |
+| `image` | string (an image as in sam_hud_image, or "shape:circle", "shape:ring", "shape:cone", "shape:line", "shape:square") |
+| `x` | number |
+| `y` | number |
+| `options` *(optional)* | table/object |
+| `player` *(optional)* | int (whose screen; left out: the player the current event is about, else this machine's own; -1: every player) |
+
+**Returns:** true on success (boolean); false, with the reason in the log, for a picture that is not there or a bad option
+
+**Multiplayer:** `screen`. Shows on the screen of the player `player` names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
+
+### `sam_world_image_clear([id], [player])`
+
+Take away a picture sam_world_image put in the world, or all of them. A new floor and a new run clear them too. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `id` *(optional)* | string (left out: all of your mod's) |
+| `player` *(optional)* | int (as in sam_world_image) |
+
+**Returns:** how many pictures went (int)
+
+**Multiplayer:** `screen`. Shows on the screen of the player `player` names (left out: the player the current event is about, else this machine's own); -1 is every player in a multiplayer game. On the host, a call for a player on another machine is carried there and returns true once it is sent; a player whose game does not run S.A.M is refused with a warning. A client can show things only on its own screen. Inside an event about a player, leaving the player out shows it to THAT player. A timer callback is not an event: there, with no player, it shows on the host's own screen, so keep the player in a local (local p = e.player) and pass it. Update on change rather than every tick: every call for a remote player is a network message.
 
 
 ## Player state
@@ -3866,6 +4186,18 @@ Get the current floor/dungeon level.
 
 **Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
 
+### `sam_get_hunger_rate(player)`
+
+Read a player's hunger multiplier. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `player` | int |
+
+**Returns:** the multiplier (number); 1 when nobody changed it
+
+**Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+
 ### `sam_get_kills(player)`
 
 Get the SAM-tracked per-player kill count for this session.
@@ -3902,6 +4234,18 @@ Get a player's race: a custom race's "namespace:race" id, or the vanilla race na
 
 **Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
 
+### `sam_get_shop_prices(player)`
+
+Read a player's shop price multipliers. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `player` | int |
+
+**Returns:** two numbers, what they pay and what they get (Lua: buy, sell = sam_get_shop_prices(p); JavaScript: an array of two); 1, 1 when nobody changed them
+
+**Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+
 ### `sam_get_stat(player, stat)`
 
 Read a live player stat.
@@ -3909,7 +4253,7 @@ Read a live player stat.
 | argument | type |
 |---|---|
 | `player` | int |
-| `stat` | string — one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `GOLD`, `HUNGER`, `LEVEL`, `LVL`, `EXP` |
+| `stat` | string, one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `GOLD`, `HUNGER`, `LEVEL`, `LVL`, `EXP` |
 
 **Returns:** the stat value (number; 0 for an unknown stat). A refused call answers with nothing at all, never 0, because 0 is a real max HP
 
@@ -4007,6 +4351,21 @@ It is one number for the player, not one per weapon: set it in player.on_equip a
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. A player's own machine makes their swing, so it is sent there. A player whose game does not run S.A.M swings at the normal speed.
 
+### `sam_set_hunger_rate(player, rate)`
+
+How fast a player gets hungry: 0 never, 0.5 half as fast, 2 twice as fast. What the game itself does to hunger (a ring of slow digestion, the race, a floor without hunger) still counts on top. (new in 3.20.0)
+
+It lasts until the run ends and is not in the save, so set it in game.on_game_start, which also fires when a save is continued. An automaton's steam and an insectoid's energy are the same number, so they follow it too.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `rate` | number (0 to 10; 1 is normal) |
+
+**Returns:** true on success (boolean); false, with a warning in the log, for a bad player or a number out of range
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Sent to every S.A.M player, so the bar on that player's screen agrees with the host.
+
 ### `sam_set_move_speed(player, mult)`
 
 Set a player's move-speed multiplier, clamped to [0.1, 3.0]. 1.0 is normal speed.
@@ -4020,6 +4379,22 @@ Set a player's move-speed multiplier, clamped to [0.1, 3.0]. 1.0 is normal speed
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Reaches every S.A.M player's machine in order, and is caught up at the start of every run. A player whose game does not run S.A.M still walks at vanilla speed, because their own machine computes their movement.
 
+### `sam_set_shop_prices(player, buy, sell)`
+
+What a player pays in shops and what they get there: 0.5, 2 is half price and double pay. The game works its price out first, trading skill and all, and this multiplies it. (new in 3.20.0)
+
+Prices a player gets that are higher than what they pay are free money: they can buy and sell the same thing over and over. It lasts until the run ends and is not in the save, so set it in game.on_game_start, which also fires when a save is continued.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `buy` | number (0 to 10; 1 is normal) |
+| `sell` | number (0 to 10; 1 is normal) |
+
+**Returns:** true on success (boolean); false, with a warning in the log and nothing changed, for a bad player or a number out of range
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Sent to every S.A.M player. A player whose game does not run S.A.M trades at the usual prices.
+
 ### `sam_set_stat(player, stat, value)`
 
 Set a live player stat, bounded (HP never exceeds MAXHP, stats clamped, etc.). The change reaches the player's own machine, and a LVL write updates every player's party display at once.
@@ -4027,7 +4402,7 @@ Set a live player stat, bounded (HP never exceeds MAXHP, stats clamped, etc.). T
 | argument | type |
 |---|---|
 | `player` | int |
-| `stat` | string — one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `GOLD`, `HUNGER`, `LEVEL`, `LVL`, `EXP` |
+| `stat` | string, one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `GOLD`, `HUNGER`, `LEVEL`, `LVL`, `EXP` |
 | `value` | int |
 
 **Returns:** true on success (boolean)
@@ -4083,7 +4458,7 @@ The floating combat number the game shows on a hit. Lets a mod's custom damage r
 
 Throw a chunk of gore off a creature. The optional sprite overrides the model.
 
-The one member of the spawn family sam_spawn_particle could not carry: bang, poof, explosion and sleep all take a position, and a gib takes a PARENT — it inherits the creature's colour and flies off it.
+The one member of the spawn family sam_spawn_particle could not carry: bang, poof, explosion and sleep all take a position, and a gib takes a PARENT: it inherits the creature's colour and flies off it.
 
 | argument | type |
 |---|---|
@@ -4157,7 +4532,7 @@ It plays once where the entity IS; it does not follow it as it moves.
 
 ### `sam_screen_flash(player, r, g, b, [intensity], [duration_ms])`
 
-Flash a player's whole screen in an RGB colour that fades to nothing — the anime "impact frame". intensity 0..1 is the peak opacity. Drawn on the machine the player lives on. In JavaScript player, r, g and b are required: a missing colour is refused instead of flashing black.
+Flash a player's whole screen in an RGB colour that fades to nothing: the anime "impact frame". intensity 0..1 is the peak opacity. Drawn on the machine the player lives on. In JavaScript player, r, g and b are required: a missing colour is refused instead of flashing black.
 
 | argument | type |
 |---|---|
@@ -4178,7 +4553,7 @@ A vanilla particle burst at a tile, so a mod's own effect looks like part of the
 
 | argument | type |
 |---|---|
-| `kind` | string — one of: `poof`, `explosion`, `bang`, `sleep` |
+| `kind` | string, one of: `poof`, `explosion`, `bang`, `sleep` |
 | `tileX` | int |
 | `tileY` | int |
 | `z` *(optional)* | number |
@@ -4193,11 +4568,11 @@ A vanilla particle burst at a tile, so a mod's own effect looks like part of the
 
 ### `sam_get_item_category(item)`
 
-The category of an item (WEAPON / ARMOR / GEM / POTION / SCROLL / SPELLBOOK / …). Pass an event's item_type to react by category — e.g. reward the player for identifying any GEM.
+The category of an item (WEAPON / ARMOR / GEM / POTION / SCROLL / SPELLBOOK / …). Pass an event's item_type to react by category, for example to reward the player for identifying any GEM.
 
 | argument | type |
 |---|---|
-| `item` | any — one of: `numeric item id (e.g. an event's item_type)`, `vanilla name`, `"namespace:item"` |
+| `item` | any, one of: `numeric item id (e.g. an event's item_type)`, `vanilla name`, `"namespace:item"` |
 
 **Returns:** the category name (string) e.g. "GEM", or nil/undefined if unknown
 
@@ -4234,11 +4609,11 @@ Give an item to a player: a vanilla name (e.g. "IRON_DAGGER") or a custom "names
 
 ### `sam_item_id(name)`
 
-Resolve an item's numeric type id — compare it against event fields like on_block's shield_type to react only to a specific item. Accepts a vanilla name or a custom "namespace:item".
+Resolve an item's numeric type id: compare it against event fields like on_block's shield_type to react only to a specific item. Accepts a vanilla name or a custom "namespace:item".
 
 | argument | type |
 |---|---|
-| `name` | string — one of: `vanilla ITEM name`, `"namespace:item" (custom)` |
+| `name` | string, one of: `vanilla ITEM name`, `"namespace:item" (custom)` |
 
 **Returns:** the item's numeric type id (int), or nil/undefined if unknown
 
@@ -4246,7 +4621,7 @@ Resolve an item's numeric type id — compare it against event fields like on_bl
 
 ### `sam_spawn_item(x, y, item_name, [status], [beatitude], [count])`
 
-Spawn a ground item at a map tile. status, beatitude and count let you put an item back exactly as you found it — without them a stash could record that you owned a cursed, worn ring and then only ever hand back a pristine one. The uid comes back so you can move it (sam_set_position) or clear it (sam_remove_entity) later; a uid is never 0, so an older `if sam_spawn_item(...)` check still behaves as it did.
+Spawn a ground item at a map tile. status, beatitude and count let you put an item back exactly as you found it. Without them a stash could record that you owned a cursed, worn ring and then only ever hand back a pristine one. The uid comes back so you can move it (sam_set_position) or clear it (sam_remove_entity) later; a uid is never 0, so an older `if sam_spawn_item(...)` check still behaves as it did.
 
 | argument | type |
 |---|---|
@@ -4273,7 +4648,7 @@ DIES WITH THE FLOOR. Monster tables are dropped on every level change, because t
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `stat` | string — one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `AC`, `ATTACK`, `SPEED` |
+| `stat` | string, one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `AC`, `ATTACK`, `SPEED` |
 | `id` | string |
 | `add` *(optional)* | number |
 | `multiply` *(optional)* | number |
@@ -4284,14 +4659,14 @@ DIES WITH THE FLOOR. Monster tables are dropped on every level change, because t
 
 ### `sam_add_stat_modifier(player, stat, id, [add], [multiply])`
 
-Contribute to one of a player's computed stats. Adds are summed and multipliers multiplied ACROSS EVERY MOD, then applied as (base + adds) * multipliers — so two mods each giving +2 STR give +4, and two each halving give a quarter. Neither mod has to know the other exists. SPEED takes a multiplier only (add must be 0): a player's speed and a monster's are scaled from different bases, so an add would mean different things on each. VISION and SNEAK_VISION are EXTRA tiles on the radius of the player's own light, for seeing in the dark: VISION wherever Perception's light bonus goes (every light they carry, sneaking or not), SNEAK_VISION only while sneaking without a light source, which is the Gremlin's Improved Sneak Vision (+2 in the engine). For these two the formula runs over S.A.M's part only: (the custom race's vision / sneak_vision + adds) * multipliers, capped at -4..6 and -6..6, then the engine's own bonus (Perception, an eyepatch, the Gremlin's +2) is added untouched. So grant sight with add; a multiplier scales only what the race and other mods gave, and x0 cancels that without blinding anyone. Add is limited to +-10000 and multiply to 100.
+Contribute to one of a player's computed stats. Adds are summed and multipliers multiplied ACROSS EVERY MOD, then applied as (base + adds) * multipliers, so two mods each giving +2 STR give +4, and two each halving give a quarter. Neither mod has to know the other exists. SPEED takes a multiplier only (add must be 0): a player's speed and a monster's are scaled from different bases, so an add would mean different things on each. VISION and SNEAK_VISION are EXTRA tiles on the radius of the player's own light, for seeing in the dark: VISION wherever Perception's light bonus goes (every light they carry, sneaking or not), SNEAK_VISION only while sneaking without a light source, which is the Gremlin's Improved Sneak Vision (+2 in the engine). For these two the formula runs over S.A.M's part only: (the custom race's vision / sneak_vision + adds) * multipliers, capped at -4..6 and -6..6, then the engine's own bonus (Perception, an eyepatch, the Gremlin's +2) is added untouched. So grant sight with add; a multiplier scales only what the race and other mods gave, and x0 cancels that without blinding anyone. Add is limited to +-10000 and multiply to 100.
 
 The id is yours, and scoped to your mod: another mod using the same word gets an entry of its own, and cannot replace or remove yours. Adding again with the same id REPLACES that contribution, which makes a per-tick "recalculate my buff" loop safe, and sam_remove_stat_modifier takes back everything under it and touches nothing else. Survives floors (these are keyed by player slot, because a player's entity is rebuilt on the stairs and its uid changes) but not a new run: a new character, or a loaded save, starts with none, so re-apply anything permanent in game.on_game_start. The totals reach every S.A.M player's machine in order, since a player's own character sheet and walking speed are computed there.
 
 | argument | type |
 |---|---|
 | `player` | int |
-| `stat` | string — one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `AC`, `ATTACK`, `SPEED`, `VISION`, `SNEAK_VISION` |
+| `stat` | string, one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `AC`, `ATTACK`, `SPEED`, `VISION`, `SNEAK_VISION` |
 | `id` | string |
 | `add` *(optional)* | number |
 | `multiply` *(optional)* | number |
@@ -4312,7 +4687,7 @@ Immunities belong to the mods that set them. A creature two mods made immune sta
 
 ### `sam_clear_stat_modifiers([player])`
 
-Take back every modifier YOUR MOD made, from one player, or with no argument from every player and every monster — which is what a mod's teardown wants. Other mods' contributions are left alone.
+Take back every modifier YOUR MOD made, from one player, or with no argument from every player and every monster, which is what a mod's teardown wants. Other mods' contributions are left alone.
 
 | argument | type |
 |---|---|
@@ -4337,7 +4712,7 @@ Read back what your own id currently contributes, so a mod does not have to reme
 | argument | type |
 |---|---|
 | `player` | int |
-| `stat` | string — one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `AC`, `ATTACK`, `SPEED`, `VISION`, `SNEAK_VISION` |
+| `stat` | string, one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `AC`, `ATTACK`, `SPEED`, `VISION`, `SNEAK_VISION` |
 | `id` | string |
 
 **Returns:** a table/object with add and multiply, or nil
@@ -4380,7 +4755,7 @@ It answers about the MOD table only. Barony's own immunities are a switch with n
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** whether a mod has made it immune (boolean)
 
@@ -4414,14 +4789,14 @@ Take back everything your mod contributed under one id, across every stat, leavi
 
 ### `sam_set_immunity(player, effect, [on])`
 
-Make a player immune to a named effect — poison, curse, polymorph, anything the game has.
+Make a player immune to a named effect: poison, curse, polymorph, anything the game has.
 
 Barony's own immunities are a hardcoded species switch inside setEffect with no table and no way to ask it anything. This is a table your mod owns, checked before that switch runs. Survives floors but not a new run, like the stat modifiers. If two mods make the player immune, it lasts until both turn it off.
 
 | argument | type |
 |---|---|
 | `player` | int |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 | `on` *(optional)* | boolean |
 
 **Returns:** true if it took (boolean)
@@ -4437,7 +4812,7 @@ Dies with the floor, like the monster stat modifiers and for the same reason. Us
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 | `on` *(optional)* | boolean |
 
 **Returns:** true if it took (boolean)
@@ -4452,8 +4827,8 @@ Unlike the per-creature form this survives floors, because a species is not a ui
 
 | argument | type |
 |---|---|
-| `species` | string — one of: `human`, `rat`, `goblin`, `slime`, `troll`, `bat`, `spider`, `ghoul`, `skeleton`, `scorpion`, `imp`, `crab`, `gnome`, `demon`, `succubus`, `mimic`, `lich`, `minotaur`, `devil`, `shopkeeper`, `kobold`, `scarab`, `crystalgolem`, `incubus`, `vampire`, `shadow`, `cockatrice`, `insectoid`, `goatman`, `automaton`, `lichice`, `lichfire`, `sentrybot`, `spellbot`, `gyrobot`, `dummybot`, `bugbear`, `dryad`, `myconid`, `salamander`, `gremlin`, `revenant_skull`, `minimimic`, `monster_adorcised_weapon`, `flame_elemental`, `hologram`, `moth`, `earth_elemental`, `duck_small` |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `species` | string, one of: `human`, `rat`, `goblin`, `slime`, `troll`, `bat`, `spider`, `ghoul`, `skeleton`, `scorpion`, `imp`, `crab`, `gnome`, `demon`, `succubus`, `mimic`, `lich`, `minotaur`, `devil`, `shopkeeper`, `kobold`, `scarab`, `crystalgolem`, `incubus`, `vampire`, `shadow`, `cockatrice`, `insectoid`, `goatman`, `automaton`, `lichice`, `lichfire`, `sentrybot`, `spellbot`, `gyrobot`, `dummybot`, `bugbear`, `dryad`, `myconid`, `salamander`, `gremlin`, `revenant_skull`, `minimimic`, `monster_adorcised_weapon`, `flame_elemental`, `hologram`, `moth`, `earth_elemental`, `duck_small` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 | `on` *(optional)* | boolean |
 
 **Returns:** true if it took (boolean)
@@ -4462,7 +4837,7 @@ Unlike the per-creature form this survives floors, because a species is not a ui
 
 ### `sam_set_xp_curve(level, threshold)`
 
-How much experience the next level costs. Barony's is a flat 100 at every level — the vanilla scaling is literally commented out beside it in the engine — so every progression mod has had to fake it by writing EXP directly. The XP bar follows the curve, on clients too, and sam_level_up grants what the curve charges.
+How much experience the next level costs. Barony's is a flat 100 at every level (the vanilla scaling is literally commented out beside it in the engine) so every progression mod has had to fake it by writing EXP directly. The XP bar follows the curve, on clients too, and sam_level_up grants what the curve charges.
 
 Level -1 sets the flat value for EVERY level, which is the one-line version of a slower or faster game. Naming a level overrides just that one, so a whole curve is a handful of calls. A threshold under 1 is refused: the engine grants a level on every tick that EXP reaches the threshold, so it would level the player up forever. If two mods set the same level, the most recent one is in force; each mod's entries are its own, so when one clears its curve the other's shows through.
 
@@ -4507,7 +4882,7 @@ The player's edits are a copy until Confirm: Discard changes nothing and fires n
 | argument | type |
 |---|---|
 | `id` | string |
-| `spec` | table — one of: `type: "slider" | "toggle" | "dropdown" | "number" | "text"`, `label: string`, `tip: string (tooltip)`, `default: number | boolean | string`, `min, max: number (slider: required, within +-1e9, at most 1000000 steps apart; number: optional, finite)`, `step: number (slider: 0 = continuous)`, `options: array of strings (dropdown)` |
+| `spec` | table, one of: `type: "slider" | "toggle" | "dropdown" | "number" | "text"`, `label: string`, `tip: string (tooltip)`, `default: number | boolean | string`, `min, max: number (slider: required, within +-1e9, at most 1000000 steps apart; number: optional, finite)`, `step: number (slider: 0 = continuous)`, `options: array of strings (dropdown)` |
 
 **Returns:** true if the setting exists now (boolean); false, with the reason in the log, for a bad declaration
 
@@ -4559,7 +4934,7 @@ The ids sam_play_sound accepts. /sam_sounds in the console prints the same; /sam
 
 ### `sam_play_music(track, [fade_seconds], [loop], [persist])`
 
-Take over the music for every player -- a boss fight, a cutscene, a victory sting. track is a file in your mod's music/ folder: "boss" from your own scripts, or "mymod:boss". It plays until sam_stop_music(), or until the floor changes unless persist is true.
+Take over the music for every player -- a boss fight, a cutscene, a victory sting. track is a file in your mod's music/ folder: "boss" from your own scripts, or "mymod:boss". It plays until sam_stop_music(), or until the floor changes unless persist is true. "game:" and a name plays one of Barony's own tracks: game:herxboss, game:minotaur, game:devil, game:shop, game:mines_combat (new in 3.20.0); /sam_music vanilla in the console lists them all.
 
 fade_seconds defaults to 1.5; 0 cuts straight to it. A track that does not loop hands the music back when it ends, which makes a sting. A monster can have a theme with no script at all (its "music" field), and a script's track outranks it.
 
@@ -4604,7 +4979,7 @@ Immediately FIRE a spell/bolt from a player in the direction they face (free, no
 | argument | type |
 |---|---|
 | `player` | int |
-| `spell` | string — one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
+| `spell` | string, one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
 
 **Returns:** true if a projectile spawned (boolean)
 
@@ -4618,7 +4993,7 @@ Fire a spell AIMED at an entity (aims the bolt toward it) instead of straight ah
 |---|---|
 | `player` | int |
 | `target_uid` | uid |
-| `spell` | string — one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
+| `spell` | string, one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
 
 **Returns:** the missile's uid (int), or nil/undefined
 
@@ -4633,7 +5008,7 @@ Fire a spell aimed at a map tile. Free cast, host-only.
 | `player` | int |
 | `tile_x` | int |
 | `tile_y` | int |
-| `spell` | string — one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
+| `spell` | string, one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
 
 **Returns:** the missile's uid (int), or nil/undefined
 
@@ -4684,7 +5059,7 @@ Teach a player a spell: a vanilla SPELL_ name, a custom "namespace:spell", or th
 | argument | type |
 |---|---|
 | `player` | int |
-| `spell` | string — one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
+| `spell` | string, one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
 
 **Returns:** true on success (boolean); for a player on another machine, true means the call was sent
 
@@ -4699,8 +5074,8 @@ Barony spares a player's friends from that player's own spells only: a cloud a c
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `spell` | string — one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
-| `at` *(optional)* | table (new in 3.19.0) — one of: `uid: the creature or thing to cast at`, `x, y: the tile to cast at, instead of uid`, `charge: 1 to 127, for a focus` |
+| `spell` | string, one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
+| `at` *(optional)* | table (new in 3.19.0), one of: `uid: the creature or thing to cast at`, `x, y: the tile to cast at, instead of uid`, `charge: 1 to 127, for a focus` |
 
 **Returns:** the missile's uid (int), or nil/undefined. With at: the missile's uid, true when the spell went out without a missile, or false when it did not
 
@@ -4713,7 +5088,7 @@ Check whether a player already knows a spell (vanilla or custom).
 | argument | type |
 |---|---|
 | `player` | int |
-| `spell` | string — one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
+| `spell` | string, one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
 
 **Returns:** whether the player knows it (boolean), or nil if this machine cannot see that player's spells
 
@@ -4726,7 +5101,7 @@ Un-learn a spell. Also takes the spell's item out of the backpack and hotbar (an
 | argument | type |
 |---|---|
 | `player` | int |
-| `spell` | string — one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
+| `spell` | string, one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
 
 **Returns:** true if the player knew it and it is queued for removal (boolean); for a player on another machine, true means the call was sent
 
@@ -4737,12 +5112,12 @@ Un-learn a spell. Also takes the spell's item out of the backpack and hotbar (an
 
 ### `sam_apply_effect(player, effect, ticks, [strength])`
 
-Apply a status effect to a player for N ticks (50 ticks = 1s). Optional strength sets the tier/magnitude for effects that carry one (e.g. GROWTH stacks) — omit it for the plain default. Targets the player, never a monster.
+Apply a status effect to a player for N ticks (50 ticks = 1s). Optional strength sets the tier/magnitude for effects that carry one (e.g. GROWTH stacks). Omit it for the plain default. Targets the player, never a monster.
 
 | argument | type |
 |---|---|
 | `player` | int |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 | `ticks` | int |
 | `strength` *(optional)* | int |
 
@@ -4752,7 +5127,7 @@ Apply a status effect to a player for N ticks (50 ticks = 1s). Optional strength
 
 ### `sam_clear_effects(player)`
 
-Strip EVERY active status effect from a player at once — buffs and debuffs, vanilla and custom.
+Strip EVERY active status effect from a player at once: buffs and debuffs, vanilla and custom.
 
 | argument | type |
 |---|---|
@@ -4762,6 +5137,18 @@ Strip EVERY active status effect from a player at once — buffs and debuffs, va
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns 0.
 
+### `sam_end_transform(player)`
+
+Give a player their own shape back, whatever changed it: sam_transform, a spell or a potion. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `player` | int |
+
+**Returns:** true when the player was in a form and is not any more (boolean); false for a player in their own shape
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+
 ### `sam_get_effect_duration(player, effect)`
 
 How many ticks of an effect are left (50 = 1s), so a debuff can scale or decay by time remaining.
@@ -4769,7 +5156,7 @@ How many ticks of an effect are left (50 = 1s), so a debuff can scale or decay b
 | argument | type |
 |---|---|
 | `player` | int |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** remaining ticks (int; 0 if inactive, -1 if permanent; nil on a client)
 
@@ -4782,7 +5169,7 @@ The effect's strength/magnitude for effects that store one (GROWTH tiers, potion
 | argument | type |
 |---|---|
 | `player` | int |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** strength/tier (int; 0 if inactive)
 
@@ -4802,6 +5189,18 @@ Lua used to name vanilla effects in capitals here. A Lua script comparing agains
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns an empty table (an empty array in JavaScript). A client does not count effect timers, so the ticks it could give would be wrong; its call is refused.
 
+### `sam_get_form(player)`
+
+Read what a player is turned into right now. Their race is sam_get_race and does not change. (new in 3.20.0)
+
+| argument | type |
+|---|---|
+| `player` | int |
+
+**Returns:** the creature the player is turned into (string, one of sam_transform's names), or nil in their own shape
+
+**Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+
 ### `sam_has_effect(player, effect)`
 
 Check whether a player currently has a status effect.
@@ -4809,7 +5208,7 @@ Check whether a player currently has a status effect.
 | argument | type |
 |---|---|
 | `player` | int |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** whether the effect is active (boolean)
 
@@ -4822,7 +5221,7 @@ Clear a status effect from a player.
 | argument | type |
 |---|---|
 | `player` | int |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 
 **Returns:** true on success (boolean)
 
@@ -4835,7 +5234,7 @@ Retime an ALREADY-ACTIVE effect in place, without re-triggering it. No-op if the
 | argument | type |
 |---|---|
 | `player` | int |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 | `ticks` | int |
 
 **Returns:** true if the effect was active and retimed (boolean)
@@ -4849,12 +5248,28 @@ Change the magnitude/tier of an ALREADY-ACTIVE effect while keeping its remainin
 | argument | type |
 |---|---|
 | `player` | int |
-| `effect` | string — one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
+| `effect` | string, one of: `ASLEEP`, `POISONED`, `STUNNED`, `CONFUSED`, `DRUNK`, `INVISIBLE`, `BLIND`, `GREASY`, `MESSY`, `FAST`, `PARALYZED`, `LEVITATING`, `TELEPATH`, `VOMITING`, `BLEEDING`, `SLOW`, `MAGICRESIST`, `MAGICREFLECT`, `VAMPIRICAURA`, `SHRINE_RED_BUFF`, `SHRINE_GREEN_BUFF`, `SHRINE_BLUE_BUFF`, `HP_REGEN`, `MP_REGEN`, `PACIFY`, `POLYMORPH`, `KNOCKBACK`, `WITHDRAWAL`, `POTION_STR`, `SHAPESHIFT`, `WEBBED`, `FEAR`, `MAGICAMPLIFY`, `DISORIENTED`, `SHADOW_TAGGED`, `TROLLS_BLOOD`, `FLUTTER`, `DASH`, `DISTRACTED_COOLDOWN`, `MIMIC_LOCKED`, `ROOTED`, `NAUSEA_PROTECTION`, `CON_BONUS`, `PWR`, `AGILITY`, `RALLY`, `MARIGOLD`, `ENSEMBLE_FLUTE`, `ENSEMBLE_LYRE`, `ENSEMBLE_DRUM`, `ENSEMBLE_LUTE`, `ENSEMBLE_HORN`, `LIFT`, `GUARD_SPIRIT`, `GUARD_BODY`, `DIVINE_GUARD`, `NIMBLENESS`, `GREATER_MIGHT`, `COUNSEL`, `STURDINESS`, `BLESS_FOOD`, `PINPOINT`, `PENANCE`, `SACRED_PATH`, `DETECT_ENEMY`, `BLOOD_WARD`, `TRUE_BLOOD`, `DIVINE_ZEAL`, `MAXIMISE`, `MINIMISE`, `WEAKNESS`, `INCOHERENCE`, `OVERCHARGE`, `ENVENOM_WEAPON`, `MAGIC_GREASE`, `COMMAND`, `MIMIC_VOID`, `CURSE_FLESH`, `NUMBING_BOLT`, `DELAY_PAIN`, `SEEK_CREATURE`, `TABOO`, `COURAGE`, `COWARDICE`, `SPORES`, `ABUNDANCE`, `GREATER_ABUNDANCE`, `PRESERVE`, `MIST_FORM`, `FORCE_SHIELD`, `LIGHTEN_LOAD`, `ATTRACT_ITEMS`, `RETURN_ITEM`, `DEMESNE_DOOR`, `REFLECTOR_SHIELD`, `DIZZY`, `SPIN`, `CRITICAL_SPELL`, `MAGIC_WELL`, `STATIC`, `ABSORB_MAGIC`, `FLAME_CLOAK`, `DUSTED`, `NOISE_VISIBILITY`, `RATION_SPICY`, `RATION_SOUR`, `RATION_BITTER`, `RATION_HEARTY`, `RATION_HERBAL`, `RATION_SWEET`, `GROWTH`, `THORNS`, `BLADEVINES`, `BASTION_MUSHROOM`, `BASTION_ROOTS`, `FOCI_LIGHT_PEACE`, `FOCI_LIGHT_JUSTICE`, `FOCI_LIGHT_PROVIDENCE`, `FOCI_LIGHT_PURITY`, `FOCI_LIGHT_SANCTUARY`, `STASIS`, `HP_MP_REGEN`, `DISRUPTED`, `FROST`, `MAGICIANS_ARMOR`, `PROJECT_SPIRIT`, `DEFY_FLESH`, `PINPOINT_DAMAGE`, `SALAMANDER_HEART`, `DIVINE_FIRE`, `HEALING_WORD`, `HOLY_FIRE`, `SIGIL`, `SANCTUARY`, `DUCKED` |
 | `strength` | int |
 
 **Returns:** true if the effect was active and changed (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+
+### `sam_transform(player, creature, [ticks])`
+
+Turn a player into a creature for ticks (50 = 1 second), or until sam_end_transform when ticks is left out. rat, spider, troll and imp play like that creature: its speed, strength and hands, and no equipment. Every other name changes the body and keeps the equipment. A new form replaces the old one. (new in 3.20.0)
+
+Water washes a form off, except rat, spider, troll and imp, as it does in the game. To look like something else, for example a wolf that runs like a rat, call sam_set_player_body as well.
+
+| argument | type |
+|---|---|
+| `player` | int |
+| `creature` | string, one of: `rat`, `spider`, `troll`, `imp`, `human`, `skeleton`, `vampire`, `succubus`, `incubus`, `goatman`, `goblin`, `insectoid`, `automaton`, `gnome`, `gremlin`, `dryad`, `myconid`, `salamander` |
+| `ticks` *(optional)* | int |
+
+**Returns:** true on success (boolean); false, with the reason in the log, for a creature that is not in the list or a player who is immune
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player sees the new shape, also one without S.A.M.
 
 
 ## Terrain
@@ -4868,7 +5283,7 @@ Entities of a KIND near a tile. "portal" includes the portals behind the bosses 
 | `x` | int |
 | `y` | int |
 | `radiusTiles` | number |
-| `kind` *(optional)* | string — one of: `any`, `player`, `monster`, `item`, `gold`, `door`, `chest`, `fountain`, `sink`, `switch`, `gate`, `ladder`, `portal`, `boulder`, `gib`, `other` |
+| `kind` *(optional)* | string, one of: `any`, `player`, `monster`, `item`, `gold`, `door`, `iron_door`, `chest`, `fountain`, `sink`, `switch`, `gate`, `ladder`, `portal`, `boulder`, `gib`, `other` |
 
 **Returns:** array of uids
 
@@ -4900,9 +5315,25 @@ How lit a tile is, computed exactly the way the engine computes it, so the numbe
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nothing at all -- no value in Lua, `undefined` in JavaScript. The shared lightmap the monster AI reads exists only on the host, so a client's call is refused with a warning. It answers with nothing at all rather than 0, because 0 is a real light level: pitch darkness.
 
+### `sam_get_room(x, y, [most_tiles])`
+
+The room a place is in: its size, its doors, its openings and every tile you can stand on. For anything that happens room by room: lock the doors and start a fight, fill a room with monsters, put the camera in its middle. (new in 3.20.0)
+
+Barony's caves have no rooms, so there a "room" ends where it narrows to one tile, and closed is false for a big open cavern.
+
+| argument | type |
+|---|---|
+| `x` | number |
+| `y` | number |
+| `most_tiles` *(optional)* | int (1 to 4096, default 400) |
+
+**Returns:** a table/object with x1, y1, x2, y2 (its corners, in tiles), tiles (how many), closed (false when it is bigger than most_tiles), doors (a list of { x, y, uid, open }), gaps (a list of { x, y } where it goes on through an opening one tile wide) and floor (a list of { x, y }), or nil/null where there is no room: in a wall, a doorway or a passage one tile wide
+
+**Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+
 ### `sam_get_tile(x, y)`
 
-Read one map tile. Liquid comes from the FLOOR tile, and the engine decides which tiles are liquid from their image filename — so a mod's own tile named "...lava..." reports as lava here too.
+Read one map tile. Liquid comes from the FLOOR tile, and the engine decides which tiles are liquid from their image filename, so a mod's own tile named "...lava..." reports as lava here too.
 
 | argument | type |
 |---|---|
@@ -4941,7 +5372,7 @@ Whether the map's rules allow digging here: it returns false for water and lava,
 
 ### `sam_line_of_sight(x1, y1, x2, y2, [blockedByEntities])`
 
-Can a straight line get from A to B? This is the engine's own trace, so it agrees with what is drawn — unlike plain distance, which sees through solid rock.
+Can a straight line get from A to B? This is the engine's own trace, so it agrees with what is drawn, unlike plain distance, which sees through solid rock.
 
 | argument | type |
 |---|---|
@@ -4957,7 +5388,7 @@ Can a straight line get from A to B? This is the engine's own trace, so it agree
 
 ### `sam_set_tile(x, y, layer, tileId)`
 
-Write one map tile — dig a passage, wall something in, flood a room. Refuses out of bounds rather than corrupting the map array. Check sam_tiles_connected afterwards if the edit could seal the exit.
+Write one map tile: dig a passage, wall something in, flood a room. Refuses out of bounds rather than corrupting the map array. Check sam_tiles_connected afterwards if the edit could seal the exit.
 
 | argument | type |
 |---|---|
@@ -4978,15 +5409,15 @@ Ask again each time the game starts instead of writing the number down: a mod's 
 
 | argument | type |
 |---|---|
-| `name` | string — one of: `"namespace:tile" (one of a mod's "tiles")`, `a tile of the game by its file name, e.g. "GrayBrick" for images/tiles/GrayBrick.png` |
+| `name` | string, one of: `"namespace:tile" (one of a mod's "tiles")`, `a tile of the game by its file name, e.g. "GrayBrick" for images/tiles/GrayBrick.png` |
 
 **Returns:** the tile's number (int), or nil/undefined if there is no such tile
 
 **Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
 
-### `sam_tiles_connected(x1, y1, x2, y2, [flying])`
+### `sam_tiles_connected(x1, y1, x2, y2, [flying], [barred])`
 
-Can something WALK (or fly) from A to B at all? The softlock check: after a mod edits terrain, ask whether the exit is still reachable before committing.
+Can something WALK (or fly) from A to B at all? The softlock check: after a mod edits terrain, ask whether the exit is still reachable before committing. With barred true, a shut gate and a locked iron door are in the way too, so it answers whether a player can get there right now (new in 3.20.0).
 
 | argument | type |
 |---|---|
@@ -4995,6 +5426,7 @@ Can something WALK (or fly) from A to B at all? The softlock check: after a mod 
 | `x2` | int |
 | `y2` | int |
 | `flying` *(optional)* | boolean |
+| `barred` *(optional)* | boolean |
 
 **Returns:** boolean
 
@@ -5060,12 +5492,12 @@ Armor class as the damage formula sees it, gear included.
 
 ### `sam_get_effective_stat(uid, stat)`
 
-A stat as the game actually uses it — gear, effects and curses folded in — rather than the raw number on the sheet.
+A stat as the game actually uses it (gear, effects and curses folded in) rather than the raw number on the sheet.
 
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `stat` | string — one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `GOLD`, `HUNGER`, `LEVEL`, `LVL`, `EXP` |
+| `stat` | string, one of: `STR`, `DEX`, `CON`, `INT`, `PER`, `CHR`, `HP`, `MAXHP`, `MP`, `MAXMP`, `GOLD`, `HUNGER`, `LEVEL`, `LVL`, `EXP` |
 
 **Returns:** number
 
@@ -5073,11 +5505,11 @@ A stat as the game actually uses it — gear, effects and curses folded in — r
 
 ### `sam_get_flag(flag)`
 
-Read a lobby setting the host chose at game start. Lets a mod adapt to the run it is actually in — skip a hunger mechanic when hunger is off, or scale difficulty when hardcore is on.
+Read a lobby setting the host chose at game start. Lets a mod adapt to the run it is actually in: skip a hunger mechanic when hunger is off, or scale difficulty when hardcore is on.
 
 | argument | type |
 |---|---|
-| `flag` | string — one of: `cheats`, `friendlyfire`, `minotaurs`, `hunger`, `traps`, `hardcore`, `classic`, `keep_inventory`, `lifesaving`, `assist_items` |
+| `flag` | string, one of: `cheats`, `friendlyfire`, `minotaurs`, `hunger`, `traps`, `hardcore`, `classic`, `keep_inventory`, `lifesaving`, `assist_items` |
 
 **Returns:** true or false, or nil if the flag name is unknown (the valid list is logged)
 
@@ -5117,7 +5549,7 @@ Read the seed identifying this run. Pair it with sam_random when you want per-ru
 
 ### `sam_get_skill(uid, skill, [effective])`
 
-A proficiency rank. Accepts both spellings — "PRO_SWORD" (the class schema) and "sword" (what player.on_proficiency_increased hands you). effective (default true) includes the equipment bonus the game actually uses; pass false for the raw trained rank. Ranks were completely unreadable before this, even though the framework has always fired the event.
+A proficiency rank. Accepts both spellings: "PRO_SWORD" (the class schema) and "sword" (what player.on_proficiency_increased hands you). effective (default true) includes the equipment bonus the game actually uses; pass false for the raw trained rank. Ranks were completely unreadable before this, even though the framework has always fired the event.
 
 | argument | type |
 |---|---|
@@ -5144,7 +5576,7 @@ Would these two fight? The engine's own allegiance answer, so charm, race and fa
 
 ### `sam_is_friend(uid_a, uid_b)`
 
-The other side of sam_is_enemy — allies, followers and charmed creatures.
+The other side of sam_is_enemy: allies, followers and charmed creatures.
 
 | argument | type |
 |---|---|
@@ -5181,7 +5613,7 @@ The stricter ghost test: a spirit ghost specifically, rather than any ghost stat
 
 ### `sam_monster_has_trait(uid, trait)`
 
-Reads back what the mod declared in JSON. Without this a mod can SAY a monster is undead and the engine agrees, but the mod's own script cannot ask — so a "bonus vs undead" rule had no way to test for undead. False for every vanilla monster, so it is a no-op without a mod.
+Reads back what the mod declared in JSON. Without this a mod can SAY a monster is undead and the engine agrees, but the mod's own script cannot ask, so a "bonus vs undead" rule had no way to test for undead. False for every vanilla monster, so it is a no-op without a mod.
 
 | argument | type |
 |---|---|
@@ -5291,7 +5723,7 @@ Ask whether THIS entity could stand on that tile. Different from sam_is_spawnabl
 
 ### `sam_companion_punch(uid)`
 
-Make a companion THRUST forward for a few ticks — the punch motion. Call it repeatedly on a fast repeating timer (e.g. every 3 ticks) during an ability to read as a continuous ORA-ORA flurry. Purely visual on the companion itself; combine with sam_cast_spell (forward projectile + real damage) and/or sam_get_nearby_entities + sam_deal_damage for the hits.
+Make a companion THRUST forward for a few ticks: the punch motion. Call it repeatedly on a fast repeating timer (e.g. every 3 ticks) during an ability to read as a continuous ORA-ORA flurry. Purely visual on the companion itself; combine with sam_cast_spell (forward projectile + real damage) and/or sam_get_nearby_entities + sam_deal_damage for the hits.
 
 | argument | type |
 |---|---|
@@ -5427,14 +5859,17 @@ Remove a whole item stack from a player's inventory by its uid (from sam_get_inv
 
 **Multiplayer:** `owner`. The state lives on the player's own machine: on the host, a call about a player on another machine (named by `item_uid`) is carried to that machine and done there, and returns true once it is sent. A player whose game does not run S.A.M is refused with a warning. A client's call is refused with a one-time warning and returns false. Call it on the host. An item uid that sam_get_inventory(p) gave you for a player on another machine is carried to that player's machine and changed there, so true means the change was SENT; if their game refuses it (the item was used up, it is equipped, it is over the stack limit) the reason shows in the host's log. The host's copy shows the change after that player's next report, a few ticks later, so reading it back in the same tick still gives the old value. Do NOT call one of these every tick for another player's item: every call is carried over the reliable channel whether or not it changes anything, so call it when the value changes. If the item is one that player is WEARING, the host's own copy of it (the one combat, AC and sam_can_unequip read) is corrected too; if they swap to a different item in the same instant the correction is dropped and logged rather than applied to the wrong item, unless the two share a type AND an appearance, which the host cannot tell apart. A player whose game does not run S.A.M is refused with a warning.
 
-### `sam_set_chest_stash(chest_uid, [on])`
+### `sam_set_chest_stash(chest_uid, [on], [name])`
 
-Turn an existing chest into permanent storage. Its contents then live in the player's savegame instead of on the floor, surviving descending, dying later, quitting and loading. This is the game's own void-chest storage, so the window, the networking and the save round-trip are all vanilla. Two limits worth designing around: every stash chest in a run shares ONE set of contents, and the chest window holds 12 stacks — so this is a stash, not a bank. Converting a chest that already holds loot hides that loot until you turn the stash back off; prefer converting an empty one.
+Turn an existing chest into permanent storage. Its contents then live in the player's savegame instead of on the floor, surviving descending, dying later, quitting and loading. This is the game's own void-chest storage, so the window, the networking and the save round-trip are all vanilla. Every stash with the same name shares one set of contents, and so does every stash without a name; each name is a stash of its own, for all mods together, so begin it with your mod's namespace. The chest window holds 12 stacks. For more room make pages: call this again with another name while the chest is open, and the window shows that stash. Converting a chest that already holds loot hides that loot until you turn the stash back off; prefer converting an empty one. (name: new in 3.20.0)
+
+Two players cannot have the same stash open at once. A named stash belongs to the run: the host's savegame keeps it, and a new character starts with empty ones.
 
 | argument | type |
 |---|---|
 | `chest_uid` | int (from sam_find_entities with kind "chest", or the on_chest_opened event) |
 | `on` *(optional)* | boolean (optional, default true) |
+| `name` *(optional)* | string (up to 64 characters) |
 
 **Returns:** true if the chest was converted (boolean)
 
@@ -5462,7 +5897,7 @@ A light costs more than a spark. Give one to the first few shots of a volley, no
 | argument | type |
 |---|---|
 | `uid` | int |
-| `opts` | table/object, or nil to take it away — { light, sparks, spark, bright } |
+| `opts` | table/object, or nil to take it away: { light, sparks, spark, bright } |
 
 **Returns:** true on success (boolean); false, with the reason in the log, for a uid that names nothing or a light the game does not have
 
@@ -5474,7 +5909,7 @@ Set one of this floor's own rules, the ones a map is given in the level editor a
 
 | argument | type |
 |---|---|
-| `flag` | string — one of: `no_digging`, `no_teleport`, `no_levitation`, `no_opening`, `no_messages`, `no_hunger` |
+| `flag` | string, one of: `no_digging`, `no_teleport`, `no_levitation`, `no_opening`, `no_messages`, `no_hunger` |
 | `on` *(optional)* | bool (default true) |
 
 **Returns:** true when the rule was set (boolean); false for a name that is not one of these
@@ -5508,6 +5943,22 @@ Move an entity to a map tile. Players go through the safe teleport path and cann
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Items, gold bags and pinned props reach every player that can be told: S.A.M players see props Barony never updates on a client (a gate, a torch) move too, while a player without S.A.M keeps seeing the old spot and the log says so once. A teleported player on another machine does not snap back. A ground item or a bag of gold that has already come to REST stays at rest: it is placed exactly where you ask -- in mid-air, over a pit, inside a wall alcove -- and it does not fall, in any mode. Use sam_apply_force when you want it to fall or slide; that call wakes the item on purpose. An item still in flight is simply moved mid-fall and lands where it lands.
 
+### `sam_spawn_chest(tile_x, tile_y, [opts])`
+
+Put a chest on a tile. It is empty unless loot is true, which fills it as the game fills the chests of this floor. locked makes it need a key or a lockpick; facing turns it, in radians, as in sam_set_facing. Fill it yourself with sam_add_item_to_container, or make it a stash that is kept in the savegame with sam_set_chest_stash. (new in 3.20.0)
+
+A tile with a wall, without a floor, or with somebody or something on it is refused. It stays on this floor: a town that is entered again needs it again.
+
+| argument | type |
+|---|---|
+| `tile_x` | int |
+| `tile_y` | int |
+| `opts` *(optional)* | table/object { loot, locked, facing } |
+
+**Returns:** the chest's uid (int), or nil/null with the reason in the log
+
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Every player sees it and can open it. A player whose game does not run S.A.M sees it and cannot.
+
 ### `sam_spawn_companion(player, model_id, [scale])`
 
 Spawn a floating COMPANION (a JoJo-style "Stand" / familiar) that renders one of your custom .vox models and trails the player a short distance behind, with a gentle hover. Follows the player every frame and faces where they face. The optional scale (default 1.0) sizes the model; it is clamped to 1.99 with a warning, the most the network can carry. Drive the punch motion with sam_companion_punch, and clear it with sam_remove_entity. It's a decorative follower (PASSABLE, no AI, does no damage on its own; pair it with sam_cast_spell / sam_deal_damage for the actual attack). Re-spawn it on each new floor (entities are cleared on descent).
@@ -5515,7 +5966,7 @@ Spawn a floating COMPANION (a JoJo-style "Stand" / familiar) that renders one of
 | argument | type |
 |---|---|
 | `player` | int |
-| `model_id` | string — one of: `a registered custom model id, e.g. "mymod:star_platinum"` |
+| `model_id` | string, one of: `a registered custom model id, e.g. "mymod:star_platinum"` |
 | `scale` *(optional)* | number |
 
 **Returns:** the new companion's entity uid (int), or nil/undefined (bad player / unregistered model / on a client)
@@ -5542,11 +5993,13 @@ Barony's way off a floor needs Use HELD, not tapped, so nobody leaves by acciden
 
 Summon a monster at a map tile. "shopkeeper" makes a working shop; the optional shop_type (0-14) picks the store kind.
 
+The game lets some creatures spawn asleep: one goblin in eight, one shopkeeper in twenty, for half a minute or longer. A sleeping shopkeeper does not trade. When it has to be awake, call sam_remove_monster_effect(uid, "ASLEEP") a few ticks later.
+
 | argument | type |
 |---|---|
 | `tile_x` | int |
 | `tile_y` | int |
-| `monster_name` | string — one of: `vanilla monster name, e.g. "skeleton", "shopkeeper"` |
+| `monster_name` | string, one of: `vanilla monster name, e.g. "skeleton", "shopkeeper"` |
 | `shop_type` *(optional)* | int |
 
 **Returns:** the new monster's uid (int), or nil/undefined if the name is unknown or the tile is blocked
@@ -5573,7 +6026,7 @@ Send the party to any floor, including BACK UP, which the game otherwise never d
 | argument | type |
 |---|---|
 | `floor` | int (absolute floor number, 0-250; up to 100 before 3.18.0) |
-| `opts` *(optional)* | table/object (optional) — { secret = true } reads the floor from the secret levels list; { seed = n } asks for a certain layout |
+| `opts` *(optional)* | table/object (optional): { secret = true } reads the floor from the secret levels list; { seed = n } asks for a certain layout |
 
 **Returns:** true if the trip was accepted (boolean)
 
@@ -5636,7 +6089,7 @@ Read which way an entity is pointing. sam_get_facing takes a PLAYER index and re
 
 ### `sam_look_at(uid, target_uid)`
 
-Turn one entity to face another. This is the one a turret wants — it does the trigonometry so you do not have to. Because your behaviour owns the entity, the engine has no opinion about which way it points; you do. Refuses to turn a PLAYER: their facing belongs to whoever is holding the mouse, and a script fighting their input every frame would feel broken.
+Turn one entity to face another. This is the one a turret wants: it does the trigonometry so you do not have to. Because your behaviour owns the entity, the engine has no opinion about which way it points; you do. Refuses to turn a PLAYER: their facing belongs to whoever is holding the mouse, and a script fighting their input every frame would feel broken.
 
 | argument | type |
 |---|---|
@@ -5649,7 +6102,7 @@ Turn one entity to face another. This is the one a turret wants — it does the 
 
 ### `sam_register_behavior(name, fn)`
 
-Give a name to a function that will BE an entity's brain. Barony runs every entity through a function pointer once per frame; this puts yours behind one. Your function is called with the entity's uid, once per frame, for every entity you spawned with that behaviour — and everything else in this reference is available inside it, so it can look around, move, shoot, damage, or open a window. Nothing about what it does comes from a list. Register at the top of your script rather than inside a handler, so the name exists before you spawn anything with it. Registering the same name twice replaces the function, and entities already in the world follow the new code. Behaviours are dropped when mods reload.
+Give a name to a function that will BE an entity's brain. Barony runs every entity through a function pointer once per frame; this puts yours behind one. Your function is called with the entity's uid, once per frame, for every entity you spawned with that behaviour, and everything else in this reference is available inside it, so it can look around, move, shoot, damage, or open a window. Nothing about what it does comes from a list. Register at the top of your script rather than inside a handler, so the name exists before you spawn anything with it. Registering the same name twice replaces the function, and entities already in the world follow the new code. Behaviours are dropped when mods reload.
 
 | argument | type |
 |---|---|
@@ -5662,7 +6115,7 @@ Give a name to a function that will BE an entity's brain. Barony runs every enti
 
 ### `sam_set_entity_facing(uid, radians)`
 
-Point an entity at an angle. The primitive under sam_look_at, for when you are computing a direction yourself — a sweep, a spin, a lead on a moving target. The angle is normalised, so a behaviour that keeps adding to it will not drift out of range.
+Point an entity at an angle. The primitive under sam_look_at, for when you are computing a direction yourself: a sweep, a spin, a lead on a moving target. The angle is normalised, so a behaviour that keeps adding to it will not drift out of range.
 
 | argument | type |
 |---|---|
@@ -5682,7 +6135,7 @@ Put something in the world that runs your behaviour. This is the other half of s
 | `tile_x` | number (fractional tiles allowed) |
 | `tile_y` | number |
 | `behaviour` | string (a name you registered) |
-| `model` *(optional)* | string (optional — a model from your mod's "models", or a vanilla model index) |
+| `model` *(optional)* | string (optional: a model from your mod's "models", or a vanilla model index) |
 
 **Returns:** the new entity's uid (int), or nil/undefined
 
@@ -5704,7 +6157,7 @@ Fires a script calls sam_fire_hook("namespace:name", event); delivered cross-run
 | `name` | string |
 | `<any user field>` | any |
 
-not a fixed event — the name is author-defined and MUST contain a colon; only number/bool/string fields survive the crossing; host-only; recursion capped at depth 8
+not a fixed event: the name is author-defined and MUST contain a colon; only number/bool/string fields survive the crossing; host-only; recursion capped at depth 8
 
 **Multiplayer:** Fires on the machine that calls sam_fire_hook, which is the host (a client's call is refused).
 
@@ -5887,7 +6340,7 @@ old and new are TEXT, because an event field is a whole number or a string and a
 
 ### `on_action_pressed`
 
-Fires a BOUND action goes down — e.g. the player presses whatever they have "Use" mapped to.
+Fires a BOUND action goes down, for example when the player presses whatever they have "Use" mapped to.
 
 | field | type |
 |---|---|
@@ -5924,7 +6377,7 @@ Fires before a player's HP is reduced (bracketed around Entity::modHP).
 | `player` | int |
 | `damage` | int |
 
-no player. prefix; the ONLY cancellable event — call sam_modify_damage(player, new) to reduce/cancel the incoming hit
+no player. prefix. Call sam_modify_damage(player, new) to reduce or cancel the incoming hit
 
 **Multiplayer:** Fires on the host, for every player.
 
@@ -5945,7 +6398,7 @@ Fires a status effect is about to be applied to any creature, before the engine'
 | `was_active` | int |
 | `immune` | int |
 
-no player. prefix, and player is -1 for a monster. The scarcest kind of hook: returning false REFUSES the effect outright. You can also rewrite duration_ticks and strength — so a mod can halve a poison rather than only blocking it — or clear the pre-filled `immune` field to let something through that sam_set_immunity would have stopped. Fires only for an effect being APPLIED, never a removal: a gate over removals would trap a creature in whatever it was already carrying. A rewritten duration_ticks of 0 refuses the effect, like strength 0 does; a negative one makes it permanent (-1). Host-side.
+no player. prefix, and player is -1 for a monster. The scarcest kind of hook: returning false REFUSES the effect outright. You can also rewrite duration_ticks and strength (so a mod can halve a poison rather than only blocking it) or clear the pre-filled `immune` field to let something through that sam_set_immunity would have stopped. Fires only for an effect being APPLIED, never a removal: a gate over removals would trap a creature in whatever it was already carrying. A rewritten duration_ticks of 0 refuses the effect, like strength 0 does; a negative one makes it permanent (-1). Host-side.
 
 **Multiplayer:** Fires on the host.
 
@@ -5994,7 +6447,7 @@ Fires a supported RAW key transitions to down (A-Z, 0-9, F1-F12).
 | `key_name` | string |
 | `held` | int |
 
-no player. prefix; single-fire per press — use sam_is_key_held for continuous checks. Reads the PHYSICAL key and ignores the player's keybinds, so it can collide with whatever they've bound there, and it can't see mouse buttons — prefer on_action_pressed unless you specifically want a raw key. While the chat box or the console has the keyboard, every key reads as not held and no press fires, on every machine and in singleplayer -- a key that was already down when the box opened still fires its release. On a splitscreen machine that applies to every seat while one of them is typing. A joiner's keys reach the host from the moment their game says hello, and anything they were already holding at that moment is reported as a press, so press and release stay paired.
+no player. prefix; single-fire per press: use sam_is_key_held for continuous checks. Reads the PHYSICAL key and ignores the player's keybinds, so it can collide with whatever they've bound there, and it can't see mouse buttons: prefer on_action_pressed unless you specifically want a raw key. While the chat box or the console has the keyboard, every key reads as not held and no press fires, on every machine and in singleplayer -- a key that was already down when the box opened still fires its release. On a splitscreen machine that applies to every seat while one of them is typing. A joiner's keys reach the host from the moment their game says hello, and anything they were already holding at that moment is reported as a press, so press and release stay paired.
 
 **Multiplayer:** Fires on the host, for every player: the host's keyboard (player is the seat holding it) and each joiner's keys (A-Z, 0-9, F1-F12) as their game reports them, a moment after the press. A joiner whose game does not run S.A.M produces no key events.
 
@@ -6217,6 +6670,22 @@ Return false to keep the party here; the player who pressed is told e.message, w
 
 **Multiplayer:** Fires on the host, for every player, before anything has changed.
 
+### `player.on_before_gold_collected`
+
+> Cancellable: return `false` to stop it.
+
+Fires a player is about to pick up gold (new in 3.20.0).
+
+| field | type |
+|---|---|
+| `player` | int |
+| `uid` | uid (the pile) |
+| `amount` | int |
+
+Return false and the gold stays where it lies; the player can try again. Set e.amount to give more or less (0 or more). What the player's race adds is already in it. player.on_gold_collected follows with the final amount.
+
+**Multiplayer:** Fires on the host, for every player.
+
 ### `player.on_before_hit`
 
 > Cancellable: return `false` to stop it.
@@ -6241,6 +6710,42 @@ The only place in the engine where the attacker, the crit state and a writable d
 
 **Multiplayer:** Fires on the host, for every player.
 
+### `player.on_before_item_buy`
+
+> Cancellable: return `false` to stop it.
+
+Fires a player is about to buy from a shop (new in 3.20.0).
+
+| field | type |
+|---|---|
+| `player` | int |
+| `item_type` | int |
+| `item_name` | string |
+| `price` | int (gold for one) |
+| `shopkeeper_uid` | uid |
+
+Return false and nothing changes hands. It is asked only about something the player can pay for. To change prices use sam_set_shop_prices. A refusal is SILENT. Say why with sam_hud_text, which shows on that player's screen on either machine; sam_message and sam_play_sound are host functions and are refused in a joiner's game.
+
+**Multiplayer:** Fires on that player's own machine, before anything happens or is sent: the host for its own and splitscreen players, the joiner's own game for a joiner. In a joiner's game, use only functions that work there (reads of that player, and kinds any and local) and return false to refuse. A joiner whose game does not run S.A.M is never asked.
+
+### `player.on_before_item_drop`
+
+> Cancellable: return `false` to stop it.
+
+Fires a player is about to drop an item on the floor (new in 3.20.0).
+
+| field | type |
+|---|---|
+| `player` | int |
+| `item_uid` | uid |
+| `item_type` | int |
+| `item_name` | string |
+| `count` | int (how many of the stack) |
+
+Return false and it stays in the backpack, still worn if it was worn. It covers dropping from the item menu and dragging or shift-clicking an item out of the backpack. Putting it in a chest, selling it, throwing it and what a dead player leaves behind are not asked. A refusal is SILENT. Say why with sam_hud_text, which shows on that player's screen on either machine; sam_message and sam_play_sound are host functions and are refused in a joiner's game.
+
+**Multiplayer:** Fires on that player's own machine, before anything happens or is sent: the host for its own and splitscreen players, the joiner's own game for a joiner. In a joiner's game, use only functions that work there (reads of that player, and kinds any and local) and return false to refuse. A joiner whose game does not run S.A.M is never asked.
+
 ### `player.on_before_item_pickup`
 
 > Cancellable: return `false` to stop it.
@@ -6257,6 +6762,25 @@ Fires before an item the player walked over enters the inventory.
 Return false to refuse the pickup; the item stays on the floor. Only fires for genuine world pickups, never for starting gear or internal grants.
 
 **Multiplayer:** Fires on the host, for every player (a client's pickup is decided there). A grant with sam_grant_item never fires it.
+
+### `player.on_before_item_sell`
+
+> Cancellable: return `false` to stop it.
+
+Fires a player is about to sell to a shop (new in 3.20.0).
+
+| field | type |
+|---|---|
+| `player` | int |
+| `item_uid` | uid |
+| `item_type` | int |
+| `item_name` | string |
+| `price` | int (gold for one) |
+| `shopkeeper_uid` | uid |
+
+Return false and the player keeps the item. It is asked only about something this shop takes. A refusal is SILENT. Say why with sam_hud_text, which shows on that player's screen on either machine; sam_message and sam_play_sound are host functions and are refused in a joiner's game.
+
+**Multiplayer:** Fires on that player's own machine, before anything happens or is sent: the host for its own and splitscreen players, the joiner's own game for a joiner. In a joiner's game, use only functions that work there (reads of that player, and kinds any and local) and return false to refuse. A joiner whose game does not run S.A.M is never asked.
 
 ### `player.on_before_revive`
 
@@ -6307,6 +6831,40 @@ Return false to stop the cast before it begins: no casting animation, no mana, n
 
 **Multiplayer:** Fires on the caster's own machine when the cast starts, before anything is spent or sent: the host for its own and splitscreen players, the joiner's own game for a joiner. A joiner whose game does not run S.A.M is never asked.
 
+### `player.on_before_spell_learned`
+
+> Cancellable: return `false` to stop it.
+
+Fires a player is about to learn a spell from a spellbook or tome (new in 3.20.0).
+
+| field | type |
+|---|---|
+| `player` | int |
+| `spell_id` | int |
+| `spell_name` | string |
+
+Return false and the spell is not learned and the book is not used up or damaged. Use it for what a spell needs before it may be learned: a class, a level, a quest. spell_name is the same as player.on_spell_learned's. A spell a script gives with sam_grant_spell is not asked. A refusal is SILENT. Say why with sam_hud_text, which shows on that player's screen on either machine; sam_message and sam_play_sound are host functions and are refused in a joiner's game.
+
+**Multiplayer:** Fires on that player's own machine, before anything happens or is sent: the host for its own and splitscreen players, the joiner's own game for a joiner. In a joiner's game, use only functions that work there (reads of that player, and kinds any and local) and return false to refuse. A joiner whose game does not run S.A.M is never asked.
+
+### `player.on_before_use`
+
+> Cancellable: return `false` to stop it.
+
+Fires a player is about to use something in the world: a door, a chest, a fountain, a ladder, an item on the floor, a creature (new in 3.20.0).
+
+| field | type |
+|---|---|
+| `player` | int |
+| `uid` | uid (the thing) |
+| `kind` | string (what sam_get_entity_type says) |
+| `floor_x` | int |
+| `floor_y` | int |
+
+Return false and nothing happens: the door stays shut, the item stays on the floor, the shop stays closed. It is asked once for each press on a thing within reach, before the game does anything. A key press that opens your own follower's menu is not asked, and neither is a ghost. For one case only, the narrower events say more: player.on_before_item_pickup, player.on_before_exit, player.on_before_gold_collected.
+
+**Multiplayer:** Fires on the host, for every player. A refused joiner may hear the door or see the chest move for a moment on their own screen.
+
 ### `player.on_bleed_tick`
 
 Fires bleeding ticks damage on a player.
@@ -6333,7 +6891,7 @@ Fires a player blocks a hit while defending with a shield (partial or full).
 | `attacker_type` | int |
 | `damage_blocked` | int |
 
-Fires on ANY block while actively defending with a shield and getting hit — not on right-click alone. full_block is 1 when all damage was negated (0 on a partial block); damage_taken is what leaked through. shield_type is the blocking shield's item id; gate with sam_item_id("namespace:item") to react only to your own shield.
+Fires on ANY block while actively defending with a shield and getting hit, not on right-click alone. full_block is 1 when all damage was negated (0 on a partial block); damage_taken is what leaked through. shield_type is the blocking shield's item id; gate with sam_item_id("namespace:item") to react only to your own shield.
 
 **Multiplayer:** Fires on the host, for every player.
 
@@ -6384,7 +6942,7 @@ Fires a player takes damage from any source.
 | `source_uid` | uid |
 | `source_type` | int |
 
-read-only, and fires AFTER the HP is already gone — use it to react (a sound, a screen effect, a counter). To CHANGE how much lands, use on_before_damage, which fires ahead of the hit and can also negate it.
+read-only, and fires AFTER the HP is already gone: use it to react (a sound, a screen effect, a counter). To CHANGE how much lands, use on_before_damage, which fires ahead of the hit and can also negate it.
 
 **Multiplayer:** Fires on the host, for every player.
 
@@ -6472,6 +7030,20 @@ Fires the party takes a ladder to a new floor.
 It cannot be stopped: player.on_before_exit is the one to refuse (new in 3.17.0). Fires once for EVERY connected player, so check player == initiator to act once per descent. Ladders only: portals, teleporters and sam_travel_to_level do not fire it, while game.on_level_entered fires for every player on every arrival. new_floor is an estimate (a secret branch can change it). A good place to reset per-floor state.
 
 **Multiplayer:** Fires on the host, once for every connected player when the party takes a ladder; initiator is the player who climbed.
+
+### `player.on_form_changed`
+
+Fires a player turned into a creature or back, whatever did it: sam_transform, a spell, a potion, water, or the time running out (new in 3.20.0).
+
+| field | type |
+|---|---|
+| `player` | int |
+| `form` | string |
+| `previous` | string |
+
+form and previous are creature names such as "troll", and "" for the player's own shape. A saved game that is loaded while in a form does not fire it.
+
+**Multiplayer:** Fires on the host, for every player.
 
 ### `player.on_game_over`
 
@@ -6627,7 +7199,7 @@ Fires a player picks an item up off the ground.
 | `count` | int |
 | `item_name` | string |
 
-in-world pickups only — does NOT fire for starting inventory. gate with sam_item_id("ns:item") == event.item_type to react to your own item
+in-world pickups only: does NOT fire for starting inventory. gate with sam_item_id("ns:item") == event.item_type to react to your own item
 
 **Multiplayer:** Fires on the host, for every player.
 
@@ -6964,7 +7536,7 @@ Fires the player clicks a row in a list you built with sam_ui_list / sam_ui_list
 | `widget` | string (the LIST's id, not the row's) |
 | `value` | string (the row_id you passed to sam_ui_list_add) |
 
-the row is in .value and the list is in .widget — easy to swap by accident. Give each row a row_id you can act on directly, such as an item id.
+the row is in .value and the list is in .widget: easy to swap by accident. Give each row a row_id you can act on directly, such as an item id.
 
 **Multiplayer:** Fires on the host (in singleplayer, locally), with player = who clicked the row. A client's click is sent to the host and does not fire in the client's own scripts.
 
@@ -7117,12 +7689,17 @@ A forced spell_id with no spellbook or tome is ignored with a log line and the n
 
 ### `world.on_boulder_triggered`
 
-Fires a boulder trap launches.
+> Cancellable: return `false` to stop it.
+
+Fires a boulder trap is about to drop a boulder.
 
 | field | type |
 |---|---|
+| `uid` | uid (the trap; new in 3.20.0) |
 | `floor_x` | int |
 | `floor_y` | int |
+
+New in 3.20.0: return false and no boulder falls. The trap waits for its next signal.
 
 **Multiplayer:** Fires on the host.
 
@@ -7148,7 +7725,7 @@ Same limit as world.on_before_chest_fill: not for the chests a floor is generate
 
 ### `world.on_chest_found`
 
-Fires a player first walks up close to a chest (proximity — fires once per chest, NOT on opening it).
+Fires a player first walks up close to a chest (proximity: fires once per chest, NOT on opening it).
 
 | field | type |
 |---|---|
@@ -7160,6 +7737,24 @@ Fires a player first walks up close to a chest (proximity — fires once per che
 This is "spotted a chest nearby", not "opened a chest". For the moment a player actually opens one, use player.on_chest_opened.
 
 **Multiplayer:** Fires on the host, for every player.
+
+### `world.on_creature_landed`
+
+Fires a creature thrown with sam_throw_creature hits something or comes down (new in 3.20.0).
+
+| field | type |
+|---|---|
+| `uid` | uid |
+| `by_uid` | uid (who carried it, or 0) |
+| `hit_uid` | uid (the creature or thing it hit, or 0) |
+| `hit_wall` | int |
+| `floor_x` | int |
+| `floor_y` | int |
+| `speed` | number (tiles a second) |
+
+Once a throw. hit_wall is 0/1. hit_uid 0 and hit_wall 0: it came down without hitting anything. floor_x and floor_y are where that was, before it steps to a free spot: ask sam_get_tile whether that was lava.
+
+**Multiplayer:** Fires on the host.
 
 ### `world.on_door_opened`
 
@@ -7452,18 +8047,22 @@ same-floor teleport only; dest_x/dest_y are the destination tile. For descending
 
 ### `world.on_trap_triggered`
 
-Fires an arrow / spike / magic trap fires.
+> Cancellable: return `false` to stop it.
+
+Fires an arrow, spear or magic trap is about to go off.
 
 | field | type |
 |---|---|
-| `trap_type` | int |
+| `trap_type` | string (arrow, spike or magic) |
+| `uid` | uid (the trap; new in 3.20.0) |
 | `player` | int |
 | `floor_x` | int |
 | `floor_y` | int |
-| `damage` | int |
-| `spell` | int |
+| `damage` | int (arrow and spike) |
+| `spell` | int (magic: the spell's number) |
+| `spell_name` | string (magic; new in 3.20.0) |
 
-carries `damage` for physical traps OR `spell` (spell id) for magic traps, not both. player is -1 when a monster or the dungeon set it off, which for a magic or spike trap is ALWAYS: only an arrow trap names a player
+carries `damage` for physical traps OR `spell` for magic traps, not both. player is -1 when a monster or the dungeon set it off, which for a magic or spike trap is ALWAYS: only an arrow trap names a player. New in 3.20.0: return false and the trap does not go off. Spears then stay in until their next signal, an arrow trap keeps its arrow, and a magic trap asks again a moment later, as it always tries again. Set e.damage for how hard an arrow or the spears hit, or e.spell_name for what a magic trap casts: a vanilla SPELL_ name or your own namespace:spell. A name nothing knows leaves the trap's own spell.
 
 **Multiplayer:** Fires on the host.
 

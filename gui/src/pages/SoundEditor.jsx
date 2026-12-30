@@ -1,5 +1,5 @@
 /*
- * Sound Editor — add a sound effect to the game, or replace one of the game's own.
+ * Sound Editor -- add a sound effect to the game, or replace one of the game's own.
  *
  * Each sound becomes one object in mod.json "sounds" (sound.schema.json):
  *   add:     { "id": "mymod:boom", "file": "sounds/boom.ogg" }
@@ -93,7 +93,7 @@ export default function SoundEditor() {
   const save = () => {
     setSavedAs('');
     const errs = [];
-    if (form.mode === 'add' && !form.name.trim()) errs.push({ path: 'name', message: 'Give the sound a name — scripts play it by that name.' });
+    if (form.mode === 'add' && !form.name.trim()) errs.push({ path: 'name', message: 'Give the sound a name: scripts play it by that name.' });
     if (form.mode === 'replace' && replaceValue === '') errs.push({ path: 'replace', message: 'Pick the game sound to replace.' });
     if (!form.rows.length) errs.push({ path: 'file', message: 'Upload at least one audio file.' });
     const clash = sounds.find((s) => audioKey(s) === audioKey(def) && audioKey(s) !== origKey);
@@ -130,7 +130,7 @@ export default function SoundEditor() {
           options={[{ value: 'add', label: 'Add a new sound' }, { value: 'replace', label: 'Replace a game sound' }]} />
         {origKey && (
           <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--color-parchment)' }}>
-            <span>Editing <span className="sam-mono">{editingLabel || '(saved sound)'}</span> — Save updates it.</span>
+            <span>Editing <span className="sam-mono">{editingLabel || '(saved sound)'}</span> - Save updates it.</span>
             <GoldButton onClick={startNew}>＋ New sound</GoldButton>
           </div>
         )}
@@ -138,7 +138,7 @@ export default function SoundEditor() {
 
       {form.mode === 'add' ? (
         <div>
-          <TextInput value={form.name} onChange={(name) => set({ name })} placeholder="Sound name — e.g. Boom"
+          <TextInput value={form.name} onChange={(name) => set({ name })} placeholder="Sound name, for example Boom"
             style={{ fontSize: '1.5rem', padding: '0.7rem 1rem' }} aria-label="Sound name" />
           <div className="mt-1 text-xs" style={{ color: 'var(--color-ink-faint)' }}>
             id: <span className="sam-mono">{soundId}</span> · play it from a script with{' '}
@@ -150,9 +150,9 @@ export default function SoundEditor() {
         <Panel title="Which game sound?">
           <div className="text-sm mb-2" style={{ color: 'var(--color-parchment)' }}>
             {replaceValue === ''
-              ? 'Pick a sound below. Everyone playing with your mod hears yours instead — no script needed.'
+              ? 'Pick a sound below. Everyone playing with your mod hears yours instead: no script needed.'
               : target
-                ? <>Replacing <span className="sam-mono" style={{ color: 'var(--color-gold)' }}>{String(replaceValue)}</span> — {target.label}.</>
+                ? <>Replacing <span className="sam-mono" style={{ color: 'var(--color-gold)' }}>{String(replaceValue)}</span> - {target.label}.</>
                 : <span style={{ color: 'var(--color-gold)' }}><Gem kind="sapphire" /> The game has no sound or group called “{String(replaceValue)}”. It would log that and skip this entry.</span>}
           </div>
           <VanillaSoundPicker value={form.replace} onPick={(name) => set({ replace: name })} />
@@ -172,10 +172,10 @@ export default function SoundEditor() {
           maxLabel="2 MB"
           onErrors={setErrors}
           uploadLabel={form.rows.length ? 'Add another file' : 'Upload audio'}
-          emptyText="No audio yet. Upload a file — several files make it pick one at random each time, the way the game varies its footsteps and swings."
+          emptyText="No audio yet. Upload a file: several files make it pick one at random each time, the way the game varies its footsteps and swings."
         />
         {form.rows.length > 1 && (
-          <div className="text-xs mt-2" style={{ color: 'var(--color-emerald-text)' }}><Gem kind="emerald" /> {form.rows.length} files — one is picked at random each time it plays.</div>
+          <div className="text-xs mt-2" style={{ color: 'var(--color-emerald-text)' }}><Gem kind="emerald" /> {form.rows.length} files: one is picked at random each time it plays.</div>
         )}
       </Panel>
 
@@ -186,18 +186,18 @@ export default function SoundEditor() {
           </Field>
           <label className="flex items-center gap-2 mt-6 cursor-pointer text-sm" style={{ color: 'var(--color-parchment)' }}>
             <input type="checkbox" className="sam-check" checked={form.loop} onChange={(e) => set({ loop: e.target.checked })} />
-            <span>Loop until stopped (ambience — stop it with <span className="sam-mono">sam_stop_sound</span>). Most effects leave this off.</span>
+            <span>Loop until stopped (ambience: stop it with <span className="sam-mono">sam_stop_sound</span>). Most effects leave this off.</span>
           </label>
         </div>
       </Panel>
 
       <ErrorList errors={errors} />
       <div className="flex items-center justify-end gap-3">
-        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> — see Mod Builder.</SavedNote>}
+        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> - see Mod Builder.</SavedNote>}
         <GoldButton tone="green" onClick={save}>{origKey ? 'Save changes' : 'Save sound'}</GoldButton>
       </div>
 
-      <Panel title='Live preview — this entry goes into mod.json "sounds"' bodyClassName="p-0">
+      <Panel title='Live preview: this entry goes into mod.json "sounds"' bodyClassName="p-0">
         <pre className="sam-mono m-0 p-4 overflow-x-auto text-xs" style={{ color: 'var(--color-ink-dim)' }}>{JSON.stringify(def, null, 2)}</pre>
       </Panel>
     </div>

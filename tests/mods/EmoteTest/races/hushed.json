@@ -1,0 +1,10 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "emotetest:hushed",
+  "name": "Hushed",
+  "host_body": "goblin",
+  "description": "A goblin body whose only emote sound is one no mod registers: it must make no noise at all, not the goblin's grunt.",
+  "emote_sounds": [
+    "nosuchsound"
+  ]
+}

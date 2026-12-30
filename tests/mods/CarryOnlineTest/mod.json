@@ -1,0 +1,8 @@
+{
+  "namespace": "carryonlinetest",
+  "name": "Carry Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "Unattended two-player test of the joiner's backpack rows, extra rings and a stash both players open."
+}

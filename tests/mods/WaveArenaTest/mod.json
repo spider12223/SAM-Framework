@@ -1,0 +1,9 @@
+{
+  "namespace": "wavetest",
+  "name": "Wave Arena Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "classes": ["classes/knight.json"],
+  "framework_min_version": "3.19.0",
+  "description": "Plays examples/WaveArena: all 40 waves. Run: tools/run_mod_test.sh WaveArenaTest,WaveArena --class wavetest:knight --probe hands --seed 1"
+}

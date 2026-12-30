@@ -1,4 +1,4 @@
--- Trickster — fights dirty. A cunning strike lands extra, and slipping on the cloak
+-- Trickster: fights dirty. A cunning strike lands extra, and slipping on the cloak
 -- drops you into a brief vanish.
 --
 -- The on-hit proc is bonus sneak damage rather than an enemy debuff, because this class

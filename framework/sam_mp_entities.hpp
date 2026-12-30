@@ -68,6 +68,7 @@ namespace SAMMpEntities
 		Companion,    // sam_spawn_companion: a S.A.M client runs the follow/punch motion itself
 		Portal,       // sam_spawn_portal: purely decorative, never interactive
 		Exit,         // sam_spawn_exit: a working exit; `owner` is its look (SAMTravel::applyLook)
+		Chest,        // sam_spawn_chest: the chest (`owner` 0) and its lid (1)
 	};
 
 	// Host (and singleplayer): call once, after the spawner has set the entity up and before it

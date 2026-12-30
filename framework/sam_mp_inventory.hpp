@@ -133,6 +133,8 @@ namespace SAMMpInventory
 	// or against the slots the owner reported for a mirrored item. sam_get_inventory's
 	// `equipped` and sam_is_item_equipped both ask this, so they cannot disagree.
 	bool isEquipped(int player, const Item* item);
+	// Host: the extra rings a remote player wears, in the copy of their backpack (sam_carry.hpp).
+	const std::vector<Item*>& extraRings(int player);
 
 	// After a script changed an item on its owner's machine (a call the host carried there):
 	// if the player is wearing it, tell the host so the copy it fights with matches, and ask

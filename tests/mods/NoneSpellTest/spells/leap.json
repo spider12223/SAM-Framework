@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "nonespelltest:leap",
+  "name": "Test Leap",
+  "mana_cost": 10,
+  "payload": "force",
+  "damage_max": 1,
+  "projectile_type": "none"
+}

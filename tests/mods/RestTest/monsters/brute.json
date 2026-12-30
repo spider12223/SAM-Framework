@@ -1,0 +1,7 @@
+{
+  "id": "resttest:brute",
+  "name": "Rest Brute",
+  "base_type": "skeleton",
+  "stats": { "HP": 90, "MAXHP": 90 },
+  "traits": ["boss", "never_retreat"]
+}

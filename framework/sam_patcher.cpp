@@ -141,7 +141,7 @@ static json::json_pointer dotToPointer(const std::string& dotted)
 }
 
 // Apply one operation to `doc`. Returns true if it changed anything. Never
-// throws — every access is guarded so a bad path is a logged warning, not a crash.
+// throws -- every access is guarded so a bad path is a logged warning, not a crash.
 static bool applyOne(json& doc, const json& op, const std::string& target,
 	const std::string& modNs, std::map<std::string, std::string>& lastWriter)
 {
@@ -150,14 +150,14 @@ static bool applyOne(json& doc, const json& op, const std::string& target,
 	if ( opIt == op.end() || !opIt->is_string() || pathIt == op.end() || !pathIt->is_string() )
 	{
 		SAM_WARN(MOD, "Malformed operation (missing 'op'/'path') in a patch from [" + modNs
-			+ "] targeting " + target + " — skipped.");
+			+ "] targeting " + target + " -- skipped.");
 		return false;
 	}
 	const std::string opName = opIt->get<std::string>();
 	const std::string path = pathIt->get<std::string>();
 	if ( path.empty() )
 	{
-		SAM_WARN(MOD, "Empty 'path' in a " + opName + " from [" + modNs + "] on " + target + " — skipped.");
+		SAM_WARN(MOD, "Empty 'path' in a " + opName + " from [" + modNs + "] on " + target + " -- skipped.");
 		return false;
 	}
 	const json::json_pointer ptr = dotToPointer(path);
@@ -181,13 +181,13 @@ static bool applyOne(json& doc, const json& op, const std::string& target,
 	{
 		if ( op.find("value") == op.end() )
 		{
-			SAM_WARN(MOD, "edit_field on '" + path + "' (" + target + ") from [" + modNs + "] has no 'value' — skipped.");
+			SAM_WARN(MOD, "edit_field on '" + path + "' (" + target + ") from [" + modNs + "] has no 'value' -- skipped.");
 			return false;
 		}
 		if ( !doc.contains(ptr) )
 		{
 			SAM_WARN(MOD, "edit_field: path '" + path + "' not found in " + target + " (from [" + modNs
-				+ "]) — skipped. Check the field name/spelling.");
+				+ "]) -- skipped. Check the field name/spelling.");
 			return false;
 		}
 		{
@@ -201,7 +201,7 @@ static bool applyOne(json& doc, const json& op, const std::string& target,
 			if ( !bothNumeric && cur.type() != nv.type() )
 			{
 				SAM_WARN(MOD, "edit_field: '" + path + "' in " + target + " is a " + std::string(cur.type_name())
-					+ " but [" + modNs + "] supplied a " + std::string(nv.type_name()) + " — skipped.");
+					+ " but [" + modNs + "] supplied a " + std::string(nv.type_name()) + " -- skipped.");
 				return false;
 			}
 		}
@@ -214,13 +214,13 @@ static bool applyOne(json& doc, const json& op, const std::string& target,
 		auto vIt = op.find("value");
 		if ( vIt == op.end() || !vIt->is_number() )
 		{
-			SAM_WARN(MOD, "multiply_field on '" + path + "' (" + target + ") from [" + modNs + "] needs a numeric 'value' — skipped.");
+			SAM_WARN(MOD, "multiply_field on '" + path + "' (" + target + ") from [" + modNs + "] needs a numeric 'value' -- skipped.");
 			return false;
 		}
 		if ( !doc.contains(ptr) || !doc[ptr].is_number() )
 		{
 			SAM_WARN(MOD, "multiply_field: '" + path + "' not found or not numeric in " + target
-				+ " (from [" + modNs + "]) — skipped.");
+				+ " (from [" + modNs + "]) -- skipped.");
 			return false;
 		}
 		warnIfContested();
@@ -249,7 +249,7 @@ static bool applyOne(json& doc, const json& op, const std::string& target,
 	{
 		if ( !doc.contains(ptr) )
 		{
-			SAM_WARN(MOD, "remove_field: path '" + path + "' not found in " + target + " (from [" + modNs + "]) — skipped.");
+			SAM_WARN(MOD, "remove_field: path '" + path + "' not found in " + target + " (from [" + modNs + "]) -- skipped.");
 			return false;
 		}
 		const json::json_pointer parent = ptr.parent_pointer();
@@ -267,14 +267,14 @@ static bool applyOne(json& doc, const json& op, const std::string& target,
 			doc[parent].erase(key);
 			return true;
 		}
-		SAM_WARN(MOD, "remove_field: parent of '" + path + "' in " + target + " is not an object — skipped.");
+		SAM_WARN(MOD, "remove_field: parent of '" + path + "' in " + target + " is not an object -- skipped.");
 		return false;
 	}
 	else if ( opName == "add_entry" )
 	{
 		if ( op.find("value") == op.end() )
 		{
-			SAM_WARN(MOD, "add_entry on '" + path + "' (" + target + ") from [" + modNs + "] has no 'value' — skipped.");
+			SAM_WARN(MOD, "add_entry on '" + path + "' (" + target + ") from [" + modNs + "] has no 'value' -- skipped.");
 			return false;
 		}
 		// If the parent path already exists but is NOT an object (a scalar/array),
@@ -284,7 +284,7 @@ static bool applyOne(json& doc, const json& op, const std::string& target,
 		if ( doc.contains(parent) && !doc[parent].is_object() )
 		{
 			SAM_WARN(MOD, "add_entry: parent of '" + path + "' in " + target
-				+ " is not an object (from [" + modNs + "]) — skipped.");
+				+ " is not an object (from [" + modNs + "]) -- skipped.");
 			return false;
 		}
 		if ( isPositionalRoot(target, parent.to_string()) )
@@ -299,13 +299,13 @@ static bool applyOne(json& doc, const json& op, const std::string& target,
 		return true;
 	}
 
-	SAM_WARN(MOD, "Unknown patch op '" + opName + "' from [" + modNs + "] on " + target + " — skipped.");
+	SAM_WARN(MOD, "Unknown patch op '" + opName + "' from [" + modNs + "] on " + target + " -- skipped.");
 	return false;
 	}
 	catch ( const json::exception& e )
 	{
 		SAM_WARN(MOD, "Operation '" + opName + "' on path '" + path + "' (" + target + ") from ["
-			+ modNs + "] failed (" + e.what() + ") — skipped. Check the path against the file's structure.");
+			+ modNs + "] failed (" + e.what() + ") -- skipped. Check the path against the file's structure.");
 		return false;
 	}
 }
@@ -328,7 +328,7 @@ void SAMPatcher::clear()
 
 void SAMPatcher::applyAll(const std::vector<SAMModManifest>& mods)
 {
-	// Always start from a clean slate — never let a previous overlay linger or
+	// Always start from a clean slate -- never let a previous overlay linger or
 	// compound (we must read the TRUE current base, not our own last output).
 	clear();
 
@@ -344,7 +344,7 @@ void SAMPatcher::applyAll(const std::vector<SAMModManifest>& mods)
 			std::string text;
 			if ( !readWholeFile(path, text) )
 			{
-				SAM_ERROR(MOD, "Patch file not found: " + path + " (declared by [" + m.ns + "]) — skipped.");
+				SAM_ERROR(MOD, "Patch file not found: " + path + " (declared by [" + m.ns + "]) -- skipped.");
 				continue;
 			}
 			json j = json::parse(text, nullptr, /*allow_exceptions=*/false);
@@ -357,7 +357,7 @@ void SAMPatcher::applyAll(const std::vector<SAMModManifest>& mods)
 			auto oIt = j.find("operations");
 			if ( tIt == j.end() || !tIt->is_string() || oIt == j.end() || !oIt->is_array() )
 			{
-				SAM_ERROR(MOD, "Patch " + path + " (from [" + m.ns + "]) needs a string 'target' and an array 'operations' — skipped.");
+				SAM_ERROR(MOD, "Patch " + path + " (from [" + m.ns + "]) needs a string 'target' and an array 'operations' -- skipped.");
 				continue;
 			}
 			const std::string rawTarget = tIt->get<std::string>();
@@ -385,7 +385,7 @@ void SAMPatcher::applyAll(const std::vector<SAMModManifest>& mods)
 	// Barony reads each data file into a FIXED-size buffer and null-terminates at
 	// the byte count read, silently TRUNCATING (and thus corrupting the WHOLE JSON,
 	// not just our additions) if the file exceeds it. The safe overlay cap is that
-	// file's real buffer size — NOT one global value. Every size below was read off
+	// file's real buffer size -- NOT one global value. Every size below was read off
 	// the actual `char buf[N]` / `constexpr buffer_size` at that file's reader.
 	//
 	// Getting this wrong is harmful in BOTH directions, so the table is worth keeping
@@ -403,17 +403,17 @@ void SAMPatcher::applyAll(const std::vector<SAMModManifest>& mods)
 		};
 		// --- readers with a LARGER buffer than the default ---
 		if ( tgt == "items/items.json" )              { return 590000;  } // 600000-byte buffer (mod_tools.cpp readItemsFromFile)
-		if ( tgt == "items/item_tooltips.json" )      { return 1000000; } // 1<<20 buffer (mod_tools.cpp:1770)
-		if ( tgt == "data/class_hotbars.json" )       { return 138000;  } // char buf[140000] (mod_tools.cpp:9895)
-		if ( tgt == "lang/item_names.json" )          { return 129000;  } // 1<<17 buffer (mod_tools.cpp:1534)
+		if ( tgt == "items/item_tooltips.json" )      { return 1000000; } // 1<<20 buffer (mod_tools.cpp)
+		if ( tgt == "data/class_hotbars.json" )       { return 138000;  } // char buf[140000] (mod_tools.cpp)
+		if ( tgt == "lang/item_names.json" )          { return 129000;  } // 1<<17 buffer (mod_tools.cpp)
 		// --- readers with a SMALLER buffer than the default (corruption risk) ---
-		if ( tgt == "data/tiles.json" )               { return 1000;    } // char buf[1024] (init.cpp:1111)
-		if ( tgt == "data/banners.json" )             { return 2000;    } // char buf[2048] (ui/MainMenu.cpp:27024)
-		if ( tgt == "lang/book_names.json" )          { return 8000;    } // 1<<13 buffer (mod_tools.cpp:1688)
-		if ( tgt == "data/appraisal_tables.json" )    { return 31000;   } // static char buf[32000] (identify_and_appraise.cpp:605)
-		if ( tgt == "data/class_descriptions.json" )  { return 31000;   } // char buf[32000] (ui/MainMenu.cpp:13282)
-		if ( tgt == "data/race_descriptions.json" )   { return 31000;   } // static char buf[32000] (ui/MainMenu.cpp:13430)
-		if ( tgt == "data/seed_names.json" )          { return 9500;    } // char buf[10000] (mod_tools.cpp:628)
+		if ( tgt == "data/tiles.json" )               { return 1000;    } // char buf[1024] (init.cpp)
+		if ( tgt == "data/banners.json" )             { return 2000;    } // char buf[2048] (ui/MainMenu.cpp)
+		if ( tgt == "lang/book_names.json" )          { return 8000;    } // 1<<13 buffer (mod_tools.cpp)
+		if ( tgt == "data/appraisal_tables.json" )    { return 31000;   } // static char buf[32000] (identify_and_appraise.cpp)
+		if ( tgt == "data/class_descriptions.json" )  { return 31000;   } // char buf[32000] (ui/MainMenu.cpp)
+		if ( tgt == "data/race_descriptions.json" )   { return 31000;   } // static char buf[32000] (ui/MainMenu.cpp)
+		if ( tgt == "data/seed_names.json" )          { return 9500;    } // char buf[10000] (mod_tools.cpp)
 		if ( endsWith(tgt, "model_positions.json") )  { return 31000;   } // 32000-byte buffers
 		return 65000;                                                     // 65536-byte buffer (all others)
 	};
@@ -424,25 +424,25 @@ void SAMPatcher::applyAll(const std::vector<SAMModManifest>& mods)
 		const std::vector<Item>& ops = kv.second;
 
 		// Read the CURRENTLY-RESOLVED target (base data, or a mod's full replacement
-		// — patches stack on top of whatever is mounted). Overlay is unmounted (via
+		// -- patches stack on top of whatever is mounted). Overlay is unmounted (via
 		// clear() above), so getRealDir returns the true underlying file.
 		const char* realDir = PHYSFS_getRealDir(target.c_str());
 		if ( !realDir )
 		{
-			SAM_ERROR(MOD, "Patch target '" + target + "' does not exist (no such file mounted) — "
+			SAM_ERROR(MOD, "Patch target '" + target + "' does not exist (no such file mounted) -- "
 				+ std::to_string(ops.size()) + " operation(s) skipped.");
 			continue;
 		}
 		std::string baseText;
 		if ( !readWholeFile(joinPath(realDir, target), baseText) )
 		{
-			SAM_ERROR(MOD, "Could not read patch target '" + target + "' from " + realDir + " — skipped.");
+			SAM_ERROR(MOD, "Could not read patch target '" + target + "' from " + realDir + " -- skipped.");
 			continue;
 		}
 		json doc = json::parse(baseText, nullptr, /*allow_exceptions=*/false);
 		if ( doc.is_discarded() )
 		{
-			SAM_ERROR(MOD, "Patch target '" + target + "' is not valid JSON — skipped.");
+			SAM_ERROR(MOD, "Patch target '" + target + "' is not valid JSON -- skipped.");
 			continue;
 		}
 
@@ -474,7 +474,7 @@ void SAMPatcher::applyAll(const std::vector<SAMModManifest>& mods)
 		if ( merged.size() >= safeMax )
 		{
 			SAM_ERROR(MOD, "Merged '" + target + "' is " + std::to_string(merged.size())
-				+ " bytes — exceeds this file's " + std::to_string(safeMax)
+				+ " bytes -- exceeds this file's " + std::to_string(safeMax)
 				+ "-byte safe cap for Barony's fixed read buffer; skipping this overlay so the base file loads intact. Reduce add_entry patches.");
 			continue;
 		}
@@ -483,7 +483,7 @@ void SAMPatcher::applyAll(const std::vector<SAMModManifest>& mods)
 		// half-written one would replace a good vanilla JSON with a broken one.
 		if ( !SAMErrors::writeFileAtomic(outPath, merged) )
 		{
-			SAM_ERROR(MOD, "Could not write overlay for '" + target + "' at " + outPath + " — patches for this file skipped.");
+			SAM_ERROR(MOD, "Could not write overlay for '" + target + "' at " + outPath + " -- patches for this file skipped.");
 			continue;
 		}
 
@@ -509,7 +509,7 @@ void SAMPatcher::applyAll(const std::vector<SAMModManifest>& mods)
 		else
 		{
 			SAM_ERROR(MOD, std::string("Failed to mount patch overlay: ")
-				+ PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()) + " — patches will NOT take effect this load.");
+				+ PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()) + " -- patches will NOT take effect this load.");
 		}
 	}
 }

@@ -1,10 +1,10 @@
 /*
  * The character heads a class can force, derived from Barony's real engine formula.
  *
- * These indices are NOT guesses — they mirror playerHeadSprite() (actplayer.cpp:5742).
+ * These indices are NOT guesses -- they mirror playerHeadSprite() (actplayer.cpp:5742).
  * That function is four different formulas depending on the appearance value, because
  * Head6 was added out of sequence and the Med/Dark blocks carry one extra model each
- * (their per-sex stride is 13, not 12). Do NOT "simplify" this into one expression —
+ * (their per-sex stride is 13, not 12). Do NOT "simplify" this into one expression --
  * you would silently produce wrong heads:
  *
  *   appearance 0-4   : 113 + 12*sex + appearance
@@ -12,7 +12,7 @@
  *   appearance 6-11  : 341 + 13*sex + (appearance - 6)
  *   appearance 12-17 : 367 + 13*sex + (appearance - 12)
  *
- * Non-human races have exactly ONE head per sex — there is no "goblin face 3". Their
+ * Non-human races have exactly ONE head per sex -- there is no "goblin face 3". Their
  * indices are hardcoded in the same function.
  */
 
@@ -47,7 +47,7 @@ export const HUMAN_HEADS = (() => {
       out.push({
         id: String(humanHeadSprite(sex, a)),
         index: humanHeadSprite(sex, a),
-        label: `${sex === 'male' ? 'Male' : 'Female'}, ${toneOf(a)} — ${APPEARANCE_NAMES[a]}`,
+        label: `${sex === 'male' ? 'Male' : 'Female'}, ${toneOf(a)}: ${APPEARANCE_NAMES[a]}`,
         race: 'HUMAN',
         sex,
         tone: toneOf(a),
@@ -88,7 +88,7 @@ export const RACE_HEADS = [
 export const ALL_HEADS = [...HUMAN_HEADS, ...RACE_HEADS];
 
 /**
- * Races a class look can target. "default" covers anything without its own entry —
+ * Races a class look can target. "default" covers anything without its own entry --
  * and a race with neither is deliberately left alone, so a class never breaks a race
  * the author didn't write for.
  */

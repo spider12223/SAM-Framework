@@ -1,0 +1,14 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "worntest:ring",
+  "name_identified": "ring",
+  "name_unidentified": "ring",
+  "description": "A test item.",
+  "category": "RING",
+  "slot": "EQUIPPABLE_IN_SLOT_RING",
+  "model_from_item": "RING_ADORNMENT",
+  "weight": 1,
+  "gold_value": 30,
+  "level": -1,
+  "while_worn": { "stats": { "STR": 3, "MAXHP": 20, "MAXMP": -5, "SPEED": 1.2 }, "effects": ["LEVITATING", "worntest:glow"], "immune": ["POISONED"] }
+}

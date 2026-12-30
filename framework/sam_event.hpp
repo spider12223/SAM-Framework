@@ -1,24 +1,7 @@
 // sam_event.hpp -- one event, fired once, to both script runtimes.
 //
-// WHY THIS EXISTS
-//
-// Every engine site that talks to a script used to say the same thing twice:
-//
-//     SAMLua::Event ev;
-//     ev.setName("player.on_x").i("a", 1).i("b", 2);
-//     SAMLua::dispatchEvent(ev);
-//
-//     SAMJs::Event jsev;
-//     jsev.setName("player.on_x").i("a", 1).i("b", 2);
-//     SAMJs::dispatchEvent(jsev);
-//
-// There are 79 of each, across 26 files. Two near-identical blocks per site is not just
-// noise -- it is the reason a new interception point costs an engine edit rather than a
-// line, and it is where a field gets added to one runtime and forgotten in the other.
-// Lua/JS divergence is this project's single most repeated bug.
-//
-// It also cost something at runtime. Both blocks built their payload unconditionally, so
-// every site allocated two events' worth of strings on every fire even with no mods loaded.
+// Every engine site that talks to a script goes through this, so a field cannot reach one
+// language and miss the other.
 //
 // THE SHAPE
 //

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "towntest",
+  "name": "Town Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "Travel to a map by name, exits a script makes, the exit event, map rules, peaceful creatures, and a save made in the town. Run: tools/run_mod_test.sh TownTest --floor 1 --reload 1500 --timeout 150"
+}

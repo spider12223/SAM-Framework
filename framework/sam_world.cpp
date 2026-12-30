@@ -1,5 +1,5 @@
 /*-------------------------------------------------------------------------------
-	S.A.M Framework — world queries, terrain and mechanisms. See sam_world.hpp.
+	S.A.M Framework -- world queries, terrain and mechanisms. See sam_world.hpp.
 -------------------------------------------------------------------------------*/
 
 #include "sam_world.hpp"
@@ -8,32 +8,28 @@
 #include <algorithm>   // std::min/std::max on the lightmap channels
 #include <cstring>     // strncmp (the fortress ambient check, copied from entityLight)
 
-#ifndef EDITOR
-#	include "main.hpp"        // map, MAPLAYERS, OBSTACLELAYER, swimmingtiles, lavatiles
-#	include "game.hpp"
-#	include "entity.hpp"
-#	include "collision.hpp"   // lineTrace, checkObstacle, hit
-#	include "paths.hpp"       // pathMapGrounded / pathMapFlying
-#	include "items.hpp"
-#	include "stat.hpp"
-#	include "net.hpp"
-#	include "player.hpp"     // players[] / isLocalPlayer
-#	include "sam_mp_entities.hpp"   // tileChanged: how an edit reaches every client, stock ones included
-#	include "sam_travel.hpp"        // currentMapName
-#	define SAM_WORLD_HAVE_BARONY 1
-#endif
+#include "main.hpp"        // map, MAPLAYERS, OBSTACLELAYER, swimmingtiles, lavatiles
+#include "game.hpp"
+#include "entity.hpp"
+#include "collision.hpp"   // lineTrace, checkObstacle, hit
+#include "paths.hpp"       // pathMapGrounded / pathMapFlying
+#include "items.hpp"
+#include "stat.hpp"
+#include "net.hpp"
+#include "player.hpp"     // players[] / isLocalPlayer
+#include "sam_mp_entities.hpp"   // tileChanged: how an edit reaches every client, stock ones included
+#include "sam_travel.hpp"        // currentMapName
 
 namespace
 {
 	const char* MOD = "WORLD";
 
-#ifdef SAM_WORLD_HAVE_BARONY
 	bool inBounds(int x, int y)
 	{
 		return ( x >= 0 && y >= 0 && x < (int)map.width && y < (int)map.height );
 	}
 
-	// The engine's own indexing, copied from maps.cpp:613/621 rather than re-derived:
+	// The engine's own indexing, copied from maps.cpp rather than re-derived:
 	//   layer + y*MAPLAYERS + x*MAPLAYERS*height
 	int tileAt(int layer, int x, int y)
 	{
@@ -65,8 +61,8 @@ namespace
 	}
 
 	// Set when a script edits the OBSTACLELAYER. The path maps are what connected() reads,
-	// and every place the ENGINE knocks a wall down (actwallbuster.cpp:65, the dig spell at
-	// castSpell.cpp:5414, actmagic.cpp:16003) calls generatePathMaps() straight afterwards.
+	// and every place the ENGINE knocks a wall down (actwallbuster.cpp, the dig spell at
+	// castSpell.cpp, actmagic.cpp) calls generatePathMaps() straight afterwards.
 	// setTile did not, so sam_tiles_connected -- advertised as the softlock check -- was
 	// answering from the map as it stood before the edit, which is precisely backwards.
 	//
@@ -84,7 +80,6 @@ namespace
 	// a late HELLO; a stock client gets the engine's own 'WALD' for a dug wall, the only edit
 	// it can understand. The one-packet 'SAMT' this file used to send reached nobody without
 	// S.A.M, and arrived in no particular order for anybody with it.
-#endif
 }
 
 // ---- terrain -----------------------------------------------------------------------
@@ -92,7 +87,6 @@ namespace
 SAMWorld::TileInfo SAMWorld::tile(int x, int y)
 {
 	TileInfo t;
-#ifdef SAM_WORLD_HAVE_BARONY
 	if ( !inBounds(x, y) ) { return t; }
 	t.valid = true;
 	t.wall    = tileAt(OBSTACLELAYER, x, y);
@@ -104,18 +98,11 @@ SAMWorld::TileInfo SAMWorld::tile(int x, int y)
 	t.water = tileFlag(swimmingtiles, t.floor);
 	t.lava  = tileFlag(lavatiles, t.floor);
 	t.walkable = ( !t.solid && t.floor != 0 && !t.lava );
-#else
-	(void)x; (void)y;
-#endif
 	return t;
 }
 
 bool SAMWorld::setTile(int x, int y, int layer, int tileId)
 {
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)x; (void)y; (void)layer; (void)tileId;
-	return false;
-#else
 	if ( !hostOnly("sam_set_tile") ) { return false; }
 	if ( !map.tiles || !inBounds(x, y) ) { return false; }
 	if ( layer < 0 || layer >= MAPLAYERS ) { return false; }
@@ -126,14 +113,10 @@ bool SAMWorld::setTile(int x, int y, int layer, int tileId)
 	if ( layer == OBSTACLELAYER ) { s_pathMapsDirty = true; }
 	SAMMpEntities::tileChanged(x, y, layer, tileId);   // host only inside; a no-op in singleplayer
 	return true;
-#endif
 }
 
 void SAMWorld::applyRemoteTile(int x, int y, int layer, int tileId)
 {
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)x; (void)y; (void)layer; (void)tileId;
-#else
 	// Every value is re-checked: it came off the wire, and map.tiles is a flat heap array.
 	if ( layer == SAMMpEntities::MAP_FLAG_LAYER ) { applyMapFlag(x, tileId != 0); return; }
 	if ( !map.tiles || !inBounds(x, y) ) { return; }
@@ -141,7 +124,6 @@ void SAMWorld::applyRemoteTile(int x, int y, int layer, int tileId)
 	if ( tileId < 0 || tileId >= (int)numtiles ) { return; }
 	map.tiles[layer + y * MAPLAYERS + x * MAPLAYERS * map.height] = tileId;
 	if ( layer == OBSTACLELAYER ) { s_pathMapsDirty = true; }
-#endif
 }
 
 namespace
@@ -150,36 +132,27 @@ namespace
 	// (main.hpp MFLAG_*). The index in this list crosses the wire: only ever add at the end.
 	struct MapRule { const char* name; int flag; int shift; };
 	const MapRule MAP_RULES[] = {
-#ifdef SAM_WORLD_HAVE_BARONY
 		{ "no_digging",    MAP_FLAG_GENBYTES3, 24 },
 		{ "no_teleport",   MAP_FLAG_GENBYTES3, 16 },
 		{ "no_levitation", MAP_FLAG_GENBYTES3, 8 },
 		{ "no_opening",    MAP_FLAG_GENBYTES4, 24 },
 		{ "no_messages",   MAP_FLAG_GENBYTES4, 16 },
 		{ "no_hunger",     MAP_FLAG_GENBYTES4, 8 },
-#else
-		{ "", 0, 0 },
-#endif
 	};
 	constexpr int NUM_MAP_RULES = (int)(sizeof(MAP_RULES) / sizeof(MAP_RULES[0]));
 }
 
 void SAMWorld::applyMapFlag(int index, bool on)
 {
-#ifdef SAM_WORLD_HAVE_BARONY
 	if ( index < 0 || index >= NUM_MAP_RULES ) { return; }
 	const unsigned byte = 0xFFu << MAP_RULES[index].shift;
 	unsigned flags = (unsigned)map.flags[MAP_RULES[index].flag] & ~byte;
 	if ( on ) { flags |= 1u << MAP_RULES[index].shift; }
 	map.flags[MAP_RULES[index].flag] = (int)flags;
-#else
-	(void)index; (void)on;
-#endif
 }
 
 bool SAMWorld::setMapFlag(const std::string& name, bool on)
 {
-#ifdef SAM_WORLD_HAVE_BARONY
 	for ( int i = 0; i < NUM_MAP_RULES; ++i )
 	{
 		if ( name != MAP_RULES[i].name ) { continue; }
@@ -187,17 +160,12 @@ bool SAMWorld::setMapFlag(const std::string& name, bool on)
 		SAMMpEntities::tileChanged(i, 0, SAMMpEntities::MAP_FLAG_LAYER, on ? 1 : 0);
 		return true;
 	}
-#else
-	(void)name; (void)on;
-#endif
 	return false;
 }
 
 void SAMWorld::markPathMapsDirty()
 {
-#ifdef SAM_WORLD_HAVE_BARONY
 	s_pathMapsDirty = true;
-#endif
 }
 
 bool SAMWorld::spawnable(int x, int y)
@@ -212,10 +180,6 @@ bool SAMWorld::lineOfSight(double x1, double y1, double x2, double y2,
 	bool blockedByEntities, int& blockedX, int& blockedY)
 {
 	blockedX = -1; blockedY = -1;
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)x1; (void)y1; (void)x2; (void)y2; (void)blockedByEntities;
-	return false;
-#else
 	// lineTrace works in world pixels and takes an angle + a maximum range, so convert.
 	const real_t px1 = x1 * 16.0 + 8.0, py1 = y1 * 16.0 + 8.0;
 	const real_t px2 = x2 * 16.0 + 8.0, py2 = y2 * 16.0 + 8.0;
@@ -253,15 +217,10 @@ bool SAMWorld::lineOfSight(double x1, double y1, double x2, double y2,
 	}
 	hit = savedHit;
 	return clear;
-#endif
 }
 
-bool SAMWorld::connected(int x1, int y1, int x2, int y2, bool flying)
+bool SAMWorld::connected(int x1, int y1, int x2, int y2, bool flying, bool barred)
 {
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)x1; (void)y1; (void)x2; (void)y2; (void)flying;
-	return false;
-#else
 	if ( !inBounds(x1, y1) || !inBounds(x2, y2) ) { return false; }
 	// Answer against the map as it is NOW, not as it was before the script edited it.
 	if ( s_pathMapsDirty ) { generatePathMaps(); s_pathMapsDirty = false; }
@@ -272,24 +231,49 @@ bool SAMWorld::connected(int x1, int y1, int x2, int y2, bool flying)
 	// and far cheaper than generating a path just to throw it away.
 	const int a = pmap[y1 + x1 * map.height];
 	const int b = pmap[y2 + x2 * map.height];
-	return ( a != 0 && a == b );
-#endif
+	if ( a == 0 || a != b || !barred ) { return ( a != 0 && a == b ); }
+	// The path maps know the terrain only. What a player cannot get past stands in it: a shut gate
+	// and a locked iron door (a wooden door can always be broken down).
+	std::vector<char> seen(map.width * map.height, 0);
+	for ( node_t* node = map.entities ? map.entities->first : nullptr; node; node = node->next )
+	{
+		const Entity* e = (Entity*)node->element;
+		const int x = (int)(e->x / 16), y = (int)(e->y / 16);
+		if ( !e->flags[PASSABLE] && inBounds(x, y) && (e->behavior == &actGate || (e->behavior == &actIronDoor && e->doorLocked)) )
+		{
+			seen[y + x * map.height] = 1;
+		}
+	}
+	const int goal = y2 + x2 * map.height;
+	if ( seen[y1 + x1 * map.height] || seen[goal] ) { return false; }
+	std::vector<int> open{ (int)(y1 + x1 * map.height) };
+	seen[open[0]] = 1;
+	for ( std::size_t at = 0; at < open.size(); ++at )
+	{
+		if ( open[at] == goal ) { return true; }
+		const int x = open[at] / map.height, y = open[at] % map.height;
+		static const int STEP[4][2] = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } };
+		for ( const auto& s : STEP )
+		{
+			const int nx = x + s[0], ny = y + s[1];
+			if ( !inBounds(nx, ny) || pmap[ny + nx * map.height] != a || seen[ny + nx * map.height] ) { continue; }
+			seen[ny + nx * map.height] = 1;
+			open.push_back(ny + nx * map.height);
+		}
+	}
+	return false;
 }
 
 int SAMWorld::lightAt(int x, int y, int player)
 {
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)x; (void)y; (void)player;
-	return 0;
-#else
 	// WHICH LIGHTMAP. There are MAXPLAYERS + 1 of them and slot 0 is not a spare -- it is the
-	// SHARED one. light.cpp:117 fans an unowned light (a wall torch, a lit room) into every
+	// SHARED one. light.cpp fans an unowned light (a wall torch, a lit room) into every
 	// slot including 0, while a light that belongs to a player goes only into that player's.
 	// So slot 0 is "light that is there for everyone", and slots 1..MAXPLAYERS are what each
 	// camera actually renders, including that player's own glow.
 	//
 	// The one a script wants is slot 0, because that is the one the GAME asks: Entity::entityLight
-	// reads lightmaps[0] (entity.cpp:574), entityLightAfterReductions builds on it, and
+	// reads lightmaps[0] (entity.cpp), entityLightAfterReductions builds on it, and
 	// actmonster.cpp calls that to decide whether a monster can see you. Reading a camera's
 	// lightmap instead would answer a different question -- how bright the tile LOOKS to that
 	// player -- and a stealth mod built on it would disagree with the AI it is trying to beat.
@@ -302,7 +286,7 @@ int SAMWorld::lightAt(int x, int y, int player)
 	const size_t idx = (size_t)(y + x * map.height);
 	if ( idx >= lm.size() ) { return 0; }
 
-	// Same arithmetic as Entity::entityLight (entity.cpp:568), deliberately duplicated rather
+	// Same arithmetic as Entity::entityLight (entity.cpp), deliberately duplicated rather
 	// than approximated: the whole value of this function is that the number it returns is the
 	// number the monster AI thresholds on. Averaging the channels or taking the brightest would
 	// both be defensible and both would be wrong here.
@@ -325,7 +309,6 @@ int SAMWorld::lightAt(int x, int y, int player)
 	if ( out < 0 ) { out = 0; }
 	if ( out > 255 ) { out = 255; }
 	return out;
-#endif
 }
 
 // ---- finding things -----------------------------------------------------------------
@@ -334,15 +317,35 @@ int SAMWorld::lightAt(int x, int y, int player)
 // drift apart. "gib" and "other" are words sam_get_entity_type PRODUCES, so a script that reads a
 // kind and searches for more of it can pass them straight back.
 static const char* const SAM_FIND_KINDS[] = {
-	"any", "door", "chest", "fountain", "sink", "switch", "gate", "ladder", "portal",
+	"any", "door", "iron_door", "chest", "fountain", "sink", "switch", "gate", "ladder", "portal",
 	"item", "gold", "boulder", "monster", "player", "gib", "other",
 };
+
+const char* SAMWorld::kindOf(const Entity* e)
+{
+	if ( !e ) { return "other"; }
+	if ( e->behavior == &actPlayer )   { return "player"; }
+	if ( e->behavior == &actMonster )  { return "monster"; }
+	if ( e->behavior == &actItem )     { return "item"; }
+	if ( e->behavior == &actGoldBag )  { return "gold"; }
+	if ( e->behavior == &actDoor )     { return "door"; }
+	if ( e->behavior == &actIronDoor ) { return "iron_door"; }
+	if ( e->behavior == &actChest )    { return "chest"; }
+	if ( e->behavior == &actLadder )   { return "ladder"; }
+	if ( e->behavior == &actPortal || e->behavior == &actCustomPortal || SAMTravel::isStoryPortal(e) ) { return "portal"; }
+	if ( e->behavior == &actGate )     { return "gate"; }
+	if ( e->behavior == &actSwitch )   { return "switch"; }
+	if ( e->behavior == &actFountain ) { return "fountain"; }
+	if ( e->behavior == &actSink )     { return "sink"; }
+	if ( e->behavior == &actBoulder )  { return "boulder"; }
+	if ( e->behavior == &actGib )      { return "gib"; }
+	return "other";
+}
 
 std::vector<uint32_t> SAMWorld::findEntities(int x, int y, double radiusTiles,
 	const std::string& kind)
 {
 	std::vector<uint32_t> out;
-#ifdef SAM_WORLD_HAVE_BARONY
 	// CHECKED FIRST, above the map guard and above the loop, and reported ONCE PER DISTINCT WORD.
 	//
 	// This lived at the bottom of the loop behind a function-local `static bool`, which is
@@ -383,33 +386,7 @@ std::vector<uint32_t> SAMWorld::findEntities(int x, int y, double radiusTiles,
 		Entity* e = (Entity*)node->element;
 		if ( !e ) { continue; }
 
-		bool match = false;
-		if      ( kind == "any" )      { match = true; }
-		else if ( kind == "door" )     { match = ( e->behavior == &actDoor ); }
-		else if ( kind == "chest" )    { match = ( e->behavior == &actChest ); }
-		else if ( kind == "fountain" ) { match = ( e->behavior == &actFountain ); }
-		else if ( kind == "sink" )     { match = ( e->behavior == &actSink ); }
-		else if ( kind == "switch" )   { match = ( e->behavior == &actSwitch ); }
-		else if ( kind == "gate" )     { match = ( e->behavior == &actGate ); }
-		else if ( kind == "ladder" )   { match = ( e->behavior == &actLadder ); }
-		else if ( kind == "portal" )   { match = ( e->behavior == &actPortal || e->behavior == &actCustomPortal || SAMTravel::isStoryPortal(e) ); }
-		else if ( kind == "item" )     { match = ( e->behavior == &actItem ); }
-		else if ( kind == "gold" )     { match = ( e->behavior == &actGoldBag ); }
-		else if ( kind == "boulder" )  { match = ( e->behavior == &actBoulder ); }
-		else if ( kind == "monster" )  { match = ( e->behavior == &actMonster ); }
-		else if ( kind == "player" )   { match = ( e->behavior == &actPlayer ); }
-		else if ( kind == "gib" )      { match = ( e->behavior == &actGib ); }
-		else if ( kind == "other" )
-		{
-			match = !( e->behavior == &actPlayer || e->behavior == &actMonster
-				|| e->behavior == &actItem || e->behavior == &actDoor || e->behavior == &actChest
-				|| e->behavior == &actLadder || e->behavior == &actPortal || e->behavior == &actGate
-				|| e->behavior == &actSwitch || e->behavior == &actFountain || e->behavior == &actSink
-				|| e->behavior == &actBoulder || e->behavior == &actGib || e->behavior == &actGoldBag );
-		}
-		// No unknown-kind arm here any more: the word was checked against SAM_FIND_KINDS before
-		// the loop started, so anything reaching this point is one of them.
-		if ( !match ) { continue; }
+		if ( kind != "any" && kind != kindOf(e) ) { continue; }
 
 		// Only an entity a uid can name. 0 and the negatives are shared engine markers: -2 is
 		// every entity a CLIENT made for itself, -3 every torch flame, particle and gib. Written
@@ -428,19 +405,12 @@ std::vector<uint32_t> SAMWorld::findEntities(int x, int y, double radiusTiles,
 		out.push_back((uint32_t)samUid);
 		if ( out.size() >= 64 ) { break; }   // same spirit as the 32 cap on nearby_entities
 	}
-#else
-	(void)x; (void)y; (void)radiusTiles; (void)kind;
-#endif
 	return out;
 }
 
 bool SAMWorld::containerItems(uint32_t uid, std::vector<ItemInfo>& out)
 {
 	out.clear();
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)uid;
-	return false;
-#else
 	// A client has no authoritative inventory for anything but itself, so without this it
 	// returned SUCCESS with an empty list -- indistinguishable from a genuinely empty chest,
 	// which is the worst possible answer.
@@ -476,63 +446,43 @@ bool SAMWorld::containerItems(uint32_t uid, std::vector<ItemInfo>& out)
 		out.push_back(i);
 	}
 	return true;
-#endif
 }
 
 // ---- mechanisms ---------------------------------------------------------------------
 
 bool SAMWorld::setDoor(uint32_t uid, bool open)
 {
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)uid; (void)open;
-	return false;
-#else
 	if ( !hostOnly("sam_set_door") ) { return false; }
 	Entity* e = resolve(uid);
-	if ( !e || e->behavior != &actDoor ) { return false; }
+	if ( !e || (e->behavior != &actDoor && e->behavior != &actIronDoor) ) { return false; }
 	e->doorStatus = open ? 1 : 0;
 	// Doors are replicated by their own act function reading doorStatus, so nothing extra
 	// to send; but wake the timer so the swing animation plays instead of snapping.
 	e->doorTimer = 0;
 	return true;
-#endif
 }
 
 bool SAMWorld::setDoorLocked(uint32_t uid, bool locked)
 {
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)uid; (void)locked;
-	return false;
-#else
 	if ( !hostOnly("sam_set_door_locked") ) { return false; }
 	Entity* e = resolve(uid);
-	if ( !e || e->behavior != &actDoor ) { return false; }
+	if ( !e || (e->behavior != &actDoor && e->behavior != &actIronDoor) ) { return false; }
 	e->doorLocked = locked ? 1 : 0;
 	return true;
-#endif
 }
 
 bool SAMWorld::powerEntity(uint32_t uid, bool on)
 {
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)uid; (void)on;
-	return false;
-#else
 	if ( !hostOnly("sam_power_entity") ) { return false; }
 	Entity* e = resolve(uid);
 	if ( !e ) { return false; }
 	if ( on ) { e->mechanismPowerOn(); }
 	else      { e->mechanismPowerOff(); }
 	return true;
-#endif
 }
 
 bool SAMWorld::toggleSwitch(uint32_t uid)
 {
-#ifndef SAM_WORLD_HAVE_BARONY
-	(void)uid;
-	return false;
-#else
 	if ( !hostOnly("sam_toggle_switch") ) { return false; }
 	Entity* e = resolve(uid);
 	if ( !e ) { return false; }
@@ -547,7 +497,6 @@ bool SAMWorld::toggleSwitch(uint32_t uid)
 	}
 	e->toggleSwitch();
 	return true;
-#endif
 }
 
 // ---- level context ------------------------------------------------------------------
@@ -555,7 +504,6 @@ bool SAMWorld::toggleSwitch(uint32_t uid)
 SAMWorld::LevelInfo SAMWorld::level()
 {
 	LevelInfo l;
-#ifdef SAM_WORLD_HAVE_BARONY
 	l.floor = currentlevel;
 	l.name = map.name;
 	l.author = map.author;
@@ -567,6 +515,5 @@ SAMWorld::LevelInfo SAMWorld::level()
 	l.noTeleport   = ( MFLAG_DISABLETELEPORT != 0 );
 	l.noLevitation = ( MFLAG_DISABLELEVITATION != 0 );
 	l.map = SAMTravel::currentMapName();
-#endif
 	return l;
 }

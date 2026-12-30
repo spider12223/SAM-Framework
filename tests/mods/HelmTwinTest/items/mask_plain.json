@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:mask_plain",
+  "name_identified": "plain mask",
+  "name_unidentified": "plain mask",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_MASK",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model": "models/helmtwin/mask_b.vox"
+}

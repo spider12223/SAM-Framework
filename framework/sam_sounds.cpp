@@ -1,5 +1,5 @@
 /*-------------------------------------------------------------------------------
-	S.A.M Framework — custom sound effects, and replacing the game's own.
+	S.A.M Framework -- custom sound effects, and replacing the game's own.
 	See sam_sounds.hpp for what a modder does and the IRON no-op rule.
 -------------------------------------------------------------------------------*/
 
@@ -19,22 +19,17 @@
 #include <sstream>
 #include <vector>
 
-// Engine build: the FMOD sound globals, entities and items. In a standalone build these headers
-// are absent and everything that touches the engine compiles to a stub.
-#if defined(__has_include) && __has_include("main.hpp")
-#	define SAM_SOUNDS_HAVE_BARONY 1
-#	include "main.hpp"                  // Config (USE_FMOD), physfs.h
-#	include "engine/audio/sound.hpp"    // sounds, numsounds, fmod_system, the channel groups
-#	include "entity.hpp"
-#	include "stat.hpp"
-#	include "items.hpp"
-#	include "sam_items.hpp"
-#	include "game.hpp"
-#	include "net.hpp"
-#	include "player.hpp"                // players[]->isLocalPlayer(): who hears a sound here
-#	include "sam_net.hpp"               // the ordered channel a mod sound's name rides to a client
-#	include "fmod_errors.h"
-#endif
+#include "main.hpp"                  // Config (USE_FMOD), physfs.h
+#include "engine/audio/sound.hpp"    // sounds, numsounds, fmod_system, the channel groups
+#include "entity.hpp"
+#include "stat.hpp"
+#include "items.hpp"
+#include "sam_items.hpp"
+#include "game.hpp"
+#include "net.hpp"
+#include "player.hpp"                // players[]->isLocalPlayer(): who hears a sound here
+#include "sam_net.hpp"               // the ordered channel a mod sound's name rides to a client
+#include "fmod_errors.h"
 
 using nlohmann::json;
 static const char* MOD = "SOUNDS";
@@ -156,17 +151,14 @@ namespace
 	std::vector<std::string> s_vanillaNames;          // index -> file name without extension
 	std::map<std::string, std::vector<int>> s_byStem; // lower name  -> indices
 	std::map<std::string, std::vector<int>> s_byGroup;// lower group -> indices
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	Uint32 s_baseNumsounds = 0;                       // the vanilla numsounds, captured once
 	bool s_haveBase = false;
-#endif
 
 	// The game's sound list, read the way the engine reads it, so an index here is the index
 	// the engine plays.
 	void loadVanillaNames()
 	{
 		s_vanillaNames.clear(); s_byStem.clear(); s_byGroup.clear();
-#ifdef SAM_SOUNDS_HAVE_BARONY
 		const char* realDir = PHYSFS_getRealDir("sound/sounds.txt");
 		if ( !realDir )
 		{
@@ -193,7 +185,6 @@ namespace
 			}
 			++idx;
 		}
-#endif
 	}
 
 	std::string labelFor(const StagedSound& s)
@@ -250,12 +241,8 @@ std::string SAMSounds::vanillaNameAt(int index)
 
 int SAMSounds::vanillaCount()
 {
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	if ( !s_vanillaNames.empty() ) { return (int)s_vanillaNames.size(); }
 	return s_haveBase ? (int)s_baseNumsounds : (int)numsounds;
-#else
-	return (int)s_vanillaNames.size();
-#endif
 }
 
 namespace
@@ -482,7 +469,6 @@ std::uint16_t SAMSounds::route(std::uint16_t snd, std::uint8_t* vol)
 			if ( pick >= 0 ) { play = pick; }
 		}
 	}
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	if ( vol && play >= (int)s_baseNumsounds )
 	{
 		const size_t k = (size_t)(play - (int)s_baseNumsounds);
@@ -494,15 +480,11 @@ std::uint16_t SAMSounds::route(std::uint16_t snd, std::uint8_t* vol)
 			*vol = (std::uint8_t)std::max(0L, std::min(255L, v));
 		}
 	}
-#else
-	(void)vol;
-#endif
 	return (std::uint16_t)play;
 }
 
 std::uint16_t SAMSounds::routeForEntity(const Entity* e, std::uint16_t snd)
 {
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	if ( !s_anyEntityRouting || !e ) { return snd; }
 	Entity* ent = const_cast<Entity*>(e);
 	Stat* st = ent->getStats();
@@ -535,15 +517,11 @@ std::uint16_t SAMSounds::routeForEntity(const Entity* e, std::uint16_t snd)
 			if ( pick >= 0 ) { return (std::uint16_t)pick; }
 		}
 	}
-#else
-	(void)e;
-#endif
 	return snd;
 }
 
 int SAMSounds::stopById(const std::string& id)
 {
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	const int e = entryForId(id, std::string());
 	if ( e < 0 || !sounds ) { return 0; }
 	std::vector<FMOD::Sound*> mine;
@@ -573,10 +551,6 @@ int SAMSounds::stopById(const std::string& id)
 		for ( FMOD::Channel* c : hits ) { c->stop(); ++stopped; }
 	}
 	return stopped;
-#else
-	(void)id;
-	return 0;
-#endif
 }
 
 // ---- multiplayer ------------------------------------------------------------------------------
@@ -589,7 +563,6 @@ int SAMSounds::stopById(const std::string& id)
 //   (SoundFirst+2 is sam_music's forced track.)
 // And, for a client that has not said hello, the vanilla SNDP / SNDG packet with a tail after its
 // fixed bytes: 'S' 'A' 'M', one length byte, then the id (at most TAIL_ID_MAX bytes).
-#ifdef SAM_SOUNDS_HAVE_BARONY
 namespace
 {
 	constexpr std::uint8_t OP_PLAY = SAMNet::Op::SoundFirst + 0;
@@ -705,26 +678,19 @@ namespace
 	};
 	SoundOps s_soundOps;
 }
-#endif
 
 std::string SAMSounds::idForEngineIndex(int index)
 {
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	if ( s_entryForSlot.empty() || !s_haveBase || index < (int)s_baseNumsounds ) { return std::string(); }
 	const size_t k = (size_t)(index - (int)s_baseNumsounds);
 	if ( k >= s_entryForSlot.size() ) { return std::string(); }
 	const int e = s_entryForSlot[k];
 	if ( e < 0 || e >= (int)s_entries.size() ) { return std::string(); }
 	return s_entries[e].id;
-#else
-	(void)index;
-	return std::string();
-#endif
 }
 
 bool SAMSounds::broadcastPos(double x, double y, int played, int vanilla, std::uint8_t vol)
 {
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	if ( multiplayer != SERVER || vol == 0 ) { return false; }
 	const std::string id = idForEngineIndex(played);
 	if ( id.empty() && vanilla < 0 ) { return false; }   // a plain vanilla sound: the engine's packet
@@ -734,15 +700,10 @@ bool SAMSounds::broadcastPos(double x, double y, int played, int vanilla, std::u
 		sendSoundTo(c, true, x, y, played, vanilla, (Uint8)vol, id);
 	}
 	return true;
-#else
-	(void)x; (void)y; (void)played; (void)vanilla; (void)vol;
-	return false;
-#endif
 }
 
 void SAMSounds::playForEveryone(int snd, std::uint8_t vol)
 {
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	if ( snd < 0 || (Uint32)snd >= numsounds ) { return; }
 	// Once here if anybody here is playing. Every local player shares this machine's speakers, so
 	// playing it per local player (what a loop over playSoundPlayer did) stacked it in splitscreen.
@@ -760,14 +721,10 @@ void SAMSounds::playForEveryone(int snd, std::uint8_t vol)
 		// A vanilla sound goes as exactly the SNDG playSoundPlayer sends; a mod's by name.
 		sendSoundTo(c, false, 0.0, 0.0, snd, -1, (Uint8)vol, id);
 	}
-#else
-	(void)snd; (void)vol;
-#endif
 }
 
 bool SAMSounds::playNetTail(bool positional)
 {
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	if ( !net_packet ) { return false; }
 	const int at = positional ? SNDP_FIXED : SNDG_FIXED;
 	if ( net_packet->len < at + 5 ) { return false; }
@@ -791,15 +748,10 @@ bool SAMSounds::playNetTail(bool positional)
 		else { playSound((Uint16)idx, vol); }
 	}
 	return true;
-#else
-	(void)positional;
-	return false;
-#endif
 }
 
 void SAMSounds::broadcastStop(const std::string& id)
 {
-#ifdef SAM_SOUNDS_HAVE_BARONY
 	if ( multiplayer != SERVER || id.empty() || id.size() > 200 ) { return; }
 	for ( int c = 1; c < MAXPLAYERS; ++c )
 	{
@@ -827,16 +779,10 @@ void SAMSounds::broadcastStop(const std::string& id)
 		net_packet->address.port = net_clients[c - 1].port;
 		sendPacketSafe(net_sock, -1, net_packet, c - 1);
 	}
-#else
-	(void)id;
-#endif
 }
 
 int SAMSounds::appendSounds()
 {
-#ifndef SAM_SOUNDS_HAVE_BARONY
-	return 0;
-#else
 	// Capture the vanilla base the first time we ever append, so a mod reload (which re-stages)
 	// resets the engine table to base instead of accumulating.
 	if ( !s_haveBase ) { s_baseNumsounds = numsounds; s_haveBase = true; }
@@ -1017,5 +963,4 @@ int SAMSounds::appendSounds()
 		+ " vanilla replacement(s), " + std::to_string(maps) + " monster/item sound map(s); numsounds "
 		+ std::to_string(oldCount) + " -> " + std::to_string(numsounds) + ".");
 	return (int)total;
-#endif
 }

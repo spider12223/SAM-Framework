@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "followertestjs",
+  "name": "Follower Test JS",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.4.0",
+  "description": "Companion to FollowerTest: answers its \"followertest:ask_js\" hook by calling the JavaScript sam_make_follower, so both runtimes run the same scenario against the same game. Run together: tools/run_mod_test.sh FollowerTest,FollowerTestJS."
+}

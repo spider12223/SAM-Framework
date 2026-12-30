@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "quickwins:skelkin",
+  "name": "Skelkin",
+  "host_body": "skeleton",
+  "description": "Skeleton-bodied; recruits rats and spiders by pressing Use. A skeleton body recruits only ghouls in vanilla, so a rat can be recruited ONLY through the recruits list: this race exercises the new makeFollower check.",
+  "recruits": [
+    "rat",
+    "spider",
+    "goblin",
+    "shopkeeper",
+    "minotaur"
+  ],
+  "enemies": [
+    "goblin"
+  ]
+}

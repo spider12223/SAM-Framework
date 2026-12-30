@@ -23,7 +23,7 @@
 #include <map>
 
 struct SAMModManifest;  // from sam_workshop.hpp (full type only needed in the .cpp)
-class Stat;             // Barony stat.hpp — forward declared so this header stays light
+class Stat;             // Barony stat.hpp -- forward declared so this header stays light
 
 // Custom class ids occupy [1000, ...). Chosen well above NUMCLASSES (26).
 static const int SAM_CLASS_ID_BASE = 1000;
@@ -55,7 +55,7 @@ struct SAMClassDef
 	// Attribute / HP / MP deltas (added on top of the race base). intel == INT.
 	int str = 0, dex = 0, con = 0, intel = 0, per = 0, chr = 0, hp = 0, mp = 0;
 
-	// Per-level growth row — Barony's ClassBaseGrowths (HP, MP, HP regen, MP regen).
+	// Per-level growth row -- Barony's ClassBaseGrowths (HP, MP, HP regen, MP regen).
 	// The engine's table is indexed by class id, so custom ids fell out of bounds and
 	// every custom class silently shared the engine's "default" row {3,3,3,3}. These
 	// default to that same row, so omitting the JSON "growth" block leaves an existing
@@ -64,24 +64,24 @@ struct SAMClassDef
 
 	// Optional "mp_regen" block, applied on top of Barony's computed mana-regen rate
 	// (in MP per minute; the engine then converts it to ticks-between-MP).
-	//   base         — flat add
-	//   statScaling  — stat name ("INT") -> MP/min per point. NOTE: the engine's own
+	//   base         -- flat add
+	//   statScaling  -- stat name ("INT") -> MP/min per point. NOTE: the engine's own
 	//                  table pins INT at 0.0 and skips any stat scored 0.0, so vanilla
 	//                  INT contributes NOTHING to mana regen. This is how a class makes
 	//                  INT (or any stat) actually drive regen.
-	//   multiplier   — final scale, applied last
+	//   multiplier   -- final scale, applied last
 	// hasMpRegen stays false when the block is absent, so the vanilla result is untouched.
 	bool hasMpRegen = false;
 	double mpRegenBase = 0.0;
 	double mpRegenMultiplier = 1.0;
 	std::map<std::string, double> mpRegenStatScaling;
 
-	// Optional "appearance" block — a look forced on every player of this class.
+	// Optional "appearance" block -- a look forced on every player of this class.
 	//   appearanceHeads : race name -> head model id ("ns:model", or a vanilla head
 	//                     name). The key "default" covers any race with no entry.
 	//   appearanceHeadIdx : the same map resolved to engine model indices by
 	//                     resolveAppearance(). -1 means unresolved/unknown.
-	//   surviveShapeshift : keep the look while polymorphed/shapeshifted. Default false —
+	//   surviveShapeshift : keep the look while polymorphed/shapeshifted. Default false --
 	//                     a class look that survives polymorph reads as a bug.
 	// Only the HEAD is covered: it is the one limb the engine assigns unconditionally
 	// every frame. Torso/arms/legs are only assigned when that armour slot is EMPTY, so
@@ -102,15 +102,15 @@ struct SAMClassDef
 	std::map<std::string, int> skills;          // "PRO_X" -> 0..100
 	std::vector<SAMStartingItem> startingItems;
 	std::vector<std::string> startingSpells;    // "SPELL_X"
-	std::vector<std::string> strongRolls;       // stat names ("STR"...) — sugar for weight 6
-	std::vector<std::string> weakRolls;         // stat names           — sugar for weight 1
+	std::vector<std::string> strongRolls;       // stat names ("STR"...) -- sugar for weight 6
+	std::vector<std::string> weakRolls;         // stat names           -- sugar for weight 1
 	// Explicit per-attribute level-up growth WEIGHT ("STR"->n). The engine picks 3 stats to
 	// raise each level by weighted random; vanilla weights are graduated (1..6, 2=neutral),
 	// so this exposes the full range instead of just strong/weak. Overrides strong/weak.
 	std::map<std::string, int> statGrowthWeights;
 	int gold = 0;
 
-	// Optional "blood_diet": true — this class sustains on blood, not food (like the vanilla
+	// Optional "blood_diet": true -- this class sustains on blood, not food (like the vanilla
 	// Accursed). Read by playerRequiresBloodToSustain via SAMClasses::requiresBloodDiet().
 	bool bloodDiet = false;
 
@@ -133,7 +133,7 @@ struct SAMClassDef
 	//                   file actually exists on disk; empty otherwise, in which
 	//                   case the carousel falls back to the placeholder icon.
 	// The carousel loads it lazily by path through Barony's UI Image system
-	// (Image::get -> IMG_Load), so no entry in the sprites[] array is needed —
+	// (Image::get -> IMG_Load), so no entry in the sprites[] array is needed --
 	// UI icons are path-based, not sprite-index-based.
 	std::string portrait;
 	std::string portraitPath;
@@ -233,7 +233,7 @@ public:
 
 	// --- application into the running game (defined only in the game build) ---
 	// Apply attribute/skill deltas to a Stat (called from initClassStats). Does
-	// NOT clamp — the caller's unconditional clamp block still runs afterwards.
+	// NOT clamp -- the caller's unconditional clamp block still runs afterwards.
 	static void applyStats(int classnum, Stat* myStats);
 	// v0.7.0 F5: apply any sam_patch_class stat overrides (absolute) + sam_add_class_passive
 	// effects. Called from initClassStats after all deltas, before the HP/MP clamp.
@@ -253,12 +253,12 @@ public:
 
 	// The head model index this class forces for `playerRace`, or -1 to leave the
 	// player's own head alone. Resolution is races[race] -> races["default"] -> -1, so a
-	// class never imposes a look on a race its author didn't write for — that's what
+	// class never imposes a look on a race its author didn't write for -- that's what
 	// keeps custom classes playable on every race.
 	static int headSpriteFor(int classnum, int playerRace);
 
 	// The whole-body model index this class forces (drawn as my->sprite with every limb
-	// hidden), or -1 if the class has no body override. Race-independent — a jet is a jet
+	// hidden), or -1 if the class has no body override. Race-independent -- a jet is a jet
 	// on any race. Read every frame by actPlayer / the first-person HUD.
 	static int bodyModelFor(int classnum);
 
@@ -270,7 +270,7 @@ public:
 
 	// Is `sprite` a head this framework registered? Barony's Entity::isPlayerHeadSprite
 	// is a hardcoded switch over vanilla indices, and a custom head answers false there
-	// — which breaks the client's player-entity binding. This backs the patch widening it.
+	// -- which breaks the client's player-entity binding. This backs the patch widening it.
 	static bool isCustomHeadSprite(int sprite);
 	static void applyPassives(int classnum, Stat* myStats);
 	// Grant starting items (called from initClass items chain).

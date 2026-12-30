@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "rootsway",
+  "name": "Root Sway Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.9.1",
+  "description": "Self-verifying test for an extra limb's \"root\" (that end of the model on the turning point) and for \"sway\": \"side\" swinging the far end left and right about it, for a limb that hangs, stands up or sticks out behind. Run unattended: tools/run_mod_test.sh RootSwayTest --race rootsway:rooted --class rogue.",
+  "dependencies": [],
+  "classes": [],
+  "items": [],
+  "races": [
+    "races/rooted.json"
+  ]
+}

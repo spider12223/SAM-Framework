@@ -1,0 +1,24 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "zzremap",
+  "name": "Remap Test B (the one that must survive)",
+  "author": "SAMBOSA",
+  "version": "2.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "A save made with both mods, continued without Remap Test A, then with it again. Three runs, in this order: run_mod_test.sh RemapTestA,RemapTestB --class aaremap:squire --race aaremap:beast; run_mod_test.sh RemapTestB --continue; run_mod_test.sh RemapTestA,RemapTestB --continue",
+  "classes": [
+    "classes/squire.json"
+  ],
+  "races": [
+    "races/beast.json"
+  ],
+  "items": [
+    "items/proof_blade.json"
+  ],
+  "spells": [
+    "spells/bolt.json"
+  ],
+  "effects": [
+    "effects/mark.json"
+  ]
+}

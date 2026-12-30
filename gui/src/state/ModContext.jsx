@@ -34,7 +34,7 @@ function init(base) {
       ...base,
       ...saved,
       meta: { ...base.meta, ...(saved.meta ?? {}) },
-      editing: null,   // transient — never restore mid-edit handoff
+      editing: null,   // transient -- never restore mid-edit handoff
       baseline: null,  // diff resets on reload
     };
   } catch {
@@ -94,7 +94,7 @@ function persist(state) {
       /* try a smaller asset share */
     }
   }
-  /* give up quietly — export/Test-in-Barony is still the durable output */
+  /* give up quietly -- export/Test-in-Barony is still the durable output */
 }
 
 export function ModProvider({ children }) {

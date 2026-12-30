@@ -1,0 +1,14 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "addonstest:blade_plain",
+  "name_identified": "blade_plain",
+  "name_unidentified": "blade_plain",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "model_from_item": "STEEL_SWORD",
+  "weapon_skill": "sword",
+  "attributes": { "ATK": 3 },
+  "weight": 5,
+  "gold_value": 10,
+  "level": -1
+}

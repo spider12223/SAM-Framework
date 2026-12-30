@@ -1,14 +1,14 @@
 /*
  * Barony's ten equipment slots, and which vanilla items belong in each.
  *
- * Starting items serialize with `equip: true` to send an item to its NATURAL slot — the
+ * Starting items serialize with `equip: true` to send an item to its NATURAL slot -- the
  * engine decides the slot from the item type (a helmet always goes on the head), so the
  * paperdoll only ever offers a slot items that actually fit it. Classification is by name
  * pattern, verified against all 524 vanilla ItemTypes: 224 map to a slot, the rest are
  * backpack-only (potions, scrolls, food, gems, thrown, tools, spellbooks, quivers, keys).
  *
  * Custom items ("namespace:item") carry no name pattern, so they're allowed in any slot and
- * in the backpack — the modder knows what their own item is.
+ * in the backpack -- the modder knows what their own item is.
  */
 
 /** Paperdoll slots in Barony's inventory-screen arrangement: two side columns flanking the
@@ -37,7 +37,7 @@ export function equipSlotOf(type) {
   const t = String(type || '');
   if (t.includes(':')) return null;                                  // custom item: no fixed slot
   // Magic / consumable categories are never paperdoll ARMOUR, even when their NAME contains an
-  // armour word — SPELLBOOK_FLAME_CLOAK is a spellbook, not a cloak (a tester caught it in the
+  // armour word -- SPELLBOOK_FLAME_CLOAK is a spellbook, not a cloak (a tester caught it in the
   // cloak slot). Route them to the backpack instead of matching an armour keyword below.
   if (/^SPELLBOOK_|^SCROLL_|^TOME_/.test(t)) return null;
   if (/^MAGICSTAFF_/.test(t)) return 'weapon';
@@ -48,7 +48,7 @@ export function equipSlotOf(type) {
   if (/CLOAK|CAPE|BACKPACK/.test(t)) return 'cloak';
   if (/HELM|^HAT_|HOOD|COIF|CROWN|CIRCLET|LAURELS|TURBAN|HEADDRESS|MITER|PHRYGIAN|_CAP$/.test(t)) return 'helmet';
   // Body armour. PAULDRONS and SHAWL are torso pieces (Barony's breastplate slot,
-  // entity.cpp checkEquipType), not a cloak — a tester caught iron pauldrons landing there.
+  // entity.cpp checkEquipType), not a cloak -- a tester caught iron pauldrons landing there.
   // An APRON (MACHINIST_APRON, real equip_slot "torso") is body armour for the same reason.
   if (/BREASTPLATE|BREASTPIECE|TUNIC|DOUBLET|GAMBESON|HAUBERK|^ROBE|SUEDE|PAULDRONS|SHAWL|APRON/.test(t)) return 'breastplate';
   if (/GLASSES|MONOCLE|EYEPATCH|BLINDFOLD|^MASK|_MASK/.test(t)) return 'mask';
@@ -83,7 +83,7 @@ export const STATUSES = ['BROKEN', 'DECREPIT', 'WORN', 'SERVICABLE', 'EXCELLENT'
  * The five Status values (BROKEN..EXCELLENT, indices 0-4) are ONE enum, but the game renders
  * them with a completely different word per item category: a "serviceable" sword, a "flawed"
  * ring, a "plain" potion, a "marked" scroll, a "slightly aged" ration are all Status 3. So on
- * a potion, "condition" is the wrong word — it's the potion's look (evaporated / cloudy /
+ * a potion, "condition" is the wrong word -- it's the potion's look (evaporated / cloudy /
  * swirly / plain / bubbly). Straight from lang/en.txt 982-1006; the stored value stays the
  * Status enum, only the label changes, so no JSON or engine change is involved.
  */

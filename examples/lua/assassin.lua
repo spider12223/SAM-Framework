@@ -1,4 +1,4 @@
--- Example S.A.M behavior script — Lua.
+-- Example S.A.M behavior script: Lua.
 --
 -- Place a .lua file next to a class JSON with the SAME base name and S.A.M loads
 -- it automatically:  classes/assassin.json  +  classes/assassin.lua

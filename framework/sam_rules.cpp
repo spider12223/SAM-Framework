@@ -7,6 +7,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "sam_rules.hpp"
+#include "sam_worn.hpp"
 
 #include <cmath>
 #include <map>
@@ -819,6 +820,7 @@ namespace SAMRules
 
 	void clearMonsterModifiersForNewFloor()
 	{
+		SAMWorn::newFloor();
 		if ( !s_immMonster.empty() ) { s_immMonster.clear(); refreshAnyImm(); }
 		if ( s_monster.empty() ) { return; }
 		s_monster.clear();
@@ -854,6 +856,7 @@ namespace SAMRules
 
 	void clearPlayersForNewRun()
 	{
+		SAMWorn::newRun();
 		for ( int i = 0; i < MAXPLAYERS; ++i ) { s_player[i] = Table(); s_immPlayer[i].clear(); }
 		refreshAnyStat();
 		refreshAnyImm();

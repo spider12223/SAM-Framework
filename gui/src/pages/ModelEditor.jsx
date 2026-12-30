@@ -1,5 +1,5 @@
 /*
- * Model Editor — declare a custom .vox and BUNDLE IT.
+ * Model Editor -- declare a custom .vox and BUNDLE IT.
  *
  * The builder could already declare a model on a class or an item, but there was no way to
  * put the actual file in the exported mod: you saved a path, the zip did not contain it, and
@@ -9,7 +9,7 @@
  * Barony slab is the single most common way a custom model fails, and catching it in the
  * browser turns "my model does not show up" into a sentence you read before you ever launch.
  *
- * The models list lives on meta.models as [{ id, file }] — exportZip already writes that into
+ * The models list lives on meta.models as [{ id, file }] -- exportZip already writes that into
  * mod.json, and the file itself goes into `assets`, which the zip writer emits as binary.
  */
 import { useRef, useState } from 'react';
@@ -52,7 +52,7 @@ export default function ModelEditor() {
       return;
     }
     if (f.size > MAX_MODEL_BYTES) {
-      setErrors([{ path: 'file', message: `That file is ${Math.round(f.size / 1024)} KB. Models are bundled in browser storage, which the whole mod shares, so keep each one under ${MAX_MODEL_BYTES / 1024} KB. A Barony slab this large is unusual — check the dimensions.` }]);
+      setErrors([{ path: 'file', message: `That file is ${Math.round(f.size / 1024)} KB. Models are bundled in browser storage, which the whole mod shares, so keep each one under ${MAX_MODEL_BYTES / 1024} KB. A Barony slab this large is unusual: check the dimensions.` }]);
       return;
     }
     const buf = new FileReader();
@@ -110,7 +110,7 @@ export default function ModelEditor() {
       <Panel title="Add a model">
         <p className="text-sm opacity-80 mb-3">
           Barony reads <strong>slab</strong> <code>.vox</code>. MagicaVoxel's own export is a
-          different format that happens to use the same extension — build in whatever you like,
+          different format that happens to use the same extension: build in whatever you like,
           but convert before shipping. This page checks the file for you.
         </p>
 
@@ -125,7 +125,7 @@ export default function ModelEditor() {
             {pending && (
               <span className="text-sm">
                 <strong>{pending.fileName}</strong>
-                <span className="opacity-70"> — {describeSlab(pending.info)}</span>
+                <span className="opacity-70"> - {describeSlab(pending.info)}</span>
               </span>
             )}
             {!pending && assets[modelPath] && <span className="text-sm opacity-70">already bundled</span>}
@@ -159,7 +159,7 @@ export default function ModelEditor() {
                 {/* A declaration with no file is the exact failure this page exists to stop,
                     so say so plainly rather than letting it export quietly. */}
                 <span className={`text-xs ${bundled ? 'opacity-70' : 'text-red-400'}`}>
-                  {bundled ? 'bundled' : 'FILE MISSING — will not load'}
+                  {bundled ? 'bundled' : 'FILE MISSING: will not load'}
                 </span>
                 <GoldButton tone="red" onClick={() => remove(m)}>Remove</GoldButton>
               </div>

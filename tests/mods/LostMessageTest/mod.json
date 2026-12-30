@@ -1,0 +1,8 @@
+{
+  "namespace": "lostmessage",
+  "name": "Lost Message Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended two-player test: one message to the joiner is lost for good, and their screen is complete a few seconds later all the same. Run it with SAMLP_EAT=EATME."
+}

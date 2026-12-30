@@ -1,0 +1,10 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "scriptrules",
+  "name": "Script Rules Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "classes": ["classes/old_knight.json", "classes/new_mage.json"],
+  "description": "What a script may rely on: damage dealt inside another hit is the number asked for, sam_get_class and sam_is_class, three errors switch one event off until the next floor, a fraction is cut. Run: tools/run_mod_test.sh ScriptRulesTest,ScriptRulesTestJS,ScriptRulesLoop --class scriptrules:old_knight --timeout 60"
+}

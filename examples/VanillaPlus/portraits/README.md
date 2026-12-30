@@ -1,7 +1,7 @@
-# VanillaPlus — class portraits
+# VanillaPlus: class portraits
 
 Each class can point at a `portrait` PNG on the character-select carousel via the
-`"portrait": "portraits/<name>.png"` field in its class JSON. **These are optional** —
+`"portrait": "portraits/<name>.png"` field in its class JSON. **These are optional.**
 if a PNG is missing, S.A.M falls back to a placeholder icon (the classes still work).
 
 ## Spec (matches vanilla class icons)

@@ -1,5 +1,5 @@
 /*-------------------------------------------------------------------------------
-	S.A.M Framework — script-driven HUD. See sam_hud.hpp for the design.
+	S.A.M Framework -- script-driven HUD. See sam_hud.hpp for the design.
 -------------------------------------------------------------------------------*/
 
 #include "sam_hud.hpp"
@@ -11,14 +11,12 @@
 #include <string>
 #include <utility>
 
-#ifndef EDITOR
 #	include "main.hpp"
 #	include "ui/Frame.hpp"   // gui (public root Frame), Frame::virtualScreenX/Y
 #	include "ui/Field.hpp"
 #	include "ui/Font.hpp"
 #	include "sam_nametags.hpp"   // fontLoads
 #	define SAM_HUD_HAVE_UI 1
-#endif
 
 namespace
 {
@@ -28,7 +26,7 @@ namespace
 	//
 	// The widget tree is NOT the source of truth, because we do not own its lifetime. Every
 	// floor change calls createLevelLoadScreen, which is baseCreateLoadingScreen with a null
-	// background, which runs Frame::guiDestroy() + Frame::guiInit() (ui/LoadingScreen.cpp:27)
+	// background, which runs Frame::guiDestroy() + Frame::guiInit() (ui/LoadingScreen.cpp)
 	// and deletes the entire gui tree out from under us -- our container with it.
 	//
 	// The first version of this file kept only a set of ids and let the Frames be the truth.

@@ -1,0 +1,8 @@
+{
+  "namespace": "windowtest",
+  "name": "Window Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended test of a mod's own things inside the game's windows: attached panels, picture buttons, item picking, drops on a button, item boxes and the item menu."
+}

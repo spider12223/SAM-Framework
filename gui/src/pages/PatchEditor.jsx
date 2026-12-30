@@ -1,5 +1,5 @@
 /*
- * Patch Editor — build an additive layered patch (patch.schema.json). Modifies a
+ * Patch Editor -- build an additive layered patch (patch.schema.json). Modifies a
  * vanilla data file (e.g. items/items.json) in place without replacing it; every
  * mod's ops stack in load order. One patch per target file.
  */
@@ -99,14 +99,14 @@ export default function PatchEditor() {
   return (
     <div className="space-y-4 max-w-5xl">
       <Panel title="Patch Target">
-        <Field label="Vanilla file to patch" hint="One patch per target — every mod's ops stack in load order.">
+        <Field label="Vanilla file to patch" hint="One patch per target: every mod's ops stack in load order.">
           <select
             className="sam-input"
             value={known ? target : '__custom__'}
             onChange={(e) => { if (e.target.value !== '__custom__') setTarget(e.target.value); }}
           >
             {VANILLA_TARGETS.map((t) => (
-              <option key={t.path} value={t.path}>{t.label} — {t.path}</option>
+              <option key={t.path} value={t.path}>{t.label}: {t.path}</option>
             ))}
             <option value="__custom__">Other file (type it below)…</option>
           </select>
@@ -116,7 +116,7 @@ export default function PatchEditor() {
         </Field>
         {canonicalTarget(target) !== target.trim() && (
           <div className="text-xs mt-1 sam-error">
-            Will be saved as <span className="sam-mono">{canonicalTarget(target)}</span> — a leading
+            Will be saved as <span className="sam-mono">{canonicalTarget(target)}</span> - a leading
             <span className="sam-mono"> ./ </span> or a backslash makes the patch silently do nothing.
           </div>
         )}
@@ -136,7 +136,7 @@ export default function PatchEditor() {
           </>
         ) : (
           <div className="text-xs mt-2" style={{ color: 'var(--color-gold)' }}>
-            Not in the catalog — you're on your own for paths. It'll still work if Barony really
+            Not in the catalog: you're on your own for paths. It'll still work if Barony really
             loads this file; if it doesn't, the patch is skipped with an error in{' '}
             <span className="sam-mono">sam_log.txt</span> and the game runs normally.
           </div>
@@ -168,10 +168,10 @@ export default function PatchEditor() {
                         setOp(i, { pickedField: f.path, path: fillPath(f.path, o.entry), op: nextOp });
                       }}
                     >
-                      <option value="">— pick a field, or type a path below —</option>
+                      <option value="">- pick a field, or type a path below -</option>
                       {known.fields.map((f) => (
                         <option key={f.path} value={f.path} disabled={f.readOnly}>
-                          {f.label} ({f.type}){f.readOnly ? ' — read-only' : ''}
+                          {f.label} ({f.type}){f.readOnly ? ' - read-only' : ''}
                         </option>
                       ))}
                     </select>
@@ -204,13 +204,13 @@ export default function PatchEditor() {
                 {fld?.note && <div className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>{fld.note}</div>}
                 {fld?.tooltipOnly && (
                   <div className="text-xs sam-error">
-                    <Gem kind="ruby" /> On a vanilla item this only changes the tooltip — real combat is hardcoded per
+                    <Gem kind="ruby" /> On a vanilla item this only changes the tooltip: real combat is hardcoded per
                     item id and won't read it. (On your own custom items it does apply.)
                   </div>
                 )}
                 {fld?.arrayBacked && (
                   <div className="text-xs" style={{ color: 'var(--color-gold)' }}>
-                    This path indexes an array — only <span className="sam-mono">edit_field</span> and{' '}
+                    This path indexes an array: only <span className="sam-mono">edit_field</span> and{' '}
                     <span className="sam-mono">multiply_field</span> work, and indices shift if another
                     mod reorders it.
                   </div>
@@ -218,7 +218,7 @@ export default function PatchEditor() {
                 {known?.noAddEntry && o.op === 'add_entry' && (
                   <div className="text-xs sam-error">
                     <Gem kind="ruby" /> <span className="sam-mono">add_entry</span> on this file desyncs every item id
-                    after it — Barony maps entry order to item ids. Add items as a custom item instead.
+                    after it: Barony maps entry order to item ids. Add items as a custom item instead.
                   </div>
                 )}
               </div>
@@ -230,7 +230,7 @@ export default function PatchEditor() {
 
       <ErrorList errors={errors} />
       <div className="flex items-center justify-end gap-3">
-        {savedAs && <SavedNote>Saved patch for <span className="sam-mono">{savedAs}</span> — see Mod Builder.</SavedNote>}
+        {savedAs && <SavedNote>Saved patch for <span className="sam-mono">{savedAs}</span> - see Mod Builder.</SavedNote>}
         <GoldButton tone="red" onClick={save} disabled={!target.trim()}>Save Patch</GoldButton>
       </div>
 

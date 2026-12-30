@@ -1,0 +1,8 @@
+{
+  "id": "visiontest:owl",
+  "name": "Owl",
+  "description": "Sees in the dark. The test race for vision (at the maximum, 6) and sneak_vision.",
+  "host_body": "human",
+  "vision": 6,
+  "sneak_vision": 3
+}

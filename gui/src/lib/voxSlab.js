@@ -43,7 +43,7 @@ export function inspectSlabVox(buffer) {
       ok: false,
       size,
       reason: 'This is a MagicaVoxel .vox, which Barony cannot read. The two formats share an '
-        + 'extension and nothing else — export or convert it to Barony slab format.',
+        + 'extension and nothing else: export or convert it to Barony slab format.',
     };
   }
 
@@ -78,7 +78,7 @@ export function inspectSlabVox(buffer) {
   if (solid === 0) {
     return {
       ok: false, size, width, height, depth, expected, solid,
-      reason: `This is a valid ${width}×${height}×${depth} slab, but every voxel is empty — `
+      reason: `This is a valid ${width}×${height}×${depth} slab, but every voxel is empty - `
         + 'it would load and draw nothing at all.',
     };
   }

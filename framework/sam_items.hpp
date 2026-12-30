@@ -13,12 +13,12 @@
 
 	Custom inventory ICONS are loaded from the mod folder at runtime: the icon PNG's
 	absolute path is written into items[id].images, which the inventory UI draws via
-	Image::get — the same path class portraits use. Custom 3D MODELS are not loaded
+	Image::get -- the same path class portraits use. Custom 3D MODELS are not loaded
 	yet; a custom item borrows a category-appropriate vanilla item's model as a
 	placeholder, so it renders safely if ever spawned.
 
 	Unlike the class loader, this whole file compiles into both the game and the
-	editor — it only touches `items[]` and list helpers, which exist in both.
+	editor -- it only touches `items[]` and list helpers, which exist in both.
 
 -------------------------------------------------------------------------------*/
 
@@ -28,6 +28,8 @@
 #include <vector>
 #include <map>
 #include <cstdint>   // uint32_t in the deferred-destroy queue; this header stays free of SDL
+
+#include "sam_worn.hpp" // SAMWhileWorn
 
 struct SAMModManifest;  // from sam_workshop.hpp (full type only needed in the .cpp)
 class Item;             // items.hpp (only pointers cross this header)
@@ -71,8 +73,12 @@ struct SAMItemDef
 	std::map<std::string, std::string> modelFpStates;
 	std::map<std::string, int> modelStateIdx;
 	std::map<std::string, int> modelFpStateIdx;
+	// The "attack" entry of the two: not a state of the item but its look in the middle of an
+	// attack (a bow pulled back, a whip cracking). See attackModel below.
+	std::string modelAttack;
+	std::string modelFpAttack;
 	std::string modelFromItem;      // vanilla ItemType name (e.g. "SILVER_SHIELD") to clone the 3D model from
-	std::string icon;               // mod-relative PNG path — loaded into the inventory icon
+	std::string icon;               // mod-relative PNG path -- loaded into the inventory icon
 
 	// "worn_like": the vanilla item (ItemType NAME, e.g. "HAT_BOUNTYHUNTER") this item is worn
 	// like on the body. Barony decides where a hat or mask sits by comparing its MODEL with the
@@ -94,6 +100,10 @@ struct SAMItemDef
 	// XP, the UNARMED damage table, no damage variance, no durability scaling. Declaring
 	// it here is what makes a custom axe actually an axe.
 	std::string weaponSkill;
+
+	// "attack_like": the vanilla weapon this one swings or shoots like, as an ItemType number,
+	// or 0. The engine asks samAttackLike (items.hpp) wherever a weapon's type decides that.
+	int attackLike = 0;
 
 	// Engine traits this item opts into: "ranged", "quiver", "foci", "instrument",
 	// "thrown_ball", "shield_slot", "potion_bad", "automaton_food", "tinker_throwable",
@@ -117,13 +127,14 @@ struct SAMItemDef
 	std::map<std::string, std::string> spellAttrPending;
 	// A weapon's own on-hit status, for melee hits. onHitEffect is the exact id of a custom
 	// effect ("ns:effect") or a vanilla name ("EFF_SLOW", "poisoned"); it is turned into an effect slot
-	// once every mod has loaded (SAMItems::resolveOnHitEffects). onHitChance is a fraction, 0.0 to 1.0:
+	// once every mod has loaded (SAMItems::resolveEffects). onHitChance is a fraction, 0.0 to 1.0:
 	// -1 (left out) means every hit, an explicit 0 means never. onHitDuration is ticks, 50 to a second:
 	// 0 means the effect's own duration, else 250.
 	std::string onHitEffect;
 	double onHitChance = -1.0;
 	int onHitDuration = 0;
 	mutable int onHitEffectSlot = -1;   // resolved engine slot, -1 = none or unknown
+	SAMWhileWorn whileWorn;             // "while_worn": what it gives whoever wears or holds it
 	bool stackable = false;
 	int magicLevel = 0;
 };
@@ -224,6 +235,17 @@ public:
 	// id is not a registered custom item. The engine asks this from getWeaponSkill.
 	static int weaponSkillFor(int itemId);
 
+	// Weapons with "attack_like" and a model of their own. The game counts on from a weapon's
+	// model number for its other looks (a bow pulled back is the next one), and it holds a
+	// weapon by comparing model numbers. A mod's own model fits neither, so:
+	//   likeModel    which of the game's models `sprite` stands for, to compare with
+	//   attackModel  what to draw where the game would draw its own model `vanilla`: the
+	//                weapon's "attack" model, or its ordinary one when it has none
+	// Both hand back what they were given (sprite / vanilla) for any model that is not such a
+	// weapon's own.
+	static int likeModel(int sprite, bool firstPerson);
+	static int attackModel(int sprite, int vanilla, bool firstPerson);
+
 	// "worn_like", for a hat or a mask. Given a worn limb's model index, the model the engine's
 	// placement code should compare: the vanilla twin's worn model when the index is a mod
 	// item's OWN model and the item names a twin, otherwise the index unchanged. Only a mod's
@@ -250,7 +272,7 @@ public:
 
 	// Load every custom .vox a registered item asked for via its "model"/"model_fp"
 	// field, and point the item at it. Must be called from Mods::loadMods AFTER the
-	// engine's own model-replacement pass — see sam_models.hpp for why the ordering
+	// engine's own model-replacement pass -- see sam_models.hpp for why the ordering
 	// matters and why growing the model tables is only safe at that exact point.
 	// No-op when no item ships a model.
 	static void registerModModels();
@@ -272,7 +294,7 @@ public:
 	// Turn every item's on_hit_effect into an engine effect slot (custom "ns:effect" or a vanilla
 	// name). Call after every mod has loaded: an effect may come from a mod that loads later. Warns
 	// once per item whose effect names nothing.
-	static void resolveOnHitEffects();
+	static void resolveEffects();
 
 	// Name of a Category enum value ("WEAPON", "ARMOR", "GEM", ...), or "" if unknown.
 	// Reverse of the internal categoryFromName; lets scripts read an item's category.
@@ -281,8 +303,8 @@ public:
 	// ---- deferred destruction ---------------------------------------------------
 	// A script can only run because the engine called into it, and that engine frame is
 	// still holding the item pointer: useItem keeps using `item` after firing
-	// player.on_item_use (items.cpp:2955 then :2983), and dropItem dereferences after
-	// player.on_item_dropped (items.cpp:2032 then :2049). So a script-initiated destroy is
+	// player.on_item_use (items.cpp), and dropItem dereferences after
+	// player.on_item_dropped (items.cpp). So a script-initiated destroy is
 	// NEVER safe to perform on the spot, and there is no case to detect: it is always
 	// queued and always drained later.
 	//

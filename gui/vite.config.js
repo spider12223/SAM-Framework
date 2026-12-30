@@ -8,7 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 // The three JSON schemas live one level up (SAM-Framework/schemas/) and are the
 // single source of truth: the app derives every enum list (item types, skills,
-// categories, slots...) from them at runtime — nothing is hardcoded here.
+// categories, slots...) from them at runtime -- nothing is hardcoded here.
 //
 // base: the site is served from a GitHub Pages *project* path
 // (https://<user>.github.io/SAM-Framework/), so production asset URLs must be

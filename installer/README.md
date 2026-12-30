@@ -16,7 +16,7 @@ https://github.com/spider12223/SAM-Framework/releases/latest/download/typescript
 ```
 
 That URL needs no API call, so there's no token and no rate limit. The payoff:
-**publishing a release updates every installer already in the wild** — cut the
+**publishing a release updates every installer already in the wild**: cut the
 release and you're done. No rebuilding or re-uploading an installer per version.
 
 Two constraints follow from this, and both matter:
@@ -25,7 +25,7 @@ Two constraints follow from this, and both matter:
   `typescript.js` by name, forever. Renaming them breaks every copy already out there.
 - **It needs internet at install time.** Downloads are verified before anything is
   touched (size + `MZ` PE header), and the game folder is only written after a
-  complete, valid download — a dropped connection can't leave a broken `barony.exe`.
+  complete, valid download: a dropped connection can't leave a broken `barony.exe`.
   `typescript.js` is treated as optional: if only it fails, the install still succeeds
   (only `.ts` mod scripts need it).
 
@@ -47,28 +47,28 @@ The windows wear the Mod Builder's look: the same colours, frames, plaques, gems
 
 ## Build
 
-0. `python ../tools/check_versions.py` — fails if any file still carries the old
+0. `python ../tools/check_versions.py`: fails if any file still carries the old
    version. The Workshop description silently sat five releases behind once; this is the
    guard so it can't happen quietly again.
 1. `pip install pyinstaller`
 2. `pyinstaller SAM_Framework_Installer.spec`
-3. Output: `dist/SAM_Framework_Installer.exe` (~12 MB — that's PyInstaller's
+3. Output: `dist/SAM_Framework_Installer.exe` (~12 MB: that's PyInstaller's
    Python + tkinter runtime; the payload is no longer inside)
 
 ### Building an offline/bundled installer instead
 
-Populate `payload/` with the two runtime files (release artifacts, **not** committed
-— see `.gitignore`) and point the spec's `datas` at them:
+Populate `payload/` with the two runtime files (release artifacts, **not** committed:
+see `.gitignore`) and point the spec's `datas` at them:
 
-- `payload/sam_barony.exe` — the S.A.M-patched Barony Release build
-- `payload/typescript.js`  — from `../framework/typescript/typescript.js`
+- `payload/sam_barony.exe` (the S.A.M-patched Barony Release build)
+- `payload/typescript.js` from `../framework/typescript/typescript.js`
 
 ```python
 datas=[('art', 'art'), ('payload/sam_barony.exe', '.'), ('payload/typescript.js', '.')],
 ```
 
 `resolve_payload()` prefers a bundled payload when it finds one, so no code changes
-are needed — but you're back to rebuilding the installer for every release.
+are needed, but you're back to rebuilding the installer for every release.
 
 ## Self-tests
 

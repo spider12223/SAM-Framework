@@ -1,0 +1,20 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "comptest:spidery",
+  "name": "Spidery Test",
+  "host_body": "spider",
+  "description": "A spider body. The game draws a spider player as one model with no limbs, so its page shows the game's spider (its crab with the arachnophobia filter on) and adds neither its head nor its stick.",
+  "limb_models": {
+    "head": "models/creatures/goblin/GoblinHead.vox"
+  },
+  "extra_limbs": [
+    {
+      "model": "models/items/QuarterStaff.vox",
+      "attach": "torso",
+      "scale": 0.5,
+      "offset": {
+        "up": 1
+      }
+    }
+  ]
+}

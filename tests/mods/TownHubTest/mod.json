@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "townhubtest",
+  "name": "Town Hub Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "races": [
+    "races/gob.json"
+  ],
+  "description": "Plays the Town Hub example as a person would, with the Use key. Run: tools/run_mod_test.sh TownHub,TownHubTest --floor 2 --timeout 120"
+}

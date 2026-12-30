@@ -1,9 +1,9 @@
 /*-------------------------------------------------------------------------------
-	S.A.M Framework — Custom playable-race registry + application.
+	S.A.M Framework -- Custom playable-race registry + application.
 	See sam_races.hpp for the design + the graceful-degrade rule.
 
 	IRON no-op rule: with no race mod loaded the registry is empty, so any() is
-	false and every hook returns before touching game state — vanilla behaviour is
+	false and every hook returns before touching game state -- vanilla behaviour is
 	byte-identical. A vanilla/mismatched client reading a 200-255 race id maps to
 	HUMAN via getMonsterFromPlayerRace's own default, so it degrades to Human.
 -------------------------------------------------------------------------------*/
@@ -14,7 +14,7 @@
 #include "sam_errors.hpp"
 #include "nlohmann/json.hpp"
 
-#include "main.hpp"     // umbrella — provides decls stat.hpp needs
+#include "main.hpp"     // umbrella -- provides decls stat.hpp needs
 #include "stat.hpp"     // Stat members (STR..CHR, HP/MP, playerRace)
 #include "monster.hpp"  // Monster enum, monstertypename[], NUMMONSTERS
 #include "player.hpp"   // players[], MAXPLAYERS (applySpells)
@@ -88,7 +88,7 @@ namespace
 		return true;
 	}
 
-	// The 18 monster bodies that back the existing playable races — each has a
+	// The 18 monster bodies that back the existing playable races -- each has a
 	// dedicated first-person arm, so a SAM race riding one is correct in BOTH the
 	// 3rd-person body and the 1st-person view.
 	bool isSupportedHostBody(int monster)
@@ -141,7 +141,7 @@ namespace
 	std::map<int, int> s_headHost;        // head sprite -> host Monster (races)
 	std::map<int, int> s_classHeadHost;   // head sprite -> host Monster (classes)
 
-	// Registry — EMPTY in vanilla (the whole no-op guarantee).
+	// Registry -- EMPTY in vanilla (the whole no-op guarantee).
 	std::map<int, SAMRaceDef> s_byId;            // runtime id 200..255 -> def
 	std::map<uint32_t, int> s_byKey;             // stable cross-machine key -> local runtime id
 	std::map<std::string, int> s_byIdString;      // "ns:race" -> id
@@ -194,13 +194,13 @@ void SAMRaces::loadFromManifest(const SAMModManifest& manifest)
 		}
 		if ( s_byIdString.count(def.id) )
 		{
-			SAM_WARN(MOD, "Duplicate race id '" + def.id + "' — keeping the first, skipping this one.");
+			SAM_WARN(MOD, "Duplicate race id '" + def.id + "' -- keeping the first, skipping this one.");
 			continue;
 		}
 		if ( s_nextId > 255 )
 		{
 			SAM_ERROR(MOD, "Custom-race slots full (" + std::to_string(256 - SAM_RACE_ID_BASE)
-				+ " max) — skipping '" + def.id + "'.");
+				+ " max) -- skipping '" + def.id + "'.");
 			continue;
 		}
 
@@ -238,13 +238,13 @@ void SAMRaces::loadFromManifest(const SAMModManifest& manifest)
 		if ( host < 0 || !isSupportedHostBody(host) )
 		{
 			SAM_WARN(MOD, "Race '" + def.id + "' host_body '" + hostName
-				+ "' is not a supported player body — falling back to HUMAN.");
+				+ "' is not a supported player body -- falling back to HUMAN.");
 			host = (int)HUMAN;
 		}
 		def.hostMonster = host;
 		def.hostBodyName = (host >= 0 && host < NUMMONSTERS) ? monstertypename[host] : "human";
 
-		// stat_modifiers: { "STR": 2, "DEX": -1, "HP": 10, ... } — deltas.
+		// stat_modifiers: { "STR": 2, "DEX": -1, "HP": 10, ... } -- deltas.
 		auto sm = j.find("stat_modifiers");
 		if ( sm != j.end() && sm->is_object() )
 		{
@@ -313,7 +313,7 @@ void SAMRaces::loadFromManifest(const SAMModManifest& manifest)
 				out.push_back(m);
 			}
 		};
-		// limb_models: kept as written and resolved later — the model table does not exist
+		// limb_models: kept as written and resolved later -- the model table does not exist
 		// during mod load, so an index cannot be validated or looked up here.
 		auto lm = j.find("limb_models");
 		if ( lm != j.end() && lm->is_object() )
@@ -727,7 +727,7 @@ namespace
 		if ( ambiguous )
 		{
 			SAM_ERROR(MOD, "Race [" + raceId + "] limb_models." + slot + " '" + ref
-				+ "' matches more than one model — several creatures ship a file with that"
+				+ "' matches more than one model -- several creatures ship a file with that"
 				" name. Give the folder too, e.g."
 				" \"models/creatures/goatman/goatman_named/" + ref + "\".");
 			return -1;
@@ -751,7 +751,7 @@ namespace
 		}
 
 		SAM_WARN(MOD, "Race [" + raceId + "] limb_models." + slot + " '" + ref
-			+ "' is not a model this game knows — ignoring it (that limb keeps the host"
+			+ "' is not a model this game knows -- ignoring it (that limb keeps the host"
 			" body's own model). Use a path from models.txt (\"gharbad_head.vox\" or the"
 			" full \"models/creatures/...\" form), an id you declared in mod.json"
 			" \"models\", or a raw index.");
@@ -1340,7 +1340,7 @@ void SAMRaces::applySpells(int player)
 			}
 			else
 			{
-				SAM_ERROR(MOD, "race [" + def->id + "] references unknown spell '" + sp + "' — skipping.");
+				SAM_ERROR(MOD, "race [" + def->id + "] references unknown spell '" + sp + "' -- skipping.");
 			}
 			continue;
 		}

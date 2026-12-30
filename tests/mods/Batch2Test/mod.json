@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "batch2",
+  "name": "Batch 2 Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "2.5.2",
+  "description": "Self-verifying test for the 30 inventory and item functions added in the 2.6 batch 2, and for the twenty defects two audits found in them. Ships a Lua half and a JavaScript half so the two runtimes are compared against each other. Start a game and read sam_log.txt: pass 1 runs on entering a floor, pass 2 runs two seconds later and checks that the queued item destroys really happened and that no equipment slot was disturbed. The last lines are a pass/fail total. Every item it writes to, it granted itself."
+}

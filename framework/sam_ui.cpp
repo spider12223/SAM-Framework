@@ -11,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#ifndef EDITOR
 #	include "main.hpp"
 #	include "game.hpp"       // intro
 #	include "ui/Frame.hpp"
@@ -28,6 +27,7 @@
 #	include "sam_windows.hpp" // the game's own windows, which a panel can belong to
 #	include "sam_images.hpp"  // a picture button's pictures
 #	include "sam_value.hpp"
+#	include "sam_nametags.hpp" // fontLoads
 #	include "sam_net.hpp"     // a client's clicks go to the host; the host's copy of its panels
 #	include "items.hpp"       // Item: a temporary one built from a look, only to ask for its icon
 #	include "stat.hpp"
@@ -37,7 +37,6 @@
 #	include "sam_items.hpp"   // a mod item's type is valid only while it is registered
 #	include "sam_mp_inventory.hpp"   // listFor: a player's backpack as this machine holds it
 #	define SAM_UI_HAVE_ENGINE 1
-#endif
 
 namespace
 {
@@ -1002,7 +1001,7 @@ namespace
 		if ( v.kind == UiWidget::LIST )
 		{
 			// A sub-frame holding entries. setActualSize taller than the visible size is what
-			// turns scrolling on (Frame.hpp:385 sets allowScrolling from it).
+			// turns scrolling on (Frame.hpp sets allowScrolling from it).
 			Frame* lf = panelFrame->findFrame(wn.c_str());
 			if ( !lf )
 			{
@@ -1198,7 +1197,7 @@ bool SAMUi::open(const std::string& ns, const std::string& id,
 	// Panel coordinates are VIRTUAL screen units, not the player's device resolution:
 	// 1280x720 on a 16:9 display at the default UI scale, regardless of monitor size. A
 	// panel placed past that edge is not merely clipped -- Frame::draw computes a negative
-	// width and returns early (Frame.cpp:513-515), so nothing is drawn at all: no panel, no
+	// width and returns early (Frame.cpp), so nothing is drawn at all: no panel, no
 	// widgets, no input. Since this call still succeeds, and the framework exposes no way to
 	// ask how big the screen is, a modder who assumed device pixels sees their mod do
 	// nothing with no explanation. Say so.
@@ -1730,6 +1729,12 @@ bool SAMUi::font(const std::string& ns, const std::string& panel, const std::str
 #else
 	Panel* p = find(ns, panel);
 	if ( !p ) { return false; }
+	// The game draws with whatever it is given, and a font that did not load is a null pointer there.
+	if ( !fontName.empty() && !SAMNametags::fontLoads(fontName, 1, 999) )
+	{
+		SAM_WARN("UI", "sam_ui_font refused: the font '" + fontName + "' does not load. Use \"path\", \"path#size\" or \"path#size#outline\".");
+		return false;
+	}
 	if ( id.empty() )
 	{
 		// Panel-wide: applies to what is there and to anything added later.
@@ -1777,10 +1782,8 @@ bool SAMUi::textSize(const std::string& text, const std::string& fontName, int& 
 	(void)text; (void)fontName;
 	return false;
 #else
-	Font* f = Font::get(fontName.empty() ? kDefaultFont : fontName.c_str());
-	if ( !f ) { return false; }
-	f->sizeText(text.c_str(), &w, &h);
-	return true;
+	const std::string name = fontName.empty() ? kDefaultFont : fontName;
+	return SAMNametags::fontLoads(name, 1, 999) && Font::get(name.c_str())->sizeText(text.c_str(), &w, &h) == 0;
 #endif
 }
 

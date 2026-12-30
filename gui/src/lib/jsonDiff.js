@@ -1,9 +1,9 @@
 /*
  * Zero-dependency JSON diff for the Mod Builder "Changes" panel.
- *  canonicalize(state) — stable serialization of every collection the baseline snapshot
+ *  canonicalize(state) -- stable serialization of every collection the baseline snapshot
  *                        holds (sorted object keys, collections sorted by key) -> line array
- *  diffLines(a, b)     — LCS line diff -> [{ kind: 'same'|'add'|'del', text }]
- *  collapseHunks(rows) — folds long unchanged runs into { kind:'gap', count } markers
+ *  diffLines(a, b)     -- LCS line diff -> [{ kind: 'same'|'add'|'del', text }]
+ *  collapseHunks(rows) -- folds long unchanged runs into { kind:'gap', count } markers
  *
  * COLLECTIONS is the whole list on purpose. This used to destructure four of them, so the
  * panel that says it "shows exactly what you've changed" reported "no changes since
@@ -43,7 +43,7 @@ export function canonicalize(state) {
   return JSON.stringify(sortKeys(doc), null, 2).split('\n');
 }
 
-/** Classic LCS line diff — fine at mod scale (a few hundred lines). */
+/** Classic LCS line diff -- fine at mod scale (a few hundred lines). */
 export function diffLines(aLines, bLines) {
   const n = aLines.length;
   const m = bLines.length;

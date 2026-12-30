@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "addonstest:ub_helm",
+  "name_identified": "ub_helm",
+  "name_unidentified": "ub_helm",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_HELM",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "traits": ["unbreakable"]
+}

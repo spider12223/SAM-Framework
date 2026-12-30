@@ -1,0 +1,18 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "spelleffecttest",
+  "name": "Spell Effect Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.4.0",
+  "description": "Self-verifying test: a custom spell applies a custom effect to a monster (on a force bolt and on a poison bolt, whose payload used to skip it), a misspelled effect id applies nothing, and player.on_spell_cast reports a mod spell by its declared id. Run: tools/run_mod_test.sh SpellEffectTest",
+  "effects": [
+    "effects/plague.json"
+  ],
+  "spells": [
+    "spells/plague_bolt.json",
+    "spells/plague_venom.json",
+    "spells/plague_typo.json",
+    "spells/plague_summon.json"
+  ]
+}

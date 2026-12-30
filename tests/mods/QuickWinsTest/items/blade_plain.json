@@ -1,0 +1,14 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "quickwins:blade_plain",
+  "name_identified": "blade plain",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "weight": 5,
+  "gold_value": 10,
+  "level": -1,
+  "weapon_skill": "sword",
+  "attributes": {
+    "ATK": 3
+  }
+}

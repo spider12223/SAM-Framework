@@ -828,7 +828,7 @@
         "weights": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Explicit per-attribute growth WEIGHT — the graduated control vanilla actually uses. Higher = more likely to be one of the 3 attributes raised each level-up. Vanilla weights run 1..6 (2 = neutral, 0 = never). Overrides strong_rolls/weak_rolls for any attribute named, so you can build any growth curve.",
+          "description": "Explicit per-attribute growth WEIGHT: the graduated control vanilla actually uses. Higher = more likely to be one of the 3 attributes raised each level-up. Vanilla weights run 1..6 (2 = neutral, 0 = never). Overrides strong_rolls/weak_rolls for any attribute named, so you can build any growth curve.",
           "properties": {
             "STR": {
               "type": "integer",
@@ -873,7 +873,7 @@
     "hp_mp_growth": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Per-level HP/MP growth and regeneration (Barony's ClassBaseGrowths row). Distinct from 'stat_growth', which controls which ATTRIBUTES roll high/low on level-up. Every key defaults to 3 — the engine's 'default' row, which is exactly what custom classes silently used before — so omitting this block changes nothing.",
+      "description": "Per-level HP/MP growth and regeneration (Barony's ClassBaseGrowths row). Distinct from 'stat_growth', which controls which ATTRIBUTES roll high/low on level-up. Every key defaults to 3 (the engine's 'default' row, which is exactly what custom classes silently used before) so omitting this block changes nothing.",
       "properties": {
         "HP": {
           "type": "integer",
@@ -900,7 +900,7 @@
     "mp_regen": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Optional mana-regen tuning applied on top of the engine's computed rate (in MP per minute). Omit for vanilla behaviour. NOTE: vanilla scales mana regen off PER (0.05) and CHR (0.1) ONLY — INT contributes NOTHING, because the engine's table scores INT at 0.0 and skips any stat scored 0. Use stat_scaling to make INT (or any stat) actually drive regen.",
+      "description": "Optional mana-regen tuning applied on top of the engine's computed rate (in MP per minute). Omit for vanilla behaviour. NOTE: vanilla scales mana regen off PER (0.05) and CHR (0.1) ONLY: INT contributes NOTHING, because the engine's table scores INT at 0.0 and skips any stat scored 0. Use stat_scaling to make INT (or any stat) actually drive regen.",
       "properties": {
         "base": {
           "type": "number",
@@ -951,11 +951,11 @@
       "properties": {
         "survive_shapeshift": {
           "type": "boolean",
-          "description": "Keep the class look while polymorphed or shapeshifted. Default false — a look that survives polymorph reads as a bug, not a feature."
+          "description": "Keep the class look while polymorphed or shapeshifted. Default false: a look that survives polymorph reads as a bug, not a feature."
         },
         "body_model": {
           "type": "string",
-          "description": "Optional WHOLE-BODY model. Three forms are accepted: a mod-relative path to your own .vox (\"models/<ns>/foo.vox\"), an id you declared in mod.json \"models\" (\"<ns>:name\"), or a raw vanilla model index (1..nummodels-1; models.txt line N is index N-1, and 0 is the engine\u2019s empty model) drawn INSTEAD of the humanoid body on every player of this class, regardless of race OR equipped armour — e.g. a jet. When set, the model is drawn as the player's body and every limb (plus the first-person arm and weapon) is hidden. Race-independent; takes precedence over a forced head. Both Barony's slab .vox AND a MagicaVoxel .vox are accepted: a MagicaVoxel export is converted in memory when the mod loads, so there is nothing to convert by hand and the file on disk is left alone. Two caveats: a file holding several models uses only the first, and a model saved on MagicaVoxel's untouched default palette carries no palette chunk, so recolour any voxel before saving."
+          "description": "Optional WHOLE-BODY model. Three forms are accepted: a mod-relative path to your own .vox (\"models/<ns>/foo.vox\"), an id you declared in mod.json \"models\" (\"<ns>:name\"), or a raw vanilla model index (1..nummodels-1; models.txt line N is index N-1, and 0 is the engine\u2019s empty model) drawn INSTEAD of the humanoid body on every player of this class, regardless of race OR equipped armour, for example a jet. When set, the model is drawn as the player's body and every limb (plus the first-person arm and weapon) is hidden. Race-independent; takes precedence over a forced head. Both Barony's slab .vox AND a MagicaVoxel .vox are accepted: a MagicaVoxel export is converted in memory when the mod loads, so there is nothing to convert by hand and the file on disk is left alone. Two caveats: a file holding several models uses only the first, and a model saved on MagicaVoxel's untouched default palette carries no palette chunk, so recolour any voxel before saving."
         },
         "races": {
           "type": "object",
@@ -969,7 +969,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -980,7 +980,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -991,7 +991,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1002,7 +1002,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1013,7 +1013,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1024,7 +1024,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1035,7 +1035,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1046,7 +1046,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1057,7 +1057,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1068,7 +1068,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1079,7 +1079,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1090,7 +1090,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1101,7 +1101,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1112,7 +1112,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1123,7 +1123,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1134,7 +1134,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1145,7 +1145,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1156,7 +1156,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             },
@@ -1167,7 +1167,7 @@
               "properties": {
                 "head": {
                   "type": "string",
-                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced — it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
+                  "description": "Head model for this race: a custom \"namespace:model\" (declared in mod.json \"models\" as { id, file }, or a mod-relative path to your own .vox), or a raw vanilla model index. Only the HEAD can be forced: it is the one limb the engine assigns every frame regardless of equipment. Torso/arms/legs are only assigned when that armour slot is EMPTY, so a forced body look would vanish the moment the player equips anything."
                 }
               }
             }

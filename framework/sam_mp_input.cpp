@@ -18,6 +18,7 @@
 #include "sam_settings.hpp"      // the actions mods registered (sam_register_action), polled by name
 #include "sam_spells.hpp"        // scriptName: a custom spell reports its declared "ns:spell" id
 #include "sam_ally_items.hpp"    // leaderOf: the host re-checks a claimed use's follower
+#include "sam_world.hpp"         // kindOf
 #include "sam_test.hpp"          // heldModifiers: the keys a claimed use needs (or the test's stand-in)
 
 #include <algorithm>
@@ -40,6 +41,7 @@
 #include "player.hpp"      // players[], inputs
 #include "input.hpp"       // Input::inputs[] -- const reads only, never consume*
 #include "collision.hpp"   // entityDist: is a usable thing within reach
+#include "shops.hpp"       // shopkeeper[]
 #include "net.hpp"         // messagePlayer, sendPacketSafe, keepInventoryGlobal
 #include "interface/interface.hpp"   // CalloutMenu
 
@@ -403,7 +405,7 @@ namespace
 			for ( std::size_t i = 0; i < acts.size(); ++i )
 			{
 				// binary() is const: it never sets `consumed`, so vanilla's own readers are untouched.
-				actNow[i] = Input::inputs[p].binary(acts[i].c_str());
+				actNow[i] = Input::inputs[p].samRaw(acts[i].c_str());
 			}
 		}
 
@@ -1113,7 +1115,7 @@ void pollLocalActions()
 		{
 			// binary() is const: it reads binding_t::binary and never sets `consumed`, which is
 			// the only thing that could starve vanilla's own readers (blocking, attacking).
-			const bool down = !typing && Input::inputs[p].binary(acts[i].c_str());
+			const bool down = !typing && Input::inputs[p].samRaw(acts[i].c_str());
 			if ( down == prev[i] ) { continue; }
 			prev[i] = down;
 			// This seat's own binding: every local player's Input is its own, so a splitscreen
@@ -1496,6 +1498,68 @@ bool playerMayCast(int player, int spellId)
 	return ev.fire();
 }
 
+// Is `player` on this machine, with a script to ask?
+static bool canAsk(int player)
+{
+	return player >= 0 && player < MAXPLAYERS && players[player] && players[player]->isLocalPlayer() && SamEvent::anyScripts();
+}
+
+bool playerMayDrop(int player, const Item* item)
+{
+	if ( !item || !canAsk(player) ) { return true; }
+	SamEvent ev("player.on_before_item_drop");
+	ev.i("player", (long long)player)
+		.i("item_uid", (long long)item->uid)
+		.i("item_type", (long long)item->type)
+		.s("item_name", SAMMpInventory::inventoryName(item->type))
+		.i("count", (long long)item->count);
+	return ev.fire();
+}
+
+bool playerMayTrade(int player, const Item* item, bool buying)
+{
+	if ( !item || !canAsk(player) ) { return true; }
+	SamEvent ev(buying ? "player.on_before_item_buy" : "player.on_before_item_sell");
+	ev.i("player", (long long)player)
+		.i("item_type", (long long)item->type)
+		.s("item_name", SAMMpInventory::inventoryName(item->type))
+		.i("price", (long long)( buying ? item->buyValue(player) : item->sellValue(player) ))
+		.i("shopkeeper_uid", (long long)shopkeeper[player]);
+	if ( !buying ) { ev.i("item_uid", (long long)item->uid); }
+	return ev.fire();
+}
+
+bool playerMayLearn(int player, int spellId)
+{
+	if ( !canAsk(player) ) { return true; }
+	SamEvent ev("player.on_before_spell_learned");
+	ev.i("player", (long long)player)
+		.i("spell_id", (long long)spellId)
+		.s("spell_name", SAMSpells::scriptName(spellId));
+	return ev.fire();
+}
+
+bool playerMayUse(int player, const Entity* thing)
+{
+	if ( !thing || multiplayer == CLIENT || player < 0 || player >= MAXPLAYERS || !SamEvent::anyScripts() ) { return true; }
+	// An arm or a head stands for the whole body, as it does when a joiner's game reports the use.
+	if ( thing->behavior == &actPlayerLimb && thing->skill[2] >= 0 && thing->skill[2] < MAXPLAYERS && players[thing->skill[2]] && players[thing->skill[2]]->entity )
+	{
+		thing = players[thing->skill[2]]->entity;
+	}
+	else if ( const Entity* whole = thing->parent ? uidToEntity((Sint32)thing->parent) : nullptr )
+	{
+		if ( whole->behavior == &actMonster && thing->skill[2] == (Sint32)thing->parent ) { thing = whole; }
+	}
+	SamEvent ev("player.on_before_use");
+	ev.i("player", (long long)player)
+		.i("uid", (long long)thing->getUID())
+		.s("kind", SAMWorld::kindOf(thing))
+		.i("floor_x", (long long)( thing->x / 16 ))
+		.i("floor_y", (long long)( thing->y / 16 ));
+	return ev.fire();
+}
+
 // -------------------------------------------------------------------- revive
 
 void decideFloorRevives()
@@ -1739,6 +1803,7 @@ namespace
 	};
 	// Keyed by Input index (this machine's input for the player) and action name.
 	std::map<std::pair<int, std::string>, Hold> s_holds;
+	std::set<std::pair<int, std::string>> s_blocked;   // sam_block_input, keyed the same way
 
 	// The Input this machine reads `player`'s buttons from: in a netgame every query is answered by
 	// Input::inputs[0] (input.cpp forwards any other index there), in splitscreen each seat has its own.
@@ -1814,6 +1879,35 @@ bool hold(int player, const std::string& action, float strength, int ticks, std:
 	s_holds[std::make_pair(idx, action)] = h;   // a new call restarts a timed press
 	return true;
 }
+
+bool block(int player, const std::string& action, bool on, std::string* why)
+{
+	const auto& names = actionNames();
+	if ( action != "all" && std::find(names.begin(), names.end(), action) == names.end() )
+	{
+		if ( why )
+		{
+			*why = "'" + action + "' is not an action a script can block. Use \"all\" or one of:";
+			for ( const auto& n : names ) { *why += " \"" + n + "\""; }
+		}
+		return false;
+	}
+	const int idx = inputIndexFor(player);
+	if ( idx < 0 )
+	{
+		if ( why ) { *why = "player " + std::to_string(player) + " does not play on this machine."; }
+		return false;
+	}
+	for ( const auto& n : names )
+	{
+		if ( action != "all" && action != n ) { continue; }
+		if ( on ) { s_blocked.insert(std::make_pair(idx, n)); }
+		else { s_blocked.erase(std::make_pair(idx, n)); }
+	}
+	return true;
+}
+bool anyBlocked() { return !s_blocked.empty(); }
+bool blocked(int inputIndex, const char* binding) { return binding && s_blocked.count(std::make_pair(inputIndex, std::string(binding))) != 0; }
 
 int release(int player, const std::string& action)
 {
@@ -1932,6 +2026,7 @@ bool heldFor(int inputIndex, const char* binding, float* strength)
 void clear()
 {
 	s_holds.clear();
+	s_blocked.clear();
 	for ( int i = 0; i < MAXPLAYERS; ++i ) { s_stopLeft[i] = 0; }
 	s_anyStop = false;
 }

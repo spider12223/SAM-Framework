@@ -26,7 +26,7 @@ import { soundManifestEntry, musicManifestEntry } from '@/lib/audio.js';
 
 // Public URLs of the schemas (served from GitHub Pages). Stamped into each
 // exported file as "$schema" so the modder gets autocomplete + validation the
-// moment they open the file in VS Code — no setup required.
+// moment they open the file in VS Code -- no setup required.
 const SCHEMA_BASE = 'https://spider12223.github.io/SAM-Framework/schemas';
 const MOD_SCHEMA = `${SCHEMA_BASE}/mod.schema.json`;
 const CLASS_SCHEMA = `${SCHEMA_BASE}/class.schema.json`;
@@ -44,7 +44,7 @@ export function fileStem(id, fallback) {
   return (tail && tail.trim()) || fallback;
 }
 
-/** A patch has no id — derive a filename stem from its target path.
+/** A patch has no id -- derive a filename stem from its target path.
  *  "items/items.json" -> "items_items". */
 export function patchStem(target, fallback) {
   const s = String(target ?? '').replace(/\.json$/i, '').replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '');
@@ -67,7 +67,7 @@ export function contentPaths(classes, items, monsters, spells = [], patches = []
   };
 }
 
-/** The mod.json object (sans $schema — callers stamp it when writing).
+/** The mod.json object (sans $schema -- callers stamp it when writing).
  *  `audio` = { sounds, music }: saved entries, written inline as objects. */
 export function buildManifest(meta, paths, audio = {}) {
   // Files the import could not read stay listed beside the ones the builder wrote (importZip.js).
@@ -85,7 +85,7 @@ export function buildManifest(meta, paths, audio = {}) {
     version: meta.version,
     framework_min_version: meta.framework_min_version,
   };
-  // Optional version-gating fields — only emitted when set.
+  // Optional version-gating fields -- only emitted when set.
   for (const k of ['framework_max_version', 'barony_min_version', 'barony_max_version', 'incompatible_with_barony_version']) {
     if (meta[k]) manifest[k] = meta[k];
   }

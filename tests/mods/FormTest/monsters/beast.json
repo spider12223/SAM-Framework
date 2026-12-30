@@ -1,0 +1,16 @@
+{
+  "id": "formtest:beast",
+  "name": "FormTest Beast",
+  "base_type": "rat",
+  "stats": {
+    "HP": 10,
+    "MAXHP": 10
+  },
+  "body": {
+    "model": "formtest:beast",
+    "fly": [
+      "formtest:step"
+    ],
+    "attack": "formtest:bite"
+  }
+}

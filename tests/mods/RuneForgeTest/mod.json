@@ -1,0 +1,8 @@
+{
+  "namespace": "runeforgetest",
+  "name": "Rune Forge Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Plays examples/RuneForge with a scripted mouse."
+}

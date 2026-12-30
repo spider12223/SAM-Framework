@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/class.schema.json",
+  "id": "aaremap:squire",
+  "name": "Squire of aaremap",
+  "description": "For RemapTest.",
+  "stats": { "STR": 1 },
+  "starting_items": [
+    { "type": "aaremap:doomed_charm", "status": "SERVICABLE", "beatitude": -1 },
+    { "type": "zzremap:proof_blade", "status": "EXCELLENT", "beatitude": 2, "equip": true, "hotbar_slot": 3 },
+    { "type": "aaremap:doomed_charm", "status": "WORN", "beatitude": 3 }
+  ]
+}

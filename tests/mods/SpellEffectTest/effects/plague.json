@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/effect.schema.json",
+  "id": "spelleffecttest:plague",
+  "name": "Plague",
+  "tooltip": "A wasting sickness.",
+  "duration_ticks": 500,
+  "hp_per_second": -1
+}

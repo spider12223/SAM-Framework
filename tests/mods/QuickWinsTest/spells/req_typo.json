@@ -1,0 +1,16 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "quickwins:req_typo",
+  "name": "Typo Req",
+  "payload": "force",
+  "mana_cost": 1,
+  "learn_requirements": {
+    "stats": {
+      "CHA": 5,
+      "INT": 7
+    },
+    "skills": {
+      "PRO_LEADERSHP": 5
+    }
+  }
+}

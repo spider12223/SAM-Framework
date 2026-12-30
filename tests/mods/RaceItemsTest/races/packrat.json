@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "raceitemstest:packrat",
+  "name": "Packrat",
+  "host_body": "human",
+  "description": "Starts with cheese, a leather helm and a ruby on hotbar key 8, whatever the class.",
+  "starting_items": [
+    { "type": "FOOD_CHEESE", "count": 3 },
+    { "type": "LEATHER_HELM", "equip": true },
+    { "type": "GEM_RUBY", "hotbar_slot": 7 }
+  ]
+}

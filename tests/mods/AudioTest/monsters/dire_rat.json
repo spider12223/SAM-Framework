@@ -1,0 +1,11 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/monster.schema.json",
+  "id": "audiotest:dire_rat",
+  "name": "Dire Rat",
+  "base_type": "rat",
+  "sounds": {
+    "RatDie": "beep",
+    "RatSpot": "chime"
+  },
+  "music": "boss"
+}

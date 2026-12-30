@@ -1,5 +1,5 @@
 /*
- * S.A.M GUI — shared medieval design-system components.
+ * S.A.M GUI -- shared medieval design-system components.
  * Every page composes ONLY these + tailwind layout utilities, so the whole
  * app inherits the reference look from one place.
  */
@@ -109,7 +109,7 @@ export function Select({ value, onChange, options, className = '', ...rest }) {
 
 /** Gold slider with live fill + value box (matches Core Attributes rows). */
 /** −/value/+ stepper row (matches Skill Levels rows). The ± buttons nudge by `step`, but
- *  the value box is editable so you can type an EXACT number — a class can start with
+ *  the value box is editable so you can type an EXACT number -- a class can start with
  *  Swords 3, not just multiples of 5. */
 export function Stepper({ label, icon, sub, value, onChange, min = 0, max = 100, step = 1 }) {
   const clamp = (v) => Math.min(max, Math.max(min, v));
@@ -265,7 +265,7 @@ export function ItemRow({ icon = null, name, count, onCount, onRemove, onClone, 
   );
 }
 
-/** Advisory balance-hint panel — amber, never blocks save. Renders null when empty. */
+/** Advisory balance-hint panel -- amber, never blocks save. Renders null when empty. */
 export function BalanceHints({ hints }) {
   if (!hints || hints.length === 0) return null;
   return (
@@ -280,7 +280,7 @@ export function BalanceHints({ hints }) {
           </li>
         ))}
       </ul>
-      <div className="text-xs mt-2" style={{ color: 'var(--color-ink-faint)' }}>advisory only — these never block saving or exporting</div>
+      <div className="text-xs mt-2" style={{ color: 'var(--color-ink-faint)' }}>advisory only: these never block saving or exporting</div>
     </div>
   );
 }
@@ -297,7 +297,7 @@ export function ErrorList({ errors, className = '' }) {
         {errors.map((e, i) => (
           <li key={i} className="text-sm">
             <span className="sam-mono sam-error">{e.path}</span>
-            <span style={{ color: 'var(--color-parchment)' }}> — {e.message}</span>
+            <span style={{ color: 'var(--color-parchment)' }}> - {e.message}</span>
           </li>
         ))}
       </ul>
@@ -335,10 +335,10 @@ export function ItemIcon({ src, emoji }) {
 /**
  * Full-screen modal listing every vanilla ItemType, grouped by category, with a
  * search box. Click an item to pick it (calls onPick then onClose).
- *   allTypes    : string[]  — every ItemType name
+ *   allTypes    : string[]  -- every ItemType name
  *   iconFor     : (t) => string emoji
  *   categoryFor : (t) => category key
- *   categories  : string[]  — category display order
+ *   categories  : string[]  -- category display order
  */
 export function ItemPickerModal({ allTypes, iconFor, categoryFor, categories, onPick, onClose, title = 'Choose an Item' }) {
   const [query, setQuery] = useState('');
@@ -383,7 +383,7 @@ export function ItemPickerModal({ allTypes, iconFor, categoryFor, categories, on
             className="sam-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${allTypes.length} items — e.g. IRON_SWORD`}
+            placeholder={`Search ${allTypes.length} items, for example IRON_SWORD`}
           />
         </div>
         <div className="flex-1 overflow-y-auto" style={{ borderTop: '1px solid var(--color-edge)' }}>

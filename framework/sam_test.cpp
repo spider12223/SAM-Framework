@@ -35,6 +35,7 @@
 #include "sam_net.hpp"     // SAMNet::Writer: that half's request, as the host would send it
 #include "sam_items.hpp"   // SAMItems::destroyNow: the probe takes its leftovers away again
 #include "items.hpp"       // newItem, uidToItem
+#include "shops.hpp"       // -samtestprobe=hands: buy and sell
 #include "sam_spells.hpp"  // -samtestprobe=select:<spell>: the spell to put in player 1's hands
 #include "magic/magic.hpp" // getSpellFromID
 #include "sam_shots.hpp"  // -samtestprobe=hands: how many glows this machine draws
@@ -45,6 +46,10 @@
 #include "sam_travel.hpp"  // -samtestprobe=screen: the label over an exit
 #include "sam_tuning.hpp"  // -samtestprobe=kit: a worn weight, a draw time, a drawn size
 #include "sam_tiles.hpp"   // -samtestprobe=tiles
+#include "sam_forms.hpp"   // -samtestprobe=forms
+#include "sam_carry.hpp"   // -samtestprobe=carry
+#include "sam_mp_inventory.hpp"
+#include "sam_view.hpp"    // HANDS aim
 #include "init.hpp"        // bindTextureAtlas, for the same
 #include "sam_mp_input.hpp" // -samtestprobe=kit: a mod's entry in an item's menu
 #include "sam_nametags.hpp" // -samtestprobe=screen: the nametags a joiner draws
@@ -62,6 +67,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <sstream>
 
 static const char* MOD = "TEST";
 
@@ -101,7 +107,6 @@ namespace
 	long long s_reloadTick = 0;
 	// -samtestcontinue: start from the save the last run left instead of a new character.
 	bool s_continue = false;
-	bool s_coroutines = false;   // -samtestcoroutines
 	int s_fast = -1;             // -samtestfast: how many times faster than real time; -1 = not given
 
 	// 0 every check passed, 1 something failed, 2 nothing ever finished, 3 the mods would
@@ -229,6 +234,8 @@ namespace
 
 	// ---- -samtestprobe=hands ----------------------------------------------------------
 	std::vector<std::string> s_hands;
+	std::string s_watched;          // "HANDS now watch": what the weapon in hand did, tick by tick
+	bool s_watching = false;
 	std::string s_film;          // -samtestrecord
 	long long s_filmFrames = 0;
 	SDL_Rect s_at{ 0, 0, 0, 0 };
@@ -282,6 +289,16 @@ namespace
 			say("title", words(box, "inventory mouse tooltip header"));
 			say("title_color", hex(box->findField("inventory mouse tooltip header")->getColor()));
 			say("label", words(values, "inventory mouse tooltip identified value"));
+			// The lines under the description: three fields over each other, for the grey, green and red words.
+			std::string details;
+			for ( const char* part : { "", " positive text", " negative text" } )
+			{
+				const std::string t = words(box->findFrame("inventory mouse tooltip description frame"), (std::string("inventory mouse tooltip description") + part).c_str());
+				details.resize(std::max(details.size(), t.size()), ' ');
+				for ( std::size_t i = 0; i < t.size(); ++i ) { if ( t[i] != ' ' ) { details[i] = t[i]; } }
+			}
+			std::replace(details.begin(), details.end(), '\n', '/');
+			say("details", details);
 			say("label_color", values ? hex(values->findField("inventory mouse tooltip identified value")->getColor()) : "");
 			for ( const char* part : { "tooltip top left", "tooltip middle background", "tooltip bottom right" } )
 			{
@@ -329,6 +346,12 @@ namespace
 		{
 			Frame* f = gui->findFrame(note);
 			say(note, words(f, "text"));
+		}
+		say("hint", words(players[clientnum]->hud.worldTooltipFrame, "prompt text"));   // "Pick up item" by the crosshair
+		{
+			Frame* chat = players[clientnum]->messageZone.chatFrame;
+			Frame* log = chat ? chat->findFrame("message box") : nullptr;
+			say("log", log && !log->isDisabled() ? "shown" : "hidden");
 		}
 		// every line of words on a mod's panel, and whether it fits the width it was given
 		if ( Frame* ui = gui->findFrame("sam_ui") )
@@ -388,6 +411,44 @@ namespace
 		return it != buttons.end() && set && pad() && set(pad(), it->second, down ? 1 : 0) == 0;
 	}
 
+	// HANDS aim: the mouse travels until the pointer of sam_set_controls is over that place.
+	void aimAt(double x, double y)
+	{
+		int px = 0, py = 0;
+		const SamValue at = SAMView::toScreen(clientnum, x, y, 0.35);
+		if ( !SAMView::pointerOnHud(clientnum, &px, &py) || !at.isMap() ) { return; }
+		const double speed = std::max(0.2, std::min(4.0, playerSettings[multiplayer ? 0 : clientnum].mousespeed / 32.0)) * yres / 1080.0;
+		SDL_Event e;
+		SDL_zero(e);
+		e.type = SDL_MOUSEMOTION;
+		e.motion.timestamp = SDL_GetTicks();
+		e.motion.xrel = (int)std::lround((at.real("x", px) - px) * xres / Frame::virtualScreenX / speed);
+		e.motion.yrel = (int)std::lround((at.real("y", py) - py) * yres / Frame::virtualScreenY / speed);
+		SDL_PushEvent(&e);
+	}
+
+	// The weapon in the local player's hands this tick, first person | on the body:
+	// "step model shown bolt | model focalx focaly focalz;". Model numbers are the game's own
+	// (what a mod's model stands for), and "shown" is the mod's file.
+	std::string weaponLook()
+	{
+		if ( clientnum < 0 || clientnum >= MAXPLAYERS || !players[clientnum] || !players[clientnum]->hud.weapon || !players[clientnum]->entity ) { return ""; }
+		const Entity* hand = players[clientnum]->hud.weapon;
+		int bolt = 0;
+		for ( node_t* node = map.entities ? map.entities->first : nullptr; node; node = node->next )
+		{
+			const Entity* e = (Entity*)node->element;
+			if ( e->behavior == &actHudArrowModel && !e->flags[INVISIBLE] ) { bolt = 1; }
+		}
+		std::string own = SAMModels::idForModelIndex(hand->sprite);
+		const Entity* limb = nullptr;
+		if ( node_t* node = list_Node(&players[clientnum]->entity->children, 6) ) { limb = (Entity*)node->element; }
+		char buf[200];
+		snprintf(buf, sizeof buf, "%d %d %s %d | %d %.2f %.2f %.2f;", hand->skill[0], SAMItems::likeModel(hand->sprite, true), own.empty() ? "-" : own.c_str(), bolt,
+			limb ? SAMItems::likeModel(limb->sprite, false) : -1, limb ? limb->focalx : 0.0, limb ? limb->focaly : 0.0, limb ? limb->focalz : 0.0);
+		return buf;
+	}
+
 	void useHands()
 	{
 		static Uint32 last = 0;
@@ -401,6 +462,7 @@ namespace
 			if ( glide == 0 ) { last = ticks; }
 			return;
 		}
+		if ( s_watching ) { s_watched += weaponLook(); }
 		if ( s_hands.empty() || ticks - last < 5 || loading || intro || !gui ) { return; }
 		last = ticks;
 		const std::string now = s_hands.front();
@@ -470,11 +532,46 @@ namespace
 			const std::string down = "pad hold " + now.substr(4), up = "pad let go " + now.substr(4);
 			next({ down.c_str(), up.c_str() });
 		}
+		else if ( now == "watched" )   // ends a "HANDS now watch" and hands over what it saw
+		{
+			s_watching = false;
+			SamEvent ev("on_packet");
+			ev.i("sender", clientnum).s("tag", "watched").s("payload", s_watched);
+			ev.fire();
+		}
+		else if ( now.compare(0, 6, "drawn ") == 0 )   // where this machine draws a creature: x y, how far above its own z, and its limbs above theirs
+		{
+			const std::string uid = rest("drawn ");
+			std::string out = uid;
+			if ( Entity* e = uidToEntity((Sint32)std::strtol(uid.c_str(), nullptr, 10)) )
+			{
+				auto above = [](const Entity* p) { return p->z - p->lerpCurrentState.z.position; };
+				double low = 1000.0, high = -1000.0;
+				for ( const Entity* p : e->bodyparts ) { low = std::min(low, above(p)); high = std::max(high, above(p)); }
+				for ( const double v : { e->lerpCurrentState.x.position, e->lerpCurrentState.y.position, above(e), low, high } ) { out += " " + std::to_string(v); }
+			}
+			SamEvent ev("on_packet");
+			ev.i("sender", clientnum).s("tag", "drawn").s("payload", out);
+			ev.fire();
+		}
 		else if ( now.compare(0, 4, "look") == 0 )
 		{
 			SamEvent ev("on_packet");
 			ev.i("sender", clientnum).s("tag", "look").s("payload", look(rest("look ")));
 			ev.fire();
+		}
+		else if ( Item* item = rest("drop ").empty() ? nullptr : uidToItem((Uint32)std::strtoul(rest("drop ").c_str(), nullptr, 10)) )   // as the item menu does
+		{
+			auto& bag = players[clientnum]->inventoryUI;
+			if ( itemIsEquipped(item, clientnum) ) { bag.activateItemContextMenuOption(item, ItemContextMenuPrompts::PROMPT_UNEQUIP_FOR_DROP); }
+			if ( !itemIsEquipped(item, clientnum) ) { bag.activateItemContextMenuOption(item, ItemContextMenuPrompts::PROMPT_DROP); }
+		}
+		else if ( Item* item = rest("sell ").empty() ? nullptr : uidToItem((Uint32)std::strtoul(rest("sell ").c_str(), nullptr, 10)) ) { sellItemToShop(clientnum, item); }
+		else if ( Item* item = rest("read ").empty() ? nullptr : uidToItem((Uint32)std::strtoul(rest("read ").c_str(), nullptr, 10)) ) { useItem(item, clientnum); }
+		else if ( now == "buy" && shopInv[clientnum] && shopInv[clientnum]->first )
+		{
+			bool all = false;
+			buyItemFromShop(clientnum, (Item*)shopInv[clientnum]->first->element, all);
 		}
 		else { SAM_WARN(MOD, "hands: '" + now + "' is no step."); }
 	}
@@ -938,6 +1035,102 @@ namespace
 		SAM_INFO(MOD, "Kit probe: " + line + ".");
 	}
 
+	// -samtestprobe=forms: a line for each player whenever this machine starts to draw them another
+	// way: the form, the model in place of the body, the limbs still drawn, where its lowest voxel
+	// is (7.50 is the floor) and, for this machine's own player, the first-person hand.
+	void watchForms()
+	{
+		static std::string last[MAXPLAYERS];
+		for ( int p = 0; p < MAXPLAYERS; ++p )
+		{
+			Entity* me = players[p] ? players[p]->entity : nullptr;
+			if ( !me || me->ticks < 10 ) { continue; }
+			const std::string form = SAMForms::formOf(p);
+			std::string line = "form " + (form.empty() ? "none" : form);
+			const int model = SAMBodies::modelForEntity(me);
+			line += ", body " + (model < 0 ? "own" : SAMModels::idForModelIndex(model));
+			int limbs = 0;
+			for ( Entity* limb : me->bodyparts )
+			{
+				if ( limb->behavior == &actPlayerLimb && !limb->flags[INVISIBLE] && SAMBodies::modelForEntity(limb) != 0 ) { ++limbs; }
+			}
+			line += limbs ? ", limbs" : ", no limbs";
+			if ( model > 0 && me->flags[INVISIBLE] && SAMBodies::hiddenByEffect(me) ) { line += ", unseen"; }
+			double fwd = 0, side = 0, up = 0, x = me->x, y = me->y, z = me->z, scale = 1;
+			if ( model > 0 && SAMBodies::offsetForEntity(me, fwd, side, up) )
+			{
+				SAMTuning::scaleModel(me, x, y, z, scale);
+				char feet[48];
+				snprintf(feet, sizeof(feet), ", lowest %.2f, middle %.2f", z + up + scale * (me->focalz + models[model]->sizez / 4.0 * me->scalez), fwd + scale * me->focalx);
+				line += feet;
+			}
+			if ( Entity* arm = players[p]->isLocalPlayer() ? players[p]->hud.arm : nullptr )
+			{
+				const int drawn = SAMBodies::modelForEntity(arm);
+				line += ", hand " + (arm->flags[INVISIBLE] || drawn == 0 ? "none" : drawn < 0 ? "own" : SAMModels::idForModelIndex(drawn));
+			}
+			if ( line == last[p] ) { continue; }
+			last[p] = line;
+			SAM_INFO(MOD, "Forms probe: player " + std::to_string(p) + ": " + line + ".");
+		}
+	}
+
+	// -samtestprobe=carry: a mod's log lines work the chest windows and say what this machine shows.
+	//   CARRY open <chest uid> <player>   (host) that player clicks the chest
+	//   CARRY put <item name> | take      into, or the first thing out of, the chest this machine has open
+	//   CARRY show <words>                the bag, the worn rings and the open chest of this machine's player
+	void carry(const std::string& line)
+	{
+		const int p = clientnum;
+		std::istringstream in(line);
+		std::string what, name;
+		in >> what;
+		std::getline(in >> std::ws, name);
+		list_t* chest = !openedChest[p] ? nullptr : multiplayer == CLIENT ? &chestInv[p] : openedChest[p]->getChestInventoryList();
+		if ( what == "open" )
+		{
+			Uint32 uid = 0; int who = 0;
+			Entity* e = std::sscanf(name.c_str(), "%u %d", &uid, &who) == 2 ? uidToEntity(uid) : nullptr;
+			if ( e ) { e->chestLidClicked = who + 1; }
+		}
+		else if ( what == "put" && chest )
+		{
+			for ( node_t* n = stats[p]->inventory.first; n; n = n->next )
+			{
+				Item* it = (Item*)n->element;
+				if ( SAMMpInventory::inventoryName(it->type) != name ) { continue; }
+				openedChest[p]->addItemToChestFromInventory(p, it, it->count, true, nullptr);
+				break;
+			}
+		}
+		else if ( what == "take" && chest && chest->first ) { takeItemFromChest(p, (Item*)chest->first->element, ((Item*)chest->first->element)->count, nullptr, true, true); }
+		else if ( what == "show" )
+		{
+			std::string out = name + ": " + std::to_string(players[p]->inventoryUI.getSizeY()) + " rows";
+			Frame* bag = players[p]->inventoryUI.frame ? players[p]->inventoryUI.frame->findFrame("inventory backpack") : nullptr;
+			if ( bag && !bag->isDisabled() )
+			{
+				out += ", bag " + std::to_string(bag->getSize().h) + " high";
+				for ( const auto& img : bag->getImages() ) { if ( !img->disabled ) { out += " [" + std::to_string(img->pos.y) + "+" + std::to_string(img->pos.h) + "]"; } }
+			}
+			int low = 0;
+			for ( node_t* n = stats[p]->inventory.first; n; n = n->next ) { const Item* it = (Item*)n->element; if ( itemCategory(it) != SPELL_CAT && !itemIsEquipped(it, p) ) { low = std::max(low, (int)it->y + 1); } }
+			out += ", used to row " + std::to_string(low) + ", rings";
+			for ( const Item* it : SAMCarry::rings(stats[p]) ) { out += " " + SAMMpInventory::inventoryName(it->type); }
+			int boxes = 0, lids = 0;
+			for ( node_t* n = map.entities->first; n; n = n->next )
+			{
+				const Entity* e = (Entity*)n->element;
+				boxes += e->behavior == &actChest;
+				lids += e->behavior == &actChestLid && uidToEntity(e->parent);
+			}
+			out += ", " + std::to_string(boxes) + " chests " + std::to_string(lids) + " lids on the floor";
+			out += !chest ? ", no chest" : ", chest";
+			for ( node_t* n = chest ? chest->first : nullptr; n; n = n->next ) { const Item* it = (Item*)n->element; out += " " + SAMMpInventory::inventoryName(it->type) + "*" + std::to_string(it->count); }
+			SAM_INFO(MOD, "Carry probe: " + out + ".");
+		}
+	}
+
 	// (from 3.14.1) -samtestprobe=select:<spell>: teach player 1 a spell and put it in their hands, as
 	// picking it would, so a test can press Cast Spell and cast it the real way (no script call selects
 	// a spell, and in singleplayer the mana is taken by the casting animation, not by castSpell).
@@ -1055,7 +1248,6 @@ bool parseArg(const char* arg)
 		return true;
 	}
 	if ( !strcmp(arg, "-samtestcontinue") ) { return s_continue = true; }
-	if ( !strcmp(arg, "-samtestcoroutines") ) { return s_coroutines = true; }
 	if ( const char* v = valueOf(arg, "-samtestfast=") )
 	{
 		s_fast = std::atoi(v);
@@ -1133,7 +1325,6 @@ void applyToStartup()
 }
 
 bool active() { return s_active; }
-bool coroutines() { return s_active && s_coroutines; }
 // Loading screens stay on the real clock: the loader waits for every one that is drawn.
 bool fast() { return s_active && s_fast >= 0; }
 double frameMs(double realMs) { return fast() && s_fast > 0 && initialized && !loading ? 1000.0 / 60.0 : realMs; }
@@ -1322,6 +1513,8 @@ void tick()
 	}
 	if ( seesScreen() ) { watchScreen(); s_probed = true; }
 	if ( s_probe == "hands" ) { useHands(); s_probed = true; }
+	if ( s_probe == "carry" ) { s_probed = true; }
+	if ( s_probe == "forms" && !intro && !loading ) { watchForms(); s_probed = true; }
 	if ( s_probe == "kit" && !s_probed && !intro && !loading && players[clientnum] && players[clientnum]->entity )
 	{
 		static Uint32 begun = 0;   // here and not in onGameTick, which a joiner's game never calls
@@ -1357,6 +1550,21 @@ void tick()
 void hands(const std::string& line)
 {
 	if ( s_active && line.compare(0, 11, "HANDS mark ") == 0 ) { SAM_INFO(MOD, "film: frame " + std::to_string(s_filmFrames) + " " + line.substr(11)); return; }
+	if ( s_active && line.compare(0, 10, "HANDS aim ") == 0 )
+	{
+		double x = 0.0, y = 0.0;
+		if ( std::sscanf(line.c_str() + 10, "%lf %lf", &x, &y) == 2 ) { aimAt(x, y); }
+		return;
+	}
+	if ( s_active && line.compare(0, 14, "HANDS now key ") == 0 )
+	{
+		const bool down = line.compare(14, 5, "hold ") == 0;
+		pushKey(down ? SDL_KEYDOWN : SDL_KEYUP, SDL_GetKeyFromName(line.substr(down ? 19 : 21).c_str()));
+		return;
+	}
+	if ( s_active && line == "HANDS now watch" ) { s_watched.clear(); s_watching = true; return; }
+	if ( s_active && (line == "HANDS now hold" || line == "HANDS now release") ) { pushMouse(line == "HANDS now hold" ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP, s_at, SDL_BUTTON_LEFT); return; }
+	if ( s_active && s_probe == "carry" && line.compare(0, 6, "CARRY ") == 0 && !intro ) { carry(line.substr(6)); return; }
 	if ( s_active && s_probe == "hands" && line.compare(0, 6, "HANDS ") == 0 ) { s_hands.push_back(line.substr(6)); }
 }
 

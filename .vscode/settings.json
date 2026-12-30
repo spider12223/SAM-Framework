@@ -1,5 +1,5 @@
 {
-  "//": "S.A.M Framework — associates each mod JSON with its schema so VS Code gives autocomplete + inline validation as you type. Copy this file into your own mod folder's .vscode/ (or add a \"$schema\" field to each JSON) to get the same in your mod project. No extension needed — VS Code's built-in JSON support handles it.",
+  "//": "S.A.M Framework: associates each mod JSON with its schema so VS Code gives autocomplete + inline validation as you type. Copy this file into your own mod folder's .vscode/ (or add a \"$schema\" field to each JSON) to get the same in your mod project. No extension needed — VS Code's built-in JSON support handles it.",
   "json.schemas": [
     {
       "fileMatch": ["**/mod.json"],

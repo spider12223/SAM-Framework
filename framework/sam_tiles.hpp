@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------------
 
 	S.A.M Framework (Support All Mods)
-	sam_tiles.hpp — walls, floors, ceilings and skies of a mod's own.
+	sam_tiles.hpp -- walls, floors, ceilings and skies of a mod's own.
 
 	Barony's tile table is one list, images/tiles.txt, and a map stores positions in it. A mod
 	could repaint an entry of that list but not add one: the table is allocated once, at the

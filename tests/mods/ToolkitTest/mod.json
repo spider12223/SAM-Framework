@@ -1,0 +1,18 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "toolkit",
+  "name": "Toolkit Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "2.4.0",
+  "description": "Exercises every function and event added in 2.4, and ships a MagicaVoxel-format .vox so the log shows whether the converter accepted it. Start a game and read the S.A.M log: each check prints PASS or FAIL with what it saw.",
+  "monsters": [
+    "monsters/test_brute.json"
+  ],
+  "models": [
+    {
+      "id": "toolkit:mv_probe",
+      "file": "models/magicavoxel_probe.vox"
+    }
+  ]
+}

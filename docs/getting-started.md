@@ -1,6 +1,6 @@
-# Getting Started — your first S.A.M mod in 5 minutes
+# Getting Started: your first S.A.M mod in 5 minutes
 
-You'll make a tiny mod that adds one class and one item — all JSON, no C++.
+You'll make a tiny mod that adds one class and one item: all JSON, no C++.
 
 > Once you want scripting: **[scripting-reference.md](scripting-reference.md)** is the guide,
 > and **[function-reference.md](function-reference.md)** is the complete list of every
@@ -20,13 +20,13 @@ my_first_mod/
 
 ## 2. Turn on autocomplete (recommended)
 
-S.A.M publishes JSON Schemas so your editor validates and autocompletes as you type — you'll see the valid options for every field and get red squiggles on typos *before* you ever launch the game.
+S.A.M publishes JSON Schemas so your editor validates and autocompletes as you type: you'll see the valid options for every field and get red squiggles on typos *before* you ever launch the game.
 
-**Easiest (per file):** put a `$schema` line at the top of each JSON (see the examples below). Works in VS Code with no setup — its built-in JSON support fetches the schema and lights up autocomplete. (If you prefer YAML-style hints, the `redhat.vscode-yaml` extension also honors it, but it isn't required for JSON.)
+**Easiest (per file):** put a `$schema` line at the top of each JSON (see the examples below). Works in VS Code with no setup: its built-in JSON support fetches the schema and lights up autocomplete. (If you prefer YAML-style hints, the `redhat.vscode-yaml` extension also honors it, but it isn't required for JSON.)
 
-**Or (whole folder):** drop a `.vscode/settings.json` into your mod folder — copy [the one in this repo](../.vscode/settings.json). It maps `mod.json`, `classes/*.json`, `items/*.json`, and `patches/*.json` to their schemas automatically, so you don't need a `$schema` line in every file.
+**Or (whole folder):** drop a `.vscode/settings.json` into your mod folder: copy [the one in this repo](../.vscode/settings.json). It maps `mod.json`, `classes/*.json`, `items/*.json`, and `patches/*.json` to their schemas automatically, so you don't need a `$schema` line in every file.
 
-> Tip: the [**Mod Builder** GUI](https://spider12223.github.io/SAM-Framework/) already stamps `$schema` into every file it exports — so if you build your mod there, autocomplete just works when you open the files.
+> Tip: the [**Mod Builder** GUI](https://spider12223.github.io/SAM-Framework/) already stamps `$schema` into every file it exports, so if you build your mod there, autocomplete just works when you open the files.
 
 ## 3. mod.json
 
@@ -93,10 +93,10 @@ Editor's loadout board has a Look box for the items that have several looks.
 
 1. Zip/copy the `my_first_mod/` folder into `…/steamapps/common/Barony/mods/` (with the S.A.M build installed).
 2. Launch Barony → **Mods** → enable **My First Mod** → **Play**.
-3. Pick **Warden** on the class-select screen. Check `sam_log.txt` in the Barony folder if anything doesn't show up — S.A.M logs exactly which file and field to fix, with a "did you mean?" for typos.
+3. Pick **Warden** on the class-select screen. Check `sam_log.txt` in the Barony folder if anything doesn't show up: S.A.M logs exactly which file and field to fix, with a "did you mean?" for typos.
 
 ## Next steps
 
 - **Full field reference:** [schema-reference.html](https://spider12223.github.io/SAM-Framework/docs/schema-reference.html)
-- **Rebalance vanilla items** (that stack with other mods): add a `patches/` file — see `patch.schema.json`
+- **Rebalance vanilla items** (that stack with other mods): add a `patches/` file: see `patch.schema.json`
 - **Reserve your namespace:** open a PR to [`registry/namespaces.json`](../registry/namespaces.json)

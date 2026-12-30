@@ -1,0 +1,8 @@
+{
+  "namespace": "itemdataonline",
+  "name": "Item Data Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "Unattended two-player test of sam_set_item_data on the JOINER's items. Run it with tests/tools/run_mp_test.sh."
+}

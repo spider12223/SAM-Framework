@@ -1,5 +1,5 @@
 ===============================================================================
-  S.A.M FRAMEWORK — THIRD-PARTY NOTICES
+  S.A.M FRAMEWORK: THIRD-PARTY NOTICES
 ===============================================================================
 
 S.A.M Framework ("Support All Mods") is an unofficial community modding
@@ -15,8 +15,15 @@ reproduced when the software is redistributed in binary form. They are
 reproduced here in full for that purpose. These notices were copied from
 Barony's own LICENSE.txt.
 
-Barony and any patched build of it belong to Turning Wheel LLC and are not part
-of the S.A.M source repository; you must own a copy of Barony to use S.A.M.
+The MIT License in the LICENSE file covers only S.A.M's own source code, JSON
+schemas, Mod Builder, tests and documentation. It does not cover Barony. Barony
+and any patched build of it belong to Turning Wheel LLC and are not part of the
+S.A.M source repository; you must own a copy of Barony to use S.A.M.
+
+These pictures in this repository are Barony's own art. They belong to Turning
+Wheel LLC and are not under the MIT License either: the item icons in
+gui/public/item-icons/, and Hunter_LabelName_1Row.png, Hunter_LabelName_2Row.png
+and Hunting_Drawer_Slots.png in assets/workbench/.
 
 -------------------------------------------------------------------------------
 1. Barony

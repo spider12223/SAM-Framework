@@ -1,0 +1,13 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:gloves_fixed",
+  "name_identified": "twin gloves",
+  "name_unidentified": "twin gloves",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_GLOVES",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model": "models/helmtwin/glove_a.vox",
+  "worn_like": "GAUNTLETS"
+}

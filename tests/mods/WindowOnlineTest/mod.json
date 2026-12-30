@@ -1,0 +1,8 @@
+{
+  "namespace": "windowonline",
+  "name": "Window Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended two-player test of what WindowTest checks alone, on the joiner's screen."
+}

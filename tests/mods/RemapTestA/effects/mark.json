@@ -1,0 +1,7 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/effect.schema.json",
+  "id": "aaremap:mark",
+  "name": "Mark of aaremap",
+  "tooltip": "For RemapTest.",
+  "duration_ticks": 90000
+}

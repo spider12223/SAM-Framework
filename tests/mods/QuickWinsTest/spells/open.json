@@ -1,0 +1,7 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "quickwins:open",
+  "name": "Open Bolt",
+  "payload": "force",
+  "mana_cost": 1
+}

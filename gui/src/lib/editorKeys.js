@@ -35,9 +35,9 @@ export const EDITOR_KEYS = {
   // ItemEditor.jsx buildDef(). `model_states` / `model_fp_states` have no control.
   item: [
     'id', 'name_identified', 'name_unidentified', 'description', 'category', 'slot',
-    'weapon_skill', 'traits', 'weight', 'gold_value', 'level', 'model', 'model_fp',
+    'weapon_skill', 'attack_like', 'traits', 'weight', 'gold_value', 'level', 'model', 'model_fp',
     'model_from_item', 'worn_like', 'icon', 'attributes', 'stackable', 'magic_level', 'sounds',
-    'on_hit_effect', 'on_hit_chance', 'on_hit_duration',
+    'on_hit_effect', 'on_hit_chance', 'on_hit_duration', 'while_worn',
   ],
   // MonsterEditor.jsx buildDef() -- complete against monster.schema.json today.
   monster: [

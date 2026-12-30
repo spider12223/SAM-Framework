@@ -1,5 +1,5 @@
 /*
- * Import a S.A.M mod .zip back into editable session state — the inverse of
+ * Import a S.A.M mod .zip back into editable session state -- the inverse of
  * exportZip.buildModFiles. Reads mod.json, then every declared class/item/
  * monster/spell/patch JSON, validates each, loads each class's companion
  * behavior script (classes/<name>.lua|js|ts), and captures EVERY other file
@@ -24,7 +24,7 @@ import {
 
 const SCRIPT_LANGS = ['ts', 'js', 'lua']; // detection order mirrors the loader
 
-/** Strip the stamped "$schema" key — state stays URL-free; export re-stamps it. */
+/** Strip the stamped "$schema" key -- state stays URL-free; export re-stamps it. */
 function stripSchema(obj) {
   if (obj && typeof obj === 'object' && '$schema' in obj) {
     const { $schema, ...rest } = obj;
@@ -37,20 +37,20 @@ function stripSchema(obj) {
 async function readDef(zip, path, kind, report) {
   const entry = zip.file(path);
   if (!entry) {
-    report.push({ path, message: `declared in mod.json but missing from the zip — skipped` });
+    report.push({ path, message: `declared in mod.json but missing from the zip: skipped` });
     return null;
   }
   let def;
   try {
     def = stripSchema(JSON.parse(await entry.async('string')));
   } catch (err) {
-    report.push({ path, message: `invalid JSON (${err.message}) — kept as it is, but it cannot be edited here` });
+    report.push({ path, message: `invalid JSON (${err.message}): kept as it is, but it cannot be edited here` });
     return null;
   }
   const res = validate(kind, def);
   if (!res.valid) {
     const first = res.errors[0];
-    report.push({ path, message: `${kind} validation failed${first ? ` (${first.path} ${first.message})` : ''} — kept as it is, but it cannot be edited here` });
+    report.push({ path, message: `${kind} validation failed${first ? ` (${first.path} ${first.message})` : ''}: kept as it is, but it cannot be edited here` });
     return null;
   }
   return def;
@@ -84,7 +84,7 @@ export async function parseModZip(file) {
 
   const modEntry = zip.file('mod.json');
   if (!modEntry) {
-    throw new Error('No mod.json in the zip — is this a S.A.M mod?');
+    throw new Error('No mod.json in the zip: is this a S.A.M mod?');
   }
 
   let manifest;
@@ -97,7 +97,7 @@ export async function parseModZip(file) {
   const modRes = validate('mod', manifest);
   if (!modRes.valid) {
     const first = modRes.errors[0];
-    report.push({ path: 'mod.json', message: `manifest validation failed${first ? ` (${first.path} ${first.message})` : ''} — imported anyway` });
+    report.push({ path: 'mod.json', message: `manifest validation failed${first ? ` (${first.path} ${first.message})` : ''}: imported anyway` });
   }
 
   const meta = {
@@ -182,7 +182,7 @@ export async function parseModZip(file) {
   const addAudio = (list, def, where) => {
     const key = audioKey(def);
     if (list.some((x) => audioKey(x) === key)) {
-      report.push({ path: where, message: `a second entry for "${def.id ?? def.replace}" — the game keeps the first, so this one was skipped` });
+      report.push({ path: where, message: `a second entry for "${def.id ?? def.replace}" - the game keeps the first, so this one was skipped` });
       return;
     }
     list.push(def);
@@ -199,16 +199,16 @@ export async function parseModZip(file) {
         const slug = engineAudioSlug(entry);
         addAudio(sounds, { id: ns ? `${ns}:${slug}` : slug, file: entry }, where);
       } else {
-        report.push({ path: where, message: `"${entry}" is neither a sound JSON file nor an audio file — skipped` });
+        report.push({ path: where, message: `"${entry}" is neither a sound JSON file nor an audio file: skipped` });
       }
       continue;
     }
     const def = normalizeAudioEntry(entry, ns);
-    if (!def) { report.push({ path: where, message: 'not a sound entry — skipped' }); continue; }
+    if (!def) { report.push({ path: where, message: 'not a sound entry: skipped' }); continue; }
     const res = validate('sound', def);
     if (!res.valid) {
       const first = res.errors[0];
-      report.push({ path: where, message: `sound validation failed${first ? ` (${first.path} ${first.message})` : ''} — skipped` });
+      report.push({ path: where, message: `sound validation failed${first ? ` (${first.path} ${first.message})` : ''}: skipped` });
       continue;
     }
     addAudio(sounds, def, where);
@@ -219,11 +219,11 @@ export async function parseModZip(file) {
   for (const [i, entry] of declared.music.entries()) {
     const where = `mod.json music[${i}]`;
     const def = normalizeAudioEntry(entry, ns, MUSIC_ENTRY_KEYS);
-    if (!def) { report.push({ path: where, message: 'not a music entry (music entries are objects) — skipped' }); continue; }
+    if (!def) { report.push({ path: where, message: 'not a music entry (music entries are objects): skipped' }); continue; }
     const res = validate('music', def);
     if (!res.valid) {
       const first = res.errors[0];
-      report.push({ path: where, message: `music validation failed${first ? ` (${first.path} ${first.message})` : ''} — skipped` });
+      report.push({ path: where, message: `music validation failed${first ? ` (${first.path} ${first.message})` : ''}: skipped` });
       continue;
     }
     addAudio(music, def, where);
@@ -282,7 +282,7 @@ export async function parseModZip(file) {
     byFolder++;
   }
   if (byFolder) {
-    report.push({ path: 'sounds/, music/', message: `${byFolder} audio file(s) had no entry in mod.json (the folder convention) — listed as entries so you can edit them` });
+    report.push({ path: 'sounds/, music/', message: `${byFolder} audio file(s) had no entry in mod.json (the folder convention): listed as entries so you can edit them` });
   }
 
   // An entry whose audio is not in the zip is kept (it may be meant for a file you add by

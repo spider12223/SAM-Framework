@@ -50,7 +50,7 @@ static bool readWholeFile(const std::string& path, std::string& out)
 	if ( size > MAX_MANIFEST_BYTES )
 	{
 		SAM_WARN(MOD, "Manifest " + path + " is too large (" + std::to_string((long long)size)
-			+ " bytes, cap " + std::to_string((long long)MAX_MANIFEST_BYTES) + ") — mod skipped.");
+			+ " bytes, cap " + std::to_string((long long)MAX_MANIFEST_BYTES) + ") -- mod skipped.");
 		return false;
 	}
 	f.seekg(0, std::ios::beg);
@@ -148,7 +148,7 @@ static std::string stripVersionPrefix(const std::string& v)
 }
 
 // Validate a mod's declared version windows against the current S.A.M + Barony
-// versions. Philosophy (P3): NEVER hard-block on a version mismatch — warn and
+// versions. Philosophy (P3): NEVER hard-block on a version mismatch -- warn and
 // let the player decide. The ONE exception is an explicit
 // `incompatible_with_barony_version` that matches the running game, which returns
 // false (skip). Missing/unknown versions are simply not checked.
@@ -160,12 +160,12 @@ static bool checkVersions(const SAMModManifest& m, const std::string& baronyVers
 	if ( !m.frameworkMinVersion.empty() && !versionAtLeast(SAM_FRAMEWORK_VERSION, m.frameworkMinVersion) )
 	{
 		SAM_WARN(MOD, "Mod " + label + " requires S.A.M >= " + m.frameworkMinVersion
-			+ ", you have " + SAM_FRAMEWORK_VERSION + ". Loaded anyway (may be unstable) — check for a mod update.");
+			+ ", you have " + SAM_FRAMEWORK_VERSION + ". Loaded anyway (may be unstable) -- check for a mod update.");
 	}
 	if ( !m.frameworkMaxVersion.empty() && !versionAtLeast(m.frameworkMaxVersion, SAM_FRAMEWORK_VERSION) )
 	{
 		SAM_WARN(MOD, "Mod " + label + " was built for S.A.M <= " + m.frameworkMaxVersion
-			+ ", you have " + SAM_FRAMEWORK_VERSION + ". Loaded anyway (may be unstable) — check for a mod update.");
+			+ ", you have " + SAM_FRAMEWORK_VERSION + ". Loaded anyway (may be unstable) -- check for a mod update.");
 	}
 
 	// --- Barony version window (only if we know the running game version) ---
@@ -175,18 +175,18 @@ static bool checkVersions(const SAMModManifest& m, const std::string& baronyVers
 		if ( !m.baronyMinVersion.empty() && !versionAtLeast(bv, m.baronyMinVersion) )
 		{
 			SAM_WARN(MOD, "Mod " + label + " requires Barony " + m.baronyMinVersion
-				+ "+, you have " + bv + ". Loaded anyway (may be unstable) — check for a mod update.");
+				+ "+, you have " + bv + ". Loaded anyway (may be unstable) -- check for a mod update.");
 		}
 		if ( !m.baronyMaxVersion.empty() && !versionAtLeast(m.baronyMaxVersion, bv) )
 		{
 			SAM_WARN(MOD, "Mod " + label + " was built for Barony <= " + m.baronyMaxVersion
-				+ ", you have " + bv + ". Loaded anyway (may be unstable) — check for a mod update.");
+				+ ", you have " + bv + ". Loaded anyway (may be unstable) -- check for a mod update.");
 		}
 		if ( !m.incompatibleWithBaronyVersion.empty()
 			&& stripVersionPrefix(m.incompatibleWithBaronyVersion) == bv )
 		{
 			SAM_ERROR(MOD, "Mod " + label + " declares itself INCOMPATIBLE with Barony " + bv
-				+ " — NOT loaded (explicit incompatibility).");
+				+ " -- NOT loaded (explicit incompatibility).");
 			return false;
 		}
 	}
@@ -495,7 +495,7 @@ static bool parseManifest(const std::string& jsonText, const std::string& modPat
 				if ( arePaths && SAMErrors::relPathEscapes(s) )
 				{
 					SAM_WARN(MOD, std::string("Manifest '") + key + "' entry '" + s
-						+ "' escapes the mod folder — ignored.");
+						+ "' escapes the mod folder -- ignored.");
 					continue;
 				}
 				result.push_back(s);
@@ -626,7 +626,7 @@ static bool parseManifest(const std::string& jsonText, const std::string& modPat
 	}
 	out.recipes = getStringArray("recipes", true);
 	out.plugins = getStringArray("plugins", true);
-	// v1.4.0 — standalone .vox models for sam_spawn_companion / decorative entities. An
+	// v1.4.0 -- standalone .vox models for sam_spawn_companion / decorative entities. An
 	// array of { "id": "ns:name", "file": "models/.../x.vox" }. The id is how a script
 	// names the model (sam_spawn_companion); file is the mod-relative .vox path.
 	{
@@ -642,7 +642,7 @@ static bool parseManifest(const std::string& jsonText, const std::string& modPat
 				if ( id.empty() || file.empty() ) { continue; }
 				if ( SAMErrors::relPathEscapes(file) )
 				{
-					SAM_WARN(MOD, std::string("Manifest 'models' file '") + file + "' escapes the mod folder — ignored.");
+					SAM_WARN(MOD, std::string("Manifest 'models' file '") + file + "' escapes the mod folder -- ignored.");
 					continue;
 				}
 				out.models.push_back({ id, file });
@@ -770,7 +770,7 @@ static bool parseManifest(const std::string& jsonText, const std::string& modPat
 }
 
 // Stable topological sort so that a mod's dependencies load before it does.
-// Missing dependencies (namespaces not present in the set) are ignored here —
+// Missing dependencies (namespaces not present in the set) are ignored here --
 // scan() warns about them separately. A dependency cycle falls back to declared
 // order (with a warning) so loading never hangs.
 static std::vector<SAMModManifest> sortByDependencies(const std::vector<SAMModManifest>& mods)
@@ -858,7 +858,7 @@ std::vector<SAMModManifest> SAMWorkshop::scan(
 	const std::vector<std::pair<std::string, std::string>>& mountedPaths,
 	const std::string& baronyVersion)
 {
-	// Fully clear and rebuild — never append (loadMods() fires on every Play).
+	// Fully clear and rebuild -- never append (loadMods() fires on every Play).
 	clear();
 
 	std::vector<SAMModManifest> found;
@@ -871,8 +871,8 @@ std::vector<SAMModManifest> SAMWorkshop::scan(
 		std::string text;
 		if ( !readWholeFile(manifestPath, text) )
 		{
-			// Not a S.A.M mod — just a regular asset-overlay mod. Not an error.
-			SAM_DEBUG(MOD, "No mod.json in '" + displayName + "' (" + path + ") — skipping.");
+			// Not a S.A.M mod -- just a regular asset-overlay mod. Not an error.
+			SAM_DEBUG(MOD, "No mod.json in '" + displayName + "' (" + path + ") -- skipping.");
 			continue;
 		}
 
@@ -882,7 +882,7 @@ std::vector<SAMModManifest> SAMWorkshop::scan(
 			continue; // parseManifest already logged the reason
 		}
 
-		// Version compatibility — warns on a mismatch (loads anyway), and only
+		// Version compatibility -- warns on a mismatch (loads anyway), and only
 		// skips a mod that declares an explicit incompatibility with this Barony.
 		if ( !checkVersions(manifest, baronyVersion) )
 		{
@@ -934,13 +934,13 @@ std::vector<SAMModManifest> SAMWorkshop::scan(
 				if ( pd.kind == DepKind::Required && !present.count(pd.ns) )
 				{
 					SAM_ERROR(MOD, "'" + m.name + "' [" + m.ns + "] requires mod [" + pd.ns
-						+ "] which is not loaded — NOT loaded (missing required dependency).");
+						+ "] which is not loaded -- NOT loaded (missing required dependency).");
 					removed.insert(m.ns); present.erase(m.ns); changed = true; break;
 				}
 				if ( pd.kind == DepKind::Incompatible && present.count(pd.ns) )
 				{
 					SAM_ERROR(MOD, "'" + m.name + "' [" + m.ns + "] is incompatible with loaded mod ["
-						+ pd.ns + "] — NOT loaded (declared incompatibility).");
+						+ pd.ns + "] -- NOT loaded (declared incompatibility).");
 					removed.insert(m.ns); present.erase(m.ns); changed = true; break;
 				}
 			}

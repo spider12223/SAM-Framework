@@ -1,0 +1,8 @@
+{
+  "namespace": "endlesstest",
+  "name": "Endless Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Plays examples/EndlessMode with the Use key: beats the last boss, answers the question, and walks the floors below. The run's seed says which part (1 to 5)."
+}

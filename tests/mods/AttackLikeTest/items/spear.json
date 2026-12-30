@@ -1,0 +1,16 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "attacklike:spear",
+  "name_identified": "spear",
+  "name_unidentified": "spear",
+  "description": "A test item.",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "attack_like": "IRON_SPEAR",
+  "weight": 1,
+  "gold_value": 30,
+  "level": -1,
+  "attributes": {
+    "ATK": 5
+  }
+}

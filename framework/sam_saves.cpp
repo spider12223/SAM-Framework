@@ -1,5 +1,6 @@
 // sam_saves.cpp -- see sam_saves.hpp.
 #include "sam_saves.hpp"
+#include "sam_carry.hpp"
 #include "sam_item_data.hpp"
 #include "sam_classes.hpp"
 #include "sam_effects.hpp"
@@ -333,6 +334,7 @@ void addItemData(SaveGameInfo& info)
 		const auto f = split(line, '|');
 		if ( f.size() >= 5 && f[0] == "item" ) { used.insert((Uint32)std::strtoul(f[4].c_str(), nullptr, 10)); }
 	}
+	SAMCarry::itemNumbers(used);
 	const std::string json = SAMItemData::save(used);
 	if ( !json.empty() ) { info.additional_data.push_back(std::make_pair(std::string(kItemDataKey), json)); }
 }

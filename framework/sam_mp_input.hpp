@@ -197,6 +197,16 @@ namespace SAMMpInput
 	// costs nothing in singleplayer or online. Silent, as playerMayEquip is.
 	bool playerMayCast(int player, int spellId);
 
+	// (3.20.0) More questions of the same kind, each asked on the player's own machine before
+	// anything happens or is sent, and silent when a handler refuses.
+	bool playerMayDrop(int player, const Item* item);                     // player.on_before_item_drop
+	bool playerMayTrade(int player, const Item* item, bool buying);       // player.on_before_item_buy / _sell
+	bool playerMayLearn(int player, int spellId);                         // player.on_before_spell_learned
+
+	// (3.20.0) Host and singleplayer: player.on_before_use, for a thing in the world a player is
+	// within reach of and pressed Use on. Always true on a joiner's machine: its host asks.
+	bool playerMayUse(int player, const Entity* thing);
+
 	// ------------------------------------------------------------------ revive
 
 	// Host and singleplayer, MAIN thread, before the level-change packets go out: fire
@@ -305,6 +315,13 @@ namespace SAMScriptInput
 	// Let go of one action, or every action ("" ) the scripts hold for `player`. Returns how many
 	// holds ended; -1 for a player not on this machine.
 	int release(int player, const std::string& action);
+
+	// Keep one action, or "all" of them, from the game while scripts go on seeing it (sam_is_action_held,
+	// player.on_action_pressed). What a script holds itself still reaches the game, so a mod can take
+	// Attack over and swing only when it wants to.
+	bool block(int player, const std::string& action, bool on, std::string* why);
+	bool anyBlocked();
+	bool blocked(int inputIndex, const char* binding);
 
 	// Turn `player` (on this machine) to face `yaw` radians, sam_get_facing's convention. false, with
 	// the reason in *why, for a player not here or one with no body.

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/monster.schema.json",
+  "id": "toolkit:test_brute",
+  "name": "toolkit brute",
+  "base_type": "skeleton",
+  "stats": {
+    "HP": 40,
+    "MAXHP": 40,
+    "STR": 6,
+    "LVL": 3
+  }
+}

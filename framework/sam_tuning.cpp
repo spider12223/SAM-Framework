@@ -22,6 +22,8 @@
 #include "player.hpp"
 #include "net.hpp"
 
+#include <algorithm>
+#include <climits>
 #include <map>
 
 namespace
@@ -32,7 +34,7 @@ namespace
 
 	struct Row
 	{
-		double v[SAMTuning::WHICH_COUNT] = { 1.0, 1.0 };
+		double v[SAMTuning::WHICH_COUNT] = { 1.0, 1.0, 1.0, 1.0, 1.0 };
 		double owed = 0.0;   // the part of a swing step not given yet
 	};
 	Row s_rows[MAXPLAYERS];
@@ -153,11 +155,17 @@ double SAMTuning::get(int player, Which which)
 	return ( player < 0 || player >= MAXPLAYERS ) ? 1.0 : s_rows[player].v[which];
 }
 
-bool SAMTuning::set(int player, Which which, double value, std::string& why)
+bool SAMTuning::allows(int player, Which which, double value, std::string& why)
 {
 	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
 	if ( player < 0 || player >= MAXPLAYERS ) { why = "there is no player " + std::to_string(player) + "."; return false; }
-	if ( !inRange(which, value) ) { why = which == ATTACK_SPEED ? "the speed must be 0.25 to 4." : "the weight must be 0 to 10."; return false; }
+	if ( !inRange(which, value) ) { why = which == ATTACK_SPEED ? "the speed must be 0.25 to 4." : "the number must be 0 to 10."; return false; }
+	return true;
+}
+
+bool SAMTuning::set(int player, Which which, double value, std::string& why)
+{
+	if ( !allows(player, which, value, why) ) { return false; }
 	if ( s_rows[player].v[which] == value ) { return true; }
 	s_rows[player].v[which] = value;
 	sendAll(OP_PLAYER, playerBody(player, which));
@@ -181,6 +189,23 @@ double SAMTuning::attackSpeedOf(const Stat* who)
 		if ( stats[i] == who ) { return s_rows[i].v[ATTACK_SPEED]; }
 	}
 	return 1.0;
+}
+
+int SAMTuning::hungerTicks(const Stat* who, int ticks)
+{
+	for ( int i = 0; i < MAXPLAYERS; ++i )
+	{
+		if ( stats[i] != who || s_rows[i].v[HUNGER_RATE] == 1.0 ) { continue; }
+		const double rate = s_rows[i].v[HUNGER_RATE];
+		return rate <= 0.0 ? INT_MAX : (int)std::min(1.0e9, std::max(1.0, ticks / rate));
+	}
+	return ticks;
+}
+
+int SAMTuning::price(int player, Which which, int gold)
+{
+	const double k = get(player, which);
+	return k == 1.0 ? gold : (int)std::min(1.0e9, gold * k);
 }
 
 bool SAMTuning::setBodyScale(std::uint32_t uid, double scale, std::string& why)

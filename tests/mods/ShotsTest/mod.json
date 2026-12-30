@@ -1,0 +1,8 @@
+{
+  "namespace": "shotstest",
+  "name": "Shots Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended test of what a shot can do (bounce, pierce, chase, come back, circle, fall), sam_set_projectile and sam_set_glow, and how many shots the game can take."
+}

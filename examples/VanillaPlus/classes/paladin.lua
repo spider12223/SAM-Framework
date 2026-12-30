@@ -1,4 +1,4 @@
--- Paladin — faith mends the shield-arm, and shelters the faithful at death's door.
+-- Paladin: faith mends the shield-arm, and shelters the faithful at death's door.
 --
 -- player.on_block arrived in framework v1.6.0, which is why this mod's mod.json asks for
 -- that version: on anything older the block-heal below would simply never fire, silently.
@@ -22,7 +22,7 @@ function on_event(event)
 
   elseif event.name == "on_before_damage" then
     -- Divine intervention: once per floor, a blow that finds you at/below 30% HP is
-    -- turned aside and you are healed. (Emulated "invincibility" — there is no
+    -- turned aside and you are healed. (Emulated "invincibility" - there is no
     -- EFF_INVINCIBLE, so we cancel the incoming damage directly. sam_modify_damage
     -- only works inside on_before_damage.)
     if not mine(event.player) then return end

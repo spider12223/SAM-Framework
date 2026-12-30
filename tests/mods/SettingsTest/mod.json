@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "settingstest",
+  "name": "Settings Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.0.0",
+  "description": "Self-verifying test for mod actions and mod settings: sam_register_action, sam_register_setting, sam_get_setting, sam_set_setting, sam_list_settings and the mod.on_setting_changed event. Start a game and read sam_log.txt: every check runs the moment the game starts and the last lines are a pass and fail total. Then look: Settings > Controls > Bindings has two rows under Settings Test, and Settings > General ends in a MOD SETTINGS section with a slider, a toggle, a dropdown, a number and a text box. Run it a second time to prove a value survives a restart: the first run leaves the slider at 2.5 on purpose and writes a marker saying so, and the second run FAILS if 2.5 did not come back (the marker is how it tells a broken save from a machine nothing was saved on)."
+}

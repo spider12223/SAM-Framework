@@ -1,0 +1,8 @@
+{
+  "namespace": "itemdatajs",
+  "name": "Item Data Test JS",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "The JavaScript half of ItemDataTest: it reads what Lua wrote, and writes its own."
+}

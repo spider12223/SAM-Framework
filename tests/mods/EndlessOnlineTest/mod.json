@@ -1,0 +1,8 @@
+{
+  "namespace": "endlessonline",
+  "name": "Endless Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended two-player test of examples/EndlessMode: the joiner is asked, and both stand on the same floor below."
+}

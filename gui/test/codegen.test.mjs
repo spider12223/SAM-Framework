@@ -2,7 +2,7 @@
  * Runs the block builder's REAL generateLua() output through a REAL Lua 5.4.7 interpreter.
  *
  * Why this exists: every builder bug so far has been a script that parses fine and does the
- * wrong thing quietly. Reading generated Lua does not catch those. Executing it does — the
+ * wrong thing quietly. Reading generated Lua does not catch those. Executing it does -- the
  * "for a while" revert destroyed up to 98 STR permanently for a year and looked correct on
  * the page, because the bug only appears when sam_set_stat's clamp truncates the buff and
  * the revert subtracts the un-truncated amount.
@@ -375,7 +375,7 @@ check('event_item_is matches the identified item',
   `S.fire('player.on_item_identified', {player=0, item_type='GEM_DIAMOND'})`,
   { start: '{STR=10}', want: { STR: 15 } });
 
-// v1.2.10: item-category condition (identify any GEM) — uses sam_get_item_category.
+// v1.2.10: item-category condition (identify any GEM) -- uses sam_get_item_category.
 check('event_item_category_is fires for a gem',
   [rule('player.on_item_identified',
     [act('set_stat', { stat: 'STR', amount: 5, duration: 'permanently' })],
@@ -394,7 +394,7 @@ check('event_item_category_is does NOT fire for a non-gem',
 // v1.3.1 (solidius): abilities kept firing after death (gold counter still ticking on a
 // corpse). The "player is alive" condition gates it, and the tick handler now skips dead
 // players on its own. samsim's stats are global (sam_get_stat ignores the player arg), so
-// the tick body runs once per living slot — an idempotent action (move_speed SET) makes
+// the tick body runs once per living slot -- an idempotent action (move_speed SET) makes
 // that observable without 4x-compounding.
 check('player_alive gate fires while alive',
   [rule('player.on_hit',
@@ -420,7 +420,7 @@ check('a timer DOES fire while alive',
   `S.seconds(2)`,
   { start: '{HP=50}', want: { speed: '2.0' } });
 
-// Event-level xp / hunger (solidius: "individual values for hunger and exp") — the amount
+// Event-level xp / hunger (solidius: "individual values for hunger and exp") -- the amount
 // from THIS gain / the hunger at THIS change, distinct from the running-total stat compare.
 check('xp_amount_cmp fires on a big xp gain (reads event.amount)',
   [rule('player.on_xp_gained',
@@ -451,7 +451,7 @@ check('hunger_now_cmp does NOT fire when well-fed',
   { start: '{STR=10}', want: { STR: 10 } });
 
 // ---------------------------------------------------------------------------------
-// Guards the adversarial design panel demanded — these are pure-JS asserts, no Lua needed.
+// Guards the adversarial design panel demanded -- these are pure-JS asserts, no Lua needed.
 // ---------------------------------------------------------------------------------
 function assert(name, cond) {
   if (cond) { pass++; } else { fail++; failures.push({ name, why: 'assertion failed', lua: '' }); }
@@ -1251,7 +1251,7 @@ if (LUA) {
 // ---------------------------------------------------------------------------------
 if (!LUA) {
   console.log('SKIP: no lua interpreter found (set SAM_LUA=/path/to/lua.exe).');
-  console.log('      Build one from framework/lua54 — it is the same 5.4.7 the game runs.');
+  console.log('      Build one from framework/lua54 -- it is the same 5.4.7 the game runs.');
   process.exit(0);
 }
 for (const f of failures) {

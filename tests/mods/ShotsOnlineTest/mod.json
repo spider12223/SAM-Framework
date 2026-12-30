@@ -1,0 +1,8 @@
+{
+  "namespace": "shotsonline",
+  "name": "Shots Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended two-player test: the joiner sees the same shots and glows as the host, and gets the kills of their own shots."
+}

@@ -701,7 +701,7 @@ void SAMLogger::log(SAMLogLevel level, const std::string& module, const std::str
 		if ( phase == Phase::ModLoad ) { loadErrors.push_back(message); }
 	}
 
-	// Timestamp field — add a session-relative stamp during gameplay.
+	// Timestamp field -- add a session-relative stamp during gameplay.
 	std::string tsField = "[" + getTimestamp();
 	if ( phase == Phase::Gameplay ) { tsField += " " + relativeStamp(); }
 	tsField += "]";

@@ -1,5 +1,5 @@
 /*-------------------------------------------------------------------------------
-	S.A.M Framework — room injection. See sam_rooms.hpp for the ordering invariant.
+	S.A.M Framework -- room injection. See sam_rooms.hpp for the ordering invariant.
 -------------------------------------------------------------------------------*/
 
 #include "sam_rooms.hpp"

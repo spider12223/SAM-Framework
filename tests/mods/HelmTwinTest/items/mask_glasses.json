@@ -1,0 +1,13 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:mask_glasses",
+  "name_identified": "glasses-like mask",
+  "name_unidentified": "glasses-like mask",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_MASK",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model": "models/helmtwin/mask_c.vox",
+  "worn_like": "TOOL_GLASSES"
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "onlinecarry",
+  "name": "Online Carry Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.15.0",
+  "description": "Unattended two-player test: both players fall, the joiner's companion carries the run to the next floor, and both stand up there. Run it with tests/tools/run_mp_test.sh."
+}

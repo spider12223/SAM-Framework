@@ -8,11 +8,11 @@ PyInstaller.
 
 Where the payload comes from (see resolve_payload):
   * If the installer was built WITH a bundled payload (the old .spec passed the
-    files via `datas`), it installs those — works fully offline.
+    files via `datas`), it installs those -- works fully offline.
   * Otherwise it DOWNLOADS the newest release assets from GitHub at install time.
     This is the default from v1.0.0 on: it means publishing a release updates every
     installer already out in the wild, so we never rebuild and re-upload an installer
-    per version again. It also drops the build from ~18 MB to ~11.6 MB — not smaller,
+    per version again. It also drops the build from ~18 MB to ~11.6 MB -- not smaller,
     because PyInstaller's bundled Python + tkinter runtime is the bulk of it; only the
     payload's ~6.4 MB compressed footprint goes away. The real win is not rebuilding.
 
@@ -51,10 +51,10 @@ TS_PAYLOAD_NAME = "typescript.js" # bundled TypeScript compiler for .ts mod scri
 
 # Where to fetch the payload when this installer was built WITHOUT a bundled copy.
 # "/releases/latest/download/<asset>" is a permanent GitHub redirect to the newest
-# release's asset of that name — no API call, so no token and no rate limit. That is
+# release's asset of that name -- no API call, so no token and no rate limit. That is
 # the whole point: cutting a release updates every installer already in the wild, and
 # we never rebuild/re-upload an 18 MB installer again. It only works while the asset
-# names below stay stable across releases — do not rename them.
+# names below stay stable across releases -- do not rename them.
 REPO_SLUG = "spider12223/SAM-Framework"
 RELEASE_LATEST = "https://github.com/" + REPO_SLUG + "/releases/latest/download"
 EXE_ASSET = "barony.exe"
@@ -86,7 +86,7 @@ MOD_BUILDER = "https://spider12223.github.io/SAM-Framework/"
 
 
 # --------------------------------------------------------------------------- #
-#  Detection + install logic (pure, GUI-independent — also used by --selftest)
+#  Detection + install logic (pure, GUI-independent -- also used by --selftest)
 # --------------------------------------------------------------------------- #
 def resource_path(name):
     """Absolute path to a bundled resource, whether running frozen or from source."""
@@ -235,7 +235,7 @@ def _download(url, dst, label, on_progress=None, lo=0.0, hi=1.0):
             "Note it downloads from TWO addresses: github.com and "
             "release-assets.githubusercontent.com. Some school, office and DNS-filtered "
             "networks allow the first and block the second. If your connection is fine, "
-            "that is the likely cause -- try another network, or download barony.exe "
+            "that is the likely cause. Try another network, or download barony.exe "
             "manually from the releases page and copy it over yourself.\n\nDetails: %s" % (label, exc)
         ) from exc
 
@@ -331,13 +331,13 @@ def _is_sam_exe(path, on_error):
 
 def _verify_exe(path):
     """Make sure we downloaded a real Windows executable and not a truncated file or an
-    HTML error page. This runs BEFORE we touch the player's game folder — writing a
+    HTML error page. This runs BEFORE we touch the player's game folder -- writing a
     bogus barony.exe would leave them unable to launch."""
     size = os.path.getsize(path) if os.path.isfile(path) else 0
     if size < MIN_EXE_BYTES:
         raise RuntimeError(
             "The downloaded barony.exe is only %d bytes, which is far too small to be "
-            "real — the download was probably interrupted or GitHub returned an error "
+            "real. The download was probably interrupted or GitHub returned an error "
             "page. Nothing was changed; please try again." % size
         )
     with open(path, "rb") as f:
@@ -377,7 +377,7 @@ def resolve_payload(on_progress=None, lo=0.0, hi=1.0):
     """Return (sam_exe_path, typescript_path) to install from.
 
     If this installer was built with a bundled payload we use it (works offline). A
-    lean build has no bundle, so we download the newest release assets instead — that
+    lean build has no bundle, so we download the newest release assets instead -- that
     is what lets a new S.A.M release reach existing installers without rebuilding one.
     Downloads land in a temp dir; install_sam() copies from there."""
     bundled = resource_path(PAYLOAD_NAME)
@@ -427,13 +427,13 @@ def install_sam(barony_exe, sam_src, ts_src=None, on_progress=None):
     """Perform the actual install: back up barony.exe -> barony_vanilla.exe unless it is
     already a S.A.M build (an older original is kept beside it under its own name, see
     _set_aside), then copy sam_src over barony.exe. Reports via
-    on_progress(fraction_0_to_1, status_text_or_None). Raises on any failure —
+    on_progress(fraction_0_to_1, status_text_or_None). Raises on any failure --
     the caller shows the error; the original file is left in place on failure.
     This is GUI-independent so it can be tested directly."""
     if not os.path.isfile(sam_src):
         raise FileNotFoundError(
             "The S.A.M barony.exe to install could not be found. If this installer was "
-            "meant to download it, the download did not complete — try again."
+            "meant to download it, the download did not complete. Try again."
         )
 
     def report(frac, status=None):
@@ -507,9 +507,9 @@ def install_sam(barony_exe, sam_src, ts_src=None, on_progress=None):
         # backup. Keeping only the old one lost the new one, and "going back" gave an outdated game.
         kept = _set_aside(vanilla)
         backup_is_good = False
-        report(0.0, "Barony was updated — keeping the older original as %s…" % os.path.basename(kept))
+        report(0.0, "Barony was updated: keeping the older original as %s…" % os.path.basename(kept))
     if backup_is_good:
-        report(0.4, "Existing backup found — keeping barony_vanilla.exe.")
+        report(0.4, "Existing backup found: keeping barony_vanilla.exe.")
     elif _is_sam_exe(barony_exe, on_error=True):
         # Current game exe is already S.A.M and we have no usable backup. Backing up now
         # would save S.A.M *as* vanilla and lose the original for good. Refuse instead.
@@ -536,7 +536,7 @@ def install_sam(barony_exe, sam_src, ts_src=None, on_progress=None):
                 "\n3. Run this installer again once that finishes."
             )
         if os.path.exists(vanilla):
-            report(0.0, "Existing backup looks damaged — replacing it…")
+            report(0.0, "Existing backup looks damaged: replacing it…")
         else:
             report(0.0, "Backing up your original barony.exe → barony_vanilla.exe…")
         copy_chunked(barony_exe, vanilla, 0.0, 0.4)
@@ -544,7 +544,7 @@ def install_sam(barony_exe, sam_src, ts_src=None, on_progress=None):
     report(0.4, "Installing the S.A.M Framework barony.exe…")
     copy_chunked(sam_src, barony_exe, 0.4, 0.8)
 
-    # typescript.js — the TypeScript compiler for .ts mod scripts. Lua and
+    # typescript.js -- the TypeScript compiler for .ts mod scripts. Lua and
     # JavaScript scripts work without it, but .ts needs it deployed next to the
     # exe. Bundled in the installer; deployed into the same Barony folder.
     if ts_src and os.path.isfile(ts_src):
@@ -581,7 +581,7 @@ class Installer(tk.Tk):
         floor = ttk.Frame(self, style="Floor.TFrame")
         floor.pack(fill="both", expand=True)
         self._build_header(floor)
-        # Persistent attribution footer — the always-visible "about" line
+        # Persistent attribution footer -- the always-visible "about" line
         # (BSD 2-Clause requires the Barony notice be reproduced in the binary).
         ttk.Label(floor, text=ATTRIBUTION, style="Floor.TLabel", anchor="center").pack(
             side="bottom", fill="x", pady=(0, self.u(12)))
@@ -608,7 +608,7 @@ class Installer(tk.Tk):
                 APP_TITLE,
                 "The install is still running.\n\n"
                 "Closing now could leave your Barony folder half-updated. Please wait for it "
-                "to finish -- it only takes a few seconds.",
+                "to finish. It only takes a few seconds.",
             )
             return
         self.destroy()
@@ -960,7 +960,7 @@ class Installer(tk.Tk):
             messagebox.showerror(
                 APP_TITLE,
                 "No barony.exe was found in that folder.\n\n"
-                "Pick the folder that contains barony.exe — usually:\n"
+                "Pick the folder that contains barony.exe, usually:\n"
                 r"...\Steam\steamapps\common\Barony",
             )
 
@@ -987,13 +987,13 @@ class Installer(tk.Tk):
         self.show_installing()
         # Thread-safe hand-off: the worker touches ONLY this queue, never Tk.
         # A poller on the MAIN thread (scheduled via after) drains it and does
-        # every UI update — the one correct way to update tkinter from a thread.
+        # every UI update -- the one correct way to update tkinter from a thread.
         self._queue = queue.Queue()
         threading.Thread(target=self._install_worker, daemon=True).start()
         self.after(50, self._pump_queue)
 
     def _install_worker(self):
-        # Runs OFF the main thread. Must not call any tkinter method — only the
+        # Runs OFF the main thread. Must not call any tkinter method -- only the
         # queue, which is thread-safe.
         tmp_dir = None
         try:
@@ -1018,7 +1018,7 @@ class Installer(tk.Tk):
             self._queue.put(("finished", None, None))
 
     def _pump_queue(self):
-        # Runs on the MAIN thread — the only place that touches Tk widgets.
+        # Runs on the MAIN thread -- the only place that touches Tk widgets.
         try:
             while True:
                 kind, a, b = self._queue.get_nowait()

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/effect.schema.json",
+  "id": "worntest:glow",
+  "name": "Glow",
+  "tooltip": "It glows.",
+  "duration_ticks": 500
+}

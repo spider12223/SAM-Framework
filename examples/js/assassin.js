@@ -1,8 +1,8 @@
-// Example S.A.M behavior script — JavaScript (quickjs-ng).
+// Example S.A.M behavior script -- JavaScript (quickjs-ng).
 //
 // Place a .js file next to a class JSON with the SAME base name and S.A.M loads
 // it automatically:  classes/assassin.json  +  classes/assassin.js
-// (.lua and .ts siblings, if present, load too — all receive every event.)
+// (.lua and .ts siblings, if present, load too -- all receive every event.)
 //
 // Runs in a sandboxed engine: no fs/network/os, a memory + time budget, and only
 // copied primitives cross the boundary (never engine pointers). Host-authoritative.

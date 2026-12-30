@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "attacklike:axelike",
+  "name_identified": "axelike",
+  "name_unidentified": "axelike",
+  "description": "A test item.",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "attack_like": "RAPIER",
+  "weight": 1,
+  "gold_value": 30,
+  "level": -1,
+  "attributes": {
+    "ATK": 7
+  },
+  "weapon_skill": "axe"
+}

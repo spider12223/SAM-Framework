@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:hat_plain",
+  "name_identified": "plain hat",
+  "name_unidentified": "plain hat",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_HELM",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model": "models/helmtwin/hat_b.vox"
+}

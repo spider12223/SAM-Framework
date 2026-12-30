@@ -1,5 +1,5 @@
 /*-------------------------------------------------------------------------------
-	S.A.M Framework — Custom status effects registry + engine-hook helpers.
+	S.A.M Framework -- Custom status effects registry + engine-hook helpers.
 	See sam_effects.hpp for the design + the IRON no-op rule.
 -------------------------------------------------------------------------------*/
 
@@ -9,11 +9,9 @@
 #include "sam_errors.hpp"
 #include "nlohmann/json.hpp"
 
-#include "main.hpp"   // umbrella — provides the FMOD decls stat.hpp needs under USE_FMOD
+#include "main.hpp"   // umbrella -- provides the FMOD decls stat.hpp needs under USE_FMOD
 #include "stat.hpp"   // Stat, getEffectActive, NUMEFFECTS
-#ifndef EDITOR
 #	include "ui/GameUI.hpp" // StatusEffectQueue_t::StatusEffectDefinitions_t::allEffects (HUD display)
-#endif
 
 #include <fstream>
 #include <sstream>
@@ -23,7 +21,7 @@
 using nlohmann::json;
 static const char* MOD = "EFFECTS";
 
-// v1.5.0 — allowlist for an effect's "grants": only these safe vanilla flags may be re-asserted
+// v1.5.0 -- allowlist for an effect's "grants": only these safe vanilla flags may be re-asserted
 // by a custom effect (they have no immunity/removal side-logic that would fight us). Returns the
 // EFF_ slot, or -1 for anything not on the list.
 static int samGrantFlagToSlot(const std::string& nameIn)
@@ -57,7 +55,7 @@ namespace
 		return true;
 	}
 
-	// Registry — EMPTY in vanilla (the whole no-op guarantee).
+	// Registry -- EMPTY in vanilla (the whole no-op guarantee).
 	std::map<int, SAMEffectDef> s_bySlot;       // engine slot 135..159 -> def
 	std::map<std::string, int>  s_byName;        // "ns:effect" -> slot
 	int s_nextSlot = SAM_EFFECT_SLOT_BASE;
@@ -118,13 +116,13 @@ void SAMEffects::loadFromManifest(const SAMModManifest& manifest)
 		}
 		if ( s_byName.count(def.id) )
 		{
-			SAM_WARN(MOD, "Duplicate effect id '" + def.id + "' — keeping the first, skipping this one.");
+			SAM_WARN(MOD, "Duplicate effect id '" + def.id + "' -- keeping the first, skipping this one.");
 			continue;
 		}
 		if ( s_nextSlot >= NUMEFFECTS )
 		{
 			SAM_ERROR(MOD, "Custom-effect slots full (" + std::to_string(NUMEFFECTS - SAM_EFFECT_SLOT_BASE)
-				+ " max) — skipping '" + def.id + "'.");
+				+ " max) -- skipping '" + def.id + "'.");
 			continue;
 		}
 
@@ -146,7 +144,7 @@ void SAMEffects::loadFromManifest(const SAMModManifest& manifest)
 					const int slot = samGrantFlagToSlot(el.get<std::string>());
 					if ( slot >= 0 ) { def.grants.push_back(slot); }
 					else { SAM_WARN(MOD, "effect '" + def.id + "' grants unsupported flag '" + el.get<std::string>()
-						+ "' (allowed: LEVITATING, INVISIBLE, TELEPATH) — ignored."); }
+						+ "' (allowed: LEVITATING, INVISIBLE, TELEPATH) -- ignored."); }
 				}
 			}
 		}
@@ -299,7 +297,6 @@ void SAMEffects::suppressCurableForTest(bool on) { s_curableSuppressed = on; }
 
 void SAMEffects::reapplyDisplayEntries()
 {
-#ifndef EDITOR
 	// A neutral vanilla status-fx icon, used when a mod ships no icon of its own so a custom
 	// effect always renders SOMETHING on the HUD.
 	static const char* const kFallbackIcon = "*images/ui/HUD/statusfx/bellbuff.png";
@@ -331,5 +328,4 @@ void SAMEffects::reapplyDisplayEntries()
 	{
 		SAM_INFO(MOD, "Re-applied " + std::to_string(s_bySlot.size()) + " custom-effect HUD entries.");
 	}
-#endif
 }

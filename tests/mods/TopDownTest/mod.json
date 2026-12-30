@@ -1,0 +1,8 @@
+{
+  "namespace": "topdowntest",
+  "name": "TopDownTest",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "Plays examples/TopDown with a real pointer and the real Attack key."
+}

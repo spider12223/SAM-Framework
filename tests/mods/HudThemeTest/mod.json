@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "hudthemetest",
+  "name": "Hud Theme Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "The game's own interface pictures, coloured and swapped by a script. Run: tools/run_mod_test.sh HudThemeTest --probe uitheme --timeout 60 --keep-log <log>, then tests/HudThemeTest/check_log.sh <log>."
+}

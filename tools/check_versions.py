@@ -3,7 +3,7 @@
 Fail if the version string has drifted between the places that carry it.
 
 This exists because it kept happening. The Workshop description sat at v0.7.0 for five
-releases while the exe went to 1.2.2, and then drifted again one release later — because
+releases while the exe went to 1.2.2, and then drifted again one release later -- because
 a release touches sam_logger.hpp / installer.py / the .spec / framework_version.json and
 nothing ever looks at the prose. Nothing kept them honest, so they weren't.
 
@@ -24,7 +24,7 @@ def read(rel):
 
 
 def main():
-    # sam_logger.hpp is the source of truth — it's what the exe stamps into its banner.
+    # sam_logger.hpp is the source of truth -- it's what the exe stamps into its banner.
     p, text = read("framework/sam_logger.hpp")
     m = re.search(r'#define SAM_FRAMEWORK_VERSION "([0-9.]+)"', text or "")
     if not m:
@@ -53,6 +53,7 @@ def main():
     # had gone stale unnoticed -- found by grep during a release, not by this script.
     check("gui/src/pages/Dashboard.jsx",
           r"const SAM_FRAMEWORK_VERSION = '([0-9.]+)'", "dashboard version")
+    check("gui/package.json", r'"version":\s*"([0-9.]+)"', "version")
 
     # RETIRED CHECKS. Each of these guarded something that no longer exists, and each was
     # reporting DRIFT on a release where nothing had drifted. That is the worse failure: a

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/class.schema.json",
+  "id": "zzremap:squire",
+  "name": "Squire of zzremap",
+  "description": "For RemapTest.",
+  "stats": { "STR": 1 }
+}

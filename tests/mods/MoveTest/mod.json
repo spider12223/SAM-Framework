@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "movetest",
+  "name": "Move Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.7.0",
+  "description": "Self-verifying test for moving a player through the game's own controls: sam_hold_input, sam_press_input, sam_release_input, sam_set_facing. Run with the companion: tools/run_mod_test.sh MoveTest,MoveTestJS --timeout 240"
+}

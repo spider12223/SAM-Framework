@@ -1,0 +1,11 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "comptest:salamanderish",
+  "name": "Salamanderish Test",
+  "host_body": "salamander",
+  "description": "A salamander body with its own legs: the game pushes back only the salamander's own feet.",
+  "limb_models": {
+    "leg_right": "models/creatures/skeleton/skeleton_legright.vox",
+    "leg_left": "models/creatures/skeleton/skeleton_legleft.vox"
+  }
+}

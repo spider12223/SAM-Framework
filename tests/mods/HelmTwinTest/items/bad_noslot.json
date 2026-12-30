@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:bad_noslot",
+  "name_identified": "bad sword",
+  "name_unidentified": "bad sword",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "worn_like": "HAT_BOUNTYHUNTER"
+}

@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------------
 
 	S.A.M Framework (Support All Mods)
-	sam_world.hpp — world queries, terrain and mechanisms.
+	sam_world.hpp -- world queries, terrain and mechanisms.
 
 	WHY THIS EXISTS. Until now a script could see creatures and nothing else:
 	sam_get_nearby_entities skips any entity whose behavior is not actMonster or actPlayer,
@@ -74,7 +74,7 @@ public:
 
 	// Can something WALK (or fly) from A to B at all? This is the softlock check: after a
 	// mod edits terrain it can ask whether the exit is still reachable before committing.
-	static bool connected(int x1, int y1, int x2, int y2, bool flying);
+	static bool connected(int x1, int y1, int x2, int y2, bool flying, bool barred = false);
 
 	// Light level at a tile, 0..255, computed exactly the way Entity::entityLight does --
 	// so it is literally the number monster vision thresholds on, not an approximation of it.
@@ -90,6 +90,8 @@ public:
 	// Entities of a KIND near a tile. kind: "door" "chest" "fountain" "sink" "switch"
 	// "gate" "ladder" "portal" "item" "gold" "boulder" "monster" "player" "any".
 	// This is the gap sam_get_nearby_entities leaves: it returns creatures only.
+	// What a thing is, in the words findEntities takes: "door", "chest", "monster", ... or "other".
+	static const char* kindOf(const Entity* e);
 	static std::vector<uint32_t> findEntities(int x, int y, double radiusTiles,
 		const std::string& kind);
 

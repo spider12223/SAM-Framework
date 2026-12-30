@@ -1,0 +1,30 @@
+{
+  "namespace": "formtest",
+  "name": "FormTest",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "Unattended test of turning into creatures and of whole-body looks.",
+  "monsters": [
+    "monsters/beast.json",
+    "monsters/puppet.json"
+  ],
+  "models": [
+    {
+      "id": "formtest:beast",
+      "file": "models/beast.vox"
+    },
+    {
+      "id": "formtest:step",
+      "file": "models/step.vox"
+    },
+    {
+      "id": "formtest:bite",
+      "file": "models/bite.vox"
+    },
+    {
+      "id": "formtest:paw",
+      "file": "models/paw.vox"
+    }
+  ]
+}

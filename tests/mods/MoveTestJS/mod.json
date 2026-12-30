@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "movetestjs",
+  "name": "Move Test (JavaScript half)",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.7.0",
+  "description": "Companion to MoveTest: calls the JavaScript twins of the scripted-input functions and reports back by hook."
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "rulestestb",
+  "name": "Rules Test B",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "2.8.0",
+  "description": "The second mod Rules Test needs. It does nothing on its own: Rules Test sends it commands, and it answers them under its own name, so the test can prove that two mods using the same modifier id both count, and that one mod cannot remove or clear the other's modifiers and immunities."
+}

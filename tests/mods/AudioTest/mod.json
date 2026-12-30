@@ -1,0 +1,44 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "audiotest",
+  "name": "Audio Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "2.8.0",
+  "description": "Self-verifying test for mod sounds and music. Start a game and read sam_log.txt: the checks run over about twenty seconds after you enter a floor, and end in a pass and fail total. Then listen: swinging a weapon plays a whoosh, picking up an item plays a high blip, casting any spell plays a chime (all four casting sounds, one file), the first floors play a slow four-note loop instead of the Mines music, and a shop plays a bright three-note loop.",
+  "monsters": [
+    "monsters/dire_rat.json"
+  ],
+  "sounds": [
+    {
+      "id": "chime",
+      "file": [
+        "sounds/chime_a.wav",
+        "sounds/chime_b.wav"
+      ],
+      "volume": 0.9
+    },
+    {
+      "id": "rain",
+      "file": "sounds/rain.wav",
+      "loop": true
+    },
+    {
+      "replace": "SwingWeapon",
+      "file": "sounds/whoosh.wav"
+    }
+  ],
+  "music": [
+    {
+      "id": "floorsong",
+      "file": "music/floorsong.wav",
+      "floors": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  ]
+}

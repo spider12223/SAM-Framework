@@ -1,0 +1,8 @@
+{
+  "namespace": "cardonline",
+  "name": "Card Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended two-player test of examples/CardChooser: each player chooses on their own screen."
+}

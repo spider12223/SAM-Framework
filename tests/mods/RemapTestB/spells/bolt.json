@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "zzremap:bolt",
+  "name": "Bolt of zzremap",
+  "mana_cost": 1,
+  "payload": "force",
+  "damage_max": 1
+}

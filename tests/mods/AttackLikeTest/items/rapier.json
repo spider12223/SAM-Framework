@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "attacklike:rapier",
+  "name_identified": "rapier",
+  "name_unidentified": "rapier",
+  "description": "A test item.",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "attack_like": "RAPIER",
+  "model": "models/attacklike/rapier.vox",
+  "weight": 1,
+  "gold_value": 30,
+  "level": -1,
+  "attributes": {
+    "ATK": 7
+  }
+}

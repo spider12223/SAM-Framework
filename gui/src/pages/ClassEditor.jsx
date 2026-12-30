@@ -1,5 +1,5 @@
 /*
- * Class Editor — mirrors the S.A.M design reference:
+ * Class Editor -- mirrors the S.A.M design reference:
  * portrait + name up top; CORE ATTRIBUTES / SKILL LEVELS / STARTING ITEMS
  * panels side by side; spells, stat growth and gold below; SAVE CLASS bottom.
  * Every list here comes from the schemas at runtime (see data/schemas.js).
@@ -26,7 +26,7 @@ import { itemIconUrl } from '@/data/fallbackIcons.js';
 import LoadoutBoard, { useItemCatalog, entriesFromJson, customIconSrc, CUSTOM_SLOT_TO_PAPERDOLL } from '@/components/LoadoutBoard.jsx';
 import { entryToJson, newEntry, equipSlotOf } from '@/data/equipment.js';
 
-const MAX_PORTRAIT_BYTES = 256 * 1024; // portraits are 54x54 — anything big is a mistake
+const MAX_PORTRAIT_BYTES = 256 * 1024; // portraits are 54x54 -- anything big is a mistake
 
 // Per-level HP/MP growth row (Barony's ClassBaseGrowths). Vanilla rows run ~1-5 per
 // field; 3 is the engine's "default" row. Distinct from `stat_growth`, which is about
@@ -36,7 +36,7 @@ const HPMP_GROWTH_LABELS = {
   HP: 'HP / level', MP: 'MP / level',
   HP_REGEN: 'HP regen speed', MP_REGEN: 'MP regen speed',
 };
-// solidius asked "what do HP/MP regen mean?" — they are not amounts, they set how fast HP/MP
+// solidius asked "what do HP/MP regen mean?" -- they are not amounts, they set how fast HP/MP
 // come back ON THEIR OWN. Engine: regen_per_minute += value × (level − 1) × factor, so a
 // bigger number = faster passive recovery, and it ramps up with level (nothing at level 1).
 const HPMP_GROWTH_HINTS = {
@@ -64,7 +64,7 @@ export default function ClassEditor() {
   const { meta, classes, items: modItems, spells: modSpells, scripts, editing, dispatch } = useMod();
 
   // Custom items from THIS mod become pickable starting gear alongside the vanilla list.
-  // The engine already grants a "namespace:item" in starting_items (sam_classes.cpp) — the
+  // The engine already grants a "namespace:item" in starting_items (sam_classes.cpp) -- the
   // Class Editor just never offered them, which is the gap Absidian hit.
   const { customItemMap, allTypes: allItemTypes, iconFor: iconForType, categoryFor: categoryForType } = useItemCatalog(modItems);
 
@@ -81,7 +81,7 @@ export default function ClassEditor() {
   // Draft autosave: an in-progress class lives only in this component's state and used to
   // vanish on a refresh (a tester lost a whole class, script and all, that way). We now
   // mirror it to localStorage in FORM shape and restore it on mount. An explicit "Edit this
-  // class" handoff (editDef) stays authoritative — a draft only restores a fresh/new class.
+  // class" handoff (editDef) stays authoritative -- a draft only restores a fresh/new class.
   const DRAFT_KEY = useMemo(
     () => `sam-draft:class:${editing?.kind === 'class' ? editing.id : 'new'}`,
     [], // eslint-disable-line react-hooks/exhaustive-deps
@@ -93,7 +93,7 @@ export default function ClassEditor() {
 
   const [name, setName] = useState(draft?.name ?? editDef?.name ?? '');
   const [description, setDescription] = useState(draft?.description ?? editDef?.description ?? '');
-  // Attributes are MODIFIERS on the race base (schema: "stat->STR += n"), so 0 = no change —
+  // Attributes are MODIFIERS on the race base (schema: "stat->STR += n"), so 0 = no change --
   // NOT absolute values. Default a new class to 0 (was 10, which silently made every class
   // +60 to all attributes, far above vanilla's ~0-5 net). Editing keeps the class's stored deltas.
   const [attrs, setAttrs] = useState(() =>
@@ -122,8 +122,8 @@ export default function ClassEditor() {
     }
     return g;
   });
-  // Per-level HP/MP growth + regen. 3 is the engine's "default" row — which is exactly
-  // what every custom class silently used before the growth lookup was fixed — so the
+  // Per-level HP/MP growth + regen. 3 is the engine's "default" row -- which is exactly
+  // what every custom class silently used before the growth lookup was fixed -- so the
   // form starts there and only emits JSON once you change something.
   const [hpMpGrowth, setHpMpGrowth] = useState(() => draft?.hpMpGrowth ?? ({
     HP: editDef?.hp_mp_growth?.HP ?? 3,
@@ -139,7 +139,7 @@ export default function ClassEditor() {
     for (const a of ROLL_STATS) s[a] = editDef?.mp_regen?.stat_scaling?.[a] ?? '';
     return s;
   });
-  // Per-race forced look. [{ race, head }] — kept as a list so the form can hold a
+  // Per-race forced look. [{ race, head }] -- kept as a list so the form can hold a
   // half-typed row without it becoming a JSON key.
   const [looks, setLooks] = useState(() =>
     draft?.looks ?? Object.entries(editDef?.appearance?.races ?? {}).map(([race, v]) => ({ race, head: v?.head ?? '' }))
@@ -149,7 +149,7 @@ export default function ClassEditor() {
   // ANY race, over equipped armour (e.g. a vehicle/creature class). Distinct from the
   // per-race head look above.
   const [bodyModel, setBodyModel] = useState(draft?.bodyModel ?? editDef?.appearance?.body_model ?? '');
-  // Preview-only: which body the rig draws. Not part of the class JSON — sex is the
+  // Preview-only: which body the rig draws. Not part of the class JSON -- sex is the
   // player's own choice at character creation, and a class can't (and shouldn't) force it.
   const [previewSex, setPreviewSex] = useState('male');
   const [gold, setGold] = useState(draft?.gold ?? editDef?.gold ?? 0);
@@ -174,7 +174,7 @@ export default function ClassEditor() {
   const [scriptLang, setScriptLang] = useState(draft?.scriptLang ?? existingScript?.lang ?? 'lua');
   const [scriptCode, setScriptCode] = useState(draft?.scriptCode ?? existingScript?.code ?? '');
   // The visual block-builder's rule list, so reopening restores the bricks (not just the
-  // generated Lua). Editor-only — stripped from the exported mod. See ScriptEditor/BlockBuilder.
+  // generated Lua). Editor-only -- stripped from the exported mod. See ScriptEditor/BlockBuilder.
   const [scriptBlocks, setScriptBlocks] = useState(draft?.scriptBlocks ?? existingScript?.blocks ?? null);
   const [errors, setErrors] = useState([]);
   const [savedAs, setSavedAs] = useState('');
@@ -194,7 +194,7 @@ export default function ClassEditor() {
     const d = { name, description, attrs, offsets, skills, items, spells, growth, hpMpGrowth,
       mpRegenBase, mpRegenMult, mpRegenScaling, looks, surviveShift, bodyModel, defaultRace, gold, portrait, portraitSel, statBars, survivalStars, complexityStars, scriptLang, scriptCode, scriptBlocks };
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }
-    catch { // a very large portrait can blow the quota — keep the rest, drop the image bytes
+    catch { // a very large portrait can blow the quota -- keep the rest, drop the image bytes
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d,
           portrait: { path: portrait.path, dataUrl: '' }, portraitSel: { path: portraitSel.path, dataUrl: '' } }));
@@ -218,7 +218,7 @@ export default function ClassEditor() {
     e.target.value = '';
     if (!file) return;
     if (file.size > MAX_PORTRAIT_BYTES) {
-      setPortraitError(`That PNG is ${Math.round(file.size / 1024)} KB — portraits are 54×54; keep it under 256 KB.`);
+      setPortraitError(`That PNG is ${Math.round(file.size / 1024)} KB: portraits are 54×54; keep it under 256 KB.`);
       return;
     }
     const reader = new FileReader();
@@ -272,10 +272,10 @@ export default function ClassEditor() {
   };
 
   const buildDef = () => {
-    // Coerce '' (a value box the user cleared mid-edit) to 0 — a delta of 0 is "no change",
+    // Coerce '' (a value box the user cleared mid-edit) to 0 -- a delta of 0 is "no change",
     // and it keeps a non-numeric out of the exported JSON.
     const num = (v) => (v === '' || v === undefined ? 0 : Number(v));
-    // These are MODIFIERS on the race base (schema), so 0 = "no change" — omit zeros so a
+    // These are MODIFIERS on the race base (schema), so 0 = "no change" -- omit zeros so a
     // neutral class exports a clean stats block instead of a wall of +0s (matches vanilla).
     const stats = {};
     for (const a of CORE_ATTRIBUTES) { const v = num(attrs[a]); if (v !== 0) stats[a] = v; }
@@ -296,7 +296,7 @@ export default function ClassEditor() {
       def.starting_items = items.map(entryToJson);
     }
     if (spells.length) def.starting_spells = spells;
-    // Per-attribute growth weights. 2 = neutral (the engine default) so those are omitted —
+    // Per-attribute growth weights. 2 = neutral (the engine default) so those are omitted --
     // an untouched class emits no stat_growth at all. Only non-neutral weights are written.
     const weights = {};
     for (const a of ROLL_STATS) {
@@ -376,7 +376,7 @@ export default function ClassEditor() {
     }
     dispatch({ type: 'saveClass', def });
     dispatch({ type: 'saveScript', classId: def.id, lang: scriptLang, code: scriptCode, blocks: scriptBlocks });
-    // Committed to the mod (which is itself persisted) — the local draft is redundant now.
+    // Committed to the mod (which is itself persisted) -- the local draft is redundant now.
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     setSavedAs(def.id);
   };
@@ -390,7 +390,7 @@ export default function ClassEditor() {
   const hints = useMemo(() => checkBalance('class', def), [def]);
 
   // The head the box rig should describe: prefer "default", else the first row that
-  // names one. Only a vanilla head resolves to a catalog entry — a custom "ns:model"
+  // names one. Only a vanilla head resolves to a catalog entry -- a custom "ns:model"
   // has no dimensions we can know here, so the rig falls back to a male body and the
   // label just shows the id.
   const previewHeadId = useMemo(() => {
@@ -422,7 +422,7 @@ export default function ClassEditor() {
           <TextInput
             value={name}
             onChange={setName}
-            placeholder="Class name — e.g. Warden"
+            placeholder="Class name, for example Warden"
             style={{ fontSize: '1.5rem', padding: '0.7rem 1rem' }}
             aria-label="Class name"
           />
@@ -461,13 +461,13 @@ export default function ClassEditor() {
         </div>
         {portrait.dataUrl && (
           <div className="mt-2 text-xs" style={{ color: 'var(--color-ink-faint)' }}>
-            PNG loaded — it will export at <span className="sam-mono">{portraitPath}</span>.
+            PNG loaded: it will export at <span className="sam-mono">{portraitPath}</span>.
             <button type="button" className="ml-2 underline" style={{ color: 'var(--color-ruby)' }} onClick={() => setPortrait((p) => ({ ...p, dataUrl: '' }))}>clear image</button>
           </div>
         )}
         {portraitSel.dataUrl && (
           <div className="mt-2 text-xs" style={{ color: 'var(--color-ink-faint)' }}>
-            Selected-icon PNG loaded — it will export at <span className="sam-mono">{portraitSelPath}</span>.
+            Selected-icon PNG loaded: it will export at <span className="sam-mono">{portraitSelPath}</span>.
             <button type="button" className="ml-2 underline" style={{ color: 'var(--color-ruby)' }} onClick={() => setPortraitSel((p) => ({ ...p, dataUrl: '' }))}>clear image</button>
           </div>
         )}
@@ -505,7 +505,7 @@ export default function ClassEditor() {
                 onChange={(e) => setStatBars({ ...statBars, [k]: e.target.value })}
               >
                 {['', 'bad', 'poor', 'average', 'decent', 'good'].map((r) => (
-                  <option key={r || 'none'} value={r}>{r === '' ? '— none —' : r}</option>
+                  <option key={r || 'none'} value={r}>{r === '' ? '- none -' : r}</option>
                 ))}
               </select>
             </Field>
@@ -513,15 +513,15 @@ export default function ClassEditor() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
           <Field label="Survival" hint="1 to 5. Higher is tougher, and shows blue. Vanilla: Warrior 4, Wizard 2, Joker 1.">
-            <NumberInput value={survivalStars} min={1} max={5} onChange={setSurvivalStars} placeholder="—" />
+            <NumberInput value={survivalStars} min={1} max={5} onChange={setSurvivalStars} placeholder="-" />
           </Field>
           <Field label="Complexity" hint="1 to 5. Higher is harder to play, and shows red. Vanilla: Warrior 1, Wizard 2, Sexton 4.">
-            <NumberInput value={complexityStars} min={1} max={5} onChange={setComplexityStars} placeholder="—" />
+            <NumberInput value={complexityStars} min={1} max={5} onChange={setComplexityStars} placeholder="-" />
           </Field>
         </div>
         {((survivalStars === '') !== (complexityStars === '')) && (
           <div className="mt-2 text-xs" style={{ color: 'var(--color-ruby)' }}>
-            Set both stars or neither — the game only draws the two lines when both have a value.
+            Set both stars or neither: the game only draws the two lines when both have a value.
           </div>
         )}
       </Panel>
@@ -531,7 +531,7 @@ export default function ClassEditor() {
         <div className="space-y-4">
           <Panel title="Core Attributes">
             <div className="text-xs mb-2" style={{ color: 'var(--color-ink-dim)' }}>
-              Modifiers added to the race base (may be negative) — not final values. 0 = no change.
+              Modifiers added to the race base (may be negative), not final values. 0 = no change.
               Vanilla classes net about 0 to +5 across all six, trading strengths for weaknesses.
             </div>
             <div className="grid grid-cols-3 gap-3">
@@ -557,11 +557,11 @@ export default function ClassEditor() {
             </div>
           </Panel>
 
-          {/* Stat growth lives with the attributes — it's the same idea: which of the six
+          {/* Stat growth lives with the attributes -- it's the same idea: which of the six
               roll high or low as you level. (solidius: put it in the space the sliders freed.) */}
           <Panel title="Stat Growth">
             <div className="text-xs mb-2" style={{ color: 'var(--color-ink-faint)' }}>
-              Each level-up raises <b>3</b> attributes, picked by <b>weight</b> — higher grows more
+              Each level-up raises <b>3</b> attributes, picked by <b>weight</b> - higher grows more
               often. <span className="sam-ok">2 = neutral</span>,{' '}
               <span className="sam-error">0 = never</span>. Vanilla classes run 1–6, so this is the
               full curve, not just weak/strong.
@@ -583,7 +583,7 @@ export default function ClassEditor() {
             </div>
             <div className="text-xs mt-2" style={{ color: 'var(--color-ink-dim)' }}>
               Presets: weak = 1 · neutral = 2 · strong = 6. (Old <span className="sam-mono">strong_rolls</span>/
-              <span className="sam-mono">weak_rolls</span> mods still load — strong→6, weak→1.)
+              <span className="sam-mono">weak_rolls</span> mods still load: strong→6, weak→1.)
             </div>
           </Panel>
         </div>
@@ -594,7 +594,7 @@ export default function ClassEditor() {
               key={s}
               label={skillLabel(s)}
               icon={SKILL_ICONS[s]}
-              sub={`${s} — base ${skillBaseAttr(s)}`}
+              sub={`${s}: base ${skillBaseAttr(s)}`}
               value={skills[s]}
               min={0}
               max={100}
@@ -618,11 +618,11 @@ export default function ClassEditor() {
         onGold={setGold}
       />
 
-      {/* Custom items from this mod — the one-click way to put YOUR gear on a class. They also
+      {/* Custom items from this mod -- the one-click way to put YOUR gear on a class. They also
           appear in every slot/backpack picker on the board above. */}
       {modItems.length > 0 && (
         <div className="sam-well px-4 py-3">
-          <div className="sam-label mb-1" style={{ color: 'var(--color-gold-dim)' }}>Your custom items — click to add to the starting kit</div>
+          <div className="sam-label mb-1" style={{ color: 'var(--color-gold-dim)' }}>Your custom items: click to add to the starting kit</div>
           <div className="flex flex-wrap gap-1">
             {modItems.map((it) => (
               <button
@@ -665,7 +665,7 @@ export default function ClassEditor() {
           {/*
             Pick from the real castable spells rather than typing the name. Typing was a
             silent-failure trap: the schema only checks the SPELL_[A-Z_]+ shape, so
-            "SPELL_FORCBOLT" validated, exported, loaded — and then resolved to nothing
+            "SPELL_FORCBOLT" validated, exported, loaded -- and then resolved to nothing
             in game. allowCustom keeps "mymod:spell" working for your own spells.
           */}
           <SearchSelect
@@ -690,13 +690,13 @@ export default function ClassEditor() {
 
         <Panel title="Character Look">
           <div className="text-xs mb-3" style={{ color: 'var(--color-emerald-text)' }}>
-            <Gem kind="emerald" /> Works in-game (v1.3.x) — and shows on the character-select preview.
+            <Gem kind="emerald" /> Works in-game (v1.3.x), and shows on the character-select preview.
           </div>
 
-          {/* Whole-body custom model — the v1.3.3 unlock: one .vox becomes the entire body. */}
+          {/* Whole-body custom model -- the v1.3.3 unlock: one .vox becomes the entire body. */}
           <Field
-            label="Whole-body model — your own .vox"
-            hint="A mod-relative .vox that becomes the ENTIRE body on ANY race, even with armour equipped — a vehicle, construct, creature, anything. Barony SLAB .vox format only (MagicaVoxel is rejected). If set, it replaces the whole body (overriding the per-race head below)."
+            label="Whole-body model: your own .vox"
+            hint="A mod-relative .vox that becomes the ENTIRE body on ANY race, even with armour equipped: a vehicle, construct, creature, anything. Barony SLAB .vox format only (MagicaVoxel is rejected). If set, it replaces the whole body (overriding the per-race head below)."
           >
             <TextInput value={bodyModel} onChange={setBodyModel} placeholder="models/mymod/mech.vox" />
           </Field>
@@ -712,14 +712,14 @@ export default function ClassEditor() {
 
           <div className="sam-label mb-1">Per-race head</div>
           <div className="text-xs mb-2" style={{ color: 'var(--color-ink-faint)' }}>
-            Force a head on everyone who plays this class. Pick a race, pick a head — or
+            Force a head on everyone who plays this class. Pick a race, pick a head, or
             type a <span className="sam-mono">namespace:model</span> for your own
             <span className="sam-mono"> .vox</span> head.
             <span className="sam-ok"> default</span> covers any race you don't list.
           </div>
           <div className="text-xs mb-3" style={{ color: 'var(--color-ink-dim)' }}>
             <Gem kind="sapphire" /> Head only. Equipped armour re-assigns torso/arms/legs, so a per-race <b>body</b> look
-            can't stick here — use the <b>whole-body model</b> above to force a full body.
+            can't stick here: use the <b>whole-body model</b> above to force a full body.
           </div>
           <div className="space-y-2">
             {looks.map((l, i) => (
@@ -785,7 +785,7 @@ export default function ClassEditor() {
           <div className="text-xs mb-2" style={{ color: 'var(--color-ink-faint)' }}>
             <b>HP/MP per level</b> is how much max HP/MP a level-up grants. <b>Regen speed</b> is
             how fast HP/MP come back on their own (not an amount). Vanilla runs 1–5; 3 is the
-            engine default — leave all four at 3 and nothing is written to your JSON.
+            engine default: leave all four at 3 and nothing is written to your JSON.
           </div>
           <div className="grid grid-cols-2 gap-3">
             {HPMP_GROWTH_KEYS.map((k) => (
@@ -801,7 +801,7 @@ export default function ClassEditor() {
           <div className="sam-divider" />
           <div className="text-xs mb-2" style={{ color: 'var(--color-ink-faint)' }}>
             <span className="sam-ok">Mana regen tuning</span> (optional). Heads up: vanilla
-            scales mana regen off <b>PER</b> and <b>CHR</b> only — <b>INT does nothing</b>.
+            scales mana regen off <b>PER</b> and <b>CHR</b> only - <b>INT does nothing</b>.
             Add an INT scaling below to make it matter.
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -829,7 +829,7 @@ export default function ClassEditor() {
       {/* ------------------------------------------------- behavior script */}
       <Panel title="Behavior Script">
         <div className="text-xs mb-3" style={{ color: 'var(--color-ink-faint)' }}>
-          Optional — this is what makes the class actually DO things. Ships as{' '}
+          Optional: this is what makes the class actually DO things. Ships as{' '}
           <span className="sam-mono">classes/{slugify(name)}.{scriptLang}</span> next to the class JSON and auto-loads in-game.
           Click a function, event, or snippet on the right to insert it; the{' '}
           <span className="sam-mono">API Reference</span> page has the full surface.
@@ -842,7 +842,7 @@ export default function ClassEditor() {
       <BalanceHints hints={hints} />
       <ErrorList errors={errors} />
       <div className="flex items-center justify-end gap-3">
-        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> to this session's mod — see Mod Builder.</SavedNote>}
+        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> to this session's mod: see Mod Builder.</SavedNote>}
         <GoldButton tone="red" onClick={save} disabled={!name.trim()}>
           Save Class
         </GoldButton>

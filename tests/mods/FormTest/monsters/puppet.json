@@ -1,0 +1,14 @@
+{
+  "id": "formtest:puppet",
+  "name": "FormTest Puppet",
+  "base_type": "human",
+  "stats": {
+    "HP": 10,
+    "MAXHP": 10
+  },
+  "body": {
+    "limb_models": {
+      "head": "formtest:beast"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "namespace": "problemstest",
+  "name": "Problems Test",
+  "author": "S.A.M",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "dependencies": [],
+  "classes": ["classes/not_there.json"],
+  "items": [],
+  "description": "A missing class file and misspelled names: the log must say so, and only about the real ones."
+}

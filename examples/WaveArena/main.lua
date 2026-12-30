@@ -135,7 +135,11 @@ local function cleared()
 		if merchant then
 			local stock = { "POTION_HEALING", "POTION_HEALING", "FOOD_MEAT", "FOOD_BREAD" }
 			for _, set in ipairs(SETS) do for _, item in ipairs(set.items) do stock[#stock + 1] = item end end
-			sam_set_timer("stock", 5, function() if merchant then sam_set_shop_stock(merchant, stock) end end)
+			sam_set_timer("stock", 5, function()
+				if not merchant then return end
+				sam_remove_monster_effect(merchant, "ASLEEP")      -- the game lets some creatures spawn asleep
+				sam_set_shop_stock(merchant, stock)
+			end)
 		end
 	end
 	rest()
@@ -172,9 +176,10 @@ function on_tick()
 		if (sam_get_hp(uid) or 0) < 1 then alive[uid] = nil
 		else
 			left = left + 1
-			if ticks % 100 == 0 and (sam_get_monster_target(uid) or -1) < 0 then      -- it lost you: send it your way
+			if ticks % 100 == 0 and (sam_get_monster_target(uid) or -1) < 0 then      -- it lost you, or it sleeps: send it your way
 				local best, near
 				everyone(function(_, p) local d = sam_get_distance(uid, p); if d and (not near or d < near) then best, near = p, d end end)
+				sam_remove_monster_effect(uid, "ASLEEP")
 				if best then sam_set_monster_target_uid(uid, best) end
 			end
 		end

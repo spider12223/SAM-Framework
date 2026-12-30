@@ -1,9 +1,9 @@
 /*
- * Visual script builder — "lego bricks" that generate Lua.
+ * Visual script builder -- "lego bricks" that generate Lua.
  *
  * A class can have MANY abilities. Each is one rule: WHEN (a trigger) -> IF (0..n
  * conditions) -> DO (1..n actions). They all compile into a single on_event / on_tick
- * pair, because a script may only define each handler once — pasting two generated
+ * pair, because a script may only define each handler once -- pasting two generated
  * scripts together is a syntax error, and a syntax error stops the whole file loading,
  * so even the ability that worked alone dies. Building them here removes that trap.
  *
@@ -41,7 +41,7 @@ const newRule = (self) => ({
   actions: [{ id: 'message', params: defaults(findAction('message')) }],
 });
 
-/** "28 · Damage" for every vanilla sound, in index order — the searchable list behind a number. */
+/** "28 · Damage" for every vanilla sound, in index order -- the searchable list behind a number. */
 const VANILLA_SOUND_OPTIONS = VANILLA_SOUNDS.groups
   .flatMap((g) => g.sounds)
   .sort((a, b) => a.i - b.i)
@@ -71,7 +71,7 @@ function SoundParam({ p, value, onChange }) {
       {!isOwn && (
         <Field label="which game sound" className="min-w-[13rem]">
           <SearchSelect options={VANILLA_SOUND_OPTIONS} value={`${n} · ${vanillaSoundName(n) || '?'}`}
-            placeholder="type a number or a name — swing, door…" allowCustom
+            placeholder="type a number or a name: swing, door…" allowCustom
             onPick={(s) => { const k = parseInt(s, 10); if (Number.isFinite(k) && k >= 0) onChange(k); }} />
         </Field>
       )}
@@ -98,7 +98,7 @@ function Param({ p, value, onChange }) {
 }
 
 /**
- * The condition inside a "lasts: until…" — a whole condition block nested in an action.
+ * The condition inside a "lasts: until…" -- a whole condition block nested in an action.
  *
  * It reuses the same catalog the ② IF list uses, so "until" can express anything a guard
  * can, and a custom brick someone wrote shows up here too without any extra plumbing.
@@ -106,7 +106,7 @@ function Param({ p, value, onChange }) {
  * object, because the params blob is what gets serialized and flat survives round-trips.
  */
 function UntilPicker({ params, onChange }) {
-  // Only conditions safe to poll on a timer — see untilCandidates(). "random chance" and
+  // Only conditions safe to poll on a timer -- see untilCandidates(). "random chance" and
   // anything reading event.* are filtered out at the source, so they can't be picked here.
   const list = untilCandidates();
   const id = params.until_id || list[0]?.id;
@@ -139,7 +139,7 @@ function UntilPicker({ params, onChange }) {
       </div>
       <div className="text-xs mt-2" style={{ color: 'var(--color-ink-faint)' }}>
         Checked 5× a second while the change is active. It undoes itself the moment this
-        becomes true — and if it never does, the change lasts the rest of the run.
+        becomes true, and if it never does, the change lasts the rest of the run.
       </div>
     </div>
   );
@@ -147,7 +147,7 @@ function UntilPicker({ params, onChange }) {
 
 /**
  * One condition/action row. The </> peek shows the exact line THIS brick becomes, with
- * your values in it — the bridge from blocks to writing Lua yourself.
+ * your values in it -- the bridge from blocks to writing Lua yourself.
  */
 function Row({ kind, row, options, onChange, onRemove }) {
   const [peek, setPeek] = useState(false);
@@ -178,7 +178,7 @@ function Row({ kind, row, options, onChange, onRemove }) {
             />
           </Field>
         )}
-        {/* showIf keeps "seconds" hidden until it means something — a seconds box next to
+        {/* showIf keeps "seconds" hidden until it means something -- a seconds box next to
             "permanently" is a question with no answer. */}
         {(def?.params || [])
           .filter((p) => p.type !== 'condition' && (!p.showIf || p.showIf(row.params || {})))
@@ -199,7 +199,7 @@ function Row({ kind, row, options, onChange, onRemove }) {
           style={{ background: 'var(--color-gold-ink)', border: '1px solid var(--color-edge)', color: 'var(--color-bone)', whiteSpace: 'pre' }}>{code}</pre>
       )}
       {def?.note && <div className="text-xs mt-2" style={{ color: 'var(--color-ink-faint)' }}>{def.note}</div>}
-      {/* A warning that depends on the CURRENT values — e.g. a timed change to HP, which the
+      {/* A warning that depends on the CURRENT values -- e.g. a timed change to HP, which the
           engine also writes. Distinct from the static note: it only shows when it applies. */}
       {typeof def?.warn === 'function' && def.warn(row.params || {}) && (
         <div className="text-xs mt-2 sam-error"><Gem kind="ruby" /> {def.warn(row.params || {})}</div>
@@ -276,7 +276,7 @@ function RuleEditor({ rule, index, total, conditions, onChange, onRemove }) {
 
       <div className="sam-label mt-3 mb-1">② IF (optional)</div>
       {rule.conditions.length === 0 && (
-        <div className="text-xs mb-2" style={{ color: 'var(--color-ink-faint)' }}>No conditions — it fires every time.</div>
+        <div className="text-xs mb-2" style={{ color: 'var(--color-ink-faint)' }}>No conditions: it fires every time.</div>
       )}
       {rule.conditions.map((row, i) => (
         <Row key={i} kind="if" row={row} options={availableConditions}
@@ -334,7 +334,7 @@ export default function BlockBuilder({ onUseScript, onLiveCode, hasExistingCode,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lua]);
 
-  // Report the rule list up so it persists alongside the generated code — this is what lets
+  // Report the rule list up so it persists alongside the generated code -- this is what lets
   // reopening restore the blocks. Same first-render skip as the code sync: just opening the
   // tab shouldn't commit the starter block over a restored/empty state.
   const firstRules = useRef(true);
@@ -373,7 +373,7 @@ export default function BlockBuilder({ onUseScript, onLiveCode, hasExistingCode,
               <GoldButton onClick={() => setEditing(true)}>Make your own blocks…</GoldButton>
               <span className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>
                 {custom.length
-                  ? `${custom.length} custom block${custom.length === 1 ? '' : 's'} loaded — they show up in the lists above.`
+                  ? `${custom.length} custom block${custom.length === 1 ? '' : 's'} loaded: they show up in the lists above.`
                   : 'Build a brick once and reuse it, or import a pack from a friend.'}
               </span>
             </div>
@@ -389,7 +389,7 @@ export default function BlockBuilder({ onUseScript, onLiveCode, hasExistingCode,
               {/*
                 Copy the whole thing, because hand-selecting it off the screen loses lines.
                 Someone deleted the comment block and took `function on_event(event)` with
-                it — leaving a bare `if` and an orphan `end`, which is a SYNTAX error, so
+                it -- leaving a bare `if` and an orphan `end`, which is a SYNTAX error, so
                 the file doesn't load at all and even the ability that worked alone dies.
               */}
               <GoldButton onClick={() => { navigator.clipboard?.writeText(lua); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>
@@ -404,11 +404,11 @@ export default function BlockBuilder({ onUseScript, onLiveCode, hasExistingCode,
             <div className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>
               Copy the whole thing. The comments are safe to delete, but keep
               <span className="sam-mono"> function on_event(event) </span> and its final
-              <span className="sam-mono"> end </span> — without them the file won’t parse, and a file
+              <span className="sam-mono"> end </span> - without them the file won’t parse, and a file
               that won’t parse loads nothing at all.
             </div>
             <div className="text-xs" style={{ color: 'var(--color-ink-faint)' }}>
-              Blocks generate Lua one way. Tweak it in <b>Advanced</b> afterwards — those edits
+              Blocks generate Lua one way. Tweak it in <b>Advanced</b> afterwards: those edits
               won’t come back into the blocks.
             </div>
           </div>

@@ -1,0 +1,8 @@
+{
+  "namespace": "cardchoosertest",
+  "name": "Card Chooser Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Plays examples/CardChooser with a scripted mouse and controller: levels up, reads the cards on the screen, takes them, and checks that each does what it says."
+}

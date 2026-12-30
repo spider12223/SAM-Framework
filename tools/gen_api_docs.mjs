@@ -1,9 +1,8 @@
 // Generate the public API reference and the TypeScript definitions from samApi.js,
-// and fail loudly if samApi.js has drifted from the two runtimes or from the multiplayer
-// contracts.
+// and fail loudly if samApi.js has drifted from the functions the game registers or from their
+// multiplayer contracts.
 //
-// WHY THIS EXISTS. samApi.js has claimed "Auto-generated from sam_lua_runtime.cpp /
-// sam_js_runtime.cpp" since it was written, and nothing generated it. By v2.5.0 the drift
+// WHY THIS EXISTS. Nothing used to check samApi.js against the code. By v2.5.0 the drift
 // had reached 136 of 184 shipped functions missing from the public reference and 16 missing
 // from the Mod Builder's blocks, which meant the newest two releases were unreachable in the
 // visual builder and most of the API was invisible to anyone reading the docs. Functions
@@ -11,11 +10,11 @@
 //
 // The model is deliberately NOT "generate samApi.js from the C++": the descriptions are the
 // valuable part and a machine cannot write them. samApi.js stays hand-maintained and is the
-// single source of truth; this tool checks it against the runtimes and derives every other
+// single source of truth; this tool checks it against the code and derives every other
 // surface from it.
 //
-// MULTIPLAYER. Every function is registered through samLuaRegister / samJsRegister, which wrap
-// it in the trampoline that applies its contract from framework/sam_mp_contracts.inc (refuse on
+// MULTIPLAYER. Every function is registered through samLuaRegister, which wraps it in the
+// trampoline that applies its contract from framework/sam_mp_contracts.inc (refuse on
 // the wrong machine, carry the call to the right one). A function registered any other way would
 // silently skip all of that, and a function with no contract line runs unchecked on every
 // machine, so this tool refuses both, and refuses a samApi.js `mp` that disagrees with the
@@ -34,7 +33,6 @@ const CHECK_ONLY = process.argv.includes('--check')
 
 const FW = join(ROOT, 'framework')
 const LUA_SRC = join(FW, 'sam_lua_runtime.cpp')
-const JS_SRC = join(FW, 'sam_js_runtime.cpp')
 const CONTRACTS = join(FW, 'sam_mp_contracts.inc')
 const OUT_MD = join(ROOT, 'docs', 'function-reference.md')
 const OUT_DTS = join(ROOT, 'gui', 'public', 'sam.d.ts')
@@ -77,34 +75,22 @@ const problems = []
 
 // ---------------------------------------------------------------- registration
 const luaText = readFileSync(LUA_SRC, 'utf8')
-const jsText = readFileSync(JS_SRC, 'utf8')
 const names = (text, re) => {
   const out = new Set()
   for (const m of text.matchAll(re)) out.add(m[1])
   return out
 }
-// The only registration a function may have: through the trampoline. `\w+` for the state /
-// context / global so a renamed local still counts, but the call itself must be this one.
+// The only registration a function may have: through the trampoline. JavaScript gets every
+// function registered here (registerHostApi in sam_js_runtime.cpp), so there is no second list.
 const lua = names(luaText, /samLuaRegister\(\s*\w+\s*,\s*"(sam_[A-Za-z0-9_]+)"/g)
-const js = names(jsText, /samJsRegister\(\s*\w+\s*,\s*\w+\s*,\s*"(sam_[A-Za-z0-9_]+)"/g)
 
 // A RAW registration skips the contract entirely: no refusal on a client, no carrying the
 // call to the player's machine, no stripping of the optional player. It would work in
 // singleplayer and be quietly wrong in co-op, which is exactly the class of bug the
 // multiplayer overhaul exists to end. A commented-out line does not count.
-const RAW = [
-  [LUA_SRC, luaText, /lua_setglobal\(\s*\w+\s*,\s*"sam_[A-Za-z0-9_]*"/g],
-  [LUA_SRC, luaText, /lua_register\(\s*\w+\s*,\s*"sam_[A-Za-z0-9_]*"/g],
-  [JS_SRC, jsText, /JS_SetPropertyStr\(\s*\w+\s*,\s*[^,"]+?,\s*"sam_[A-Za-z0-9_]*"/g],
-  [JS_SRC, jsText, /JS_DefinePropertyValueStr\(\s*\w+\s*,\s*[^,"]+?,\s*"sam_[A-Za-z0-9_]*"/g],
-]
-for (const [file, text, re] of RAW) {
-  for (const m of text.matchAll(re)) {
-    const lineStart = text.lastIndexOf('\n', m.index) + 1
-    if (text.slice(lineStart, m.index).includes('//')) continue
-    const line = text.slice(0, m.index).split('\n').length
-    problems.push(`raw registration bypasses the multiplayer trampoline (use samLuaRegister / samJsRegister): ${file.replace(ROOT + sep, '')}:${line}  ${m[0]}`)
-  }
+for (const m of luaText.matchAll(/lua_(?:setglobal|register)\(\s*\w+\s*,\s*"sam_[A-Za-z0-9_]*"/g)) {
+  if (luaText.slice(luaText.lastIndexOf('\n', m.index) + 1, m.index).includes('//')) continue
+  problems.push(`raw registration bypasses the multiplayer trampoline (use samLuaRegister): sam_lua_runtime.cpp:${luaText.slice(0, m.index).split('\n').length}  ${m[0]}`)
 }
 
 const declared = new Set(FUNCS.map(f => f.name))
@@ -118,10 +104,6 @@ const dupes = (list, label) => {
 }
 const diff = (a, b, msg) => [...a].filter(x => !b.has(x)).sort().forEach(x => problems.push(`${msg}: ${x}`))
 
-// Lua/JS parity is non-negotiable in this project: a function in one runtime and not the
-// other is a mod that works in Lua and silently fails in JS, or the reverse.
-diff(lua, js, 'registered in Lua but NOT in JS')
-diff(js, lua, 'registered in JS but NOT in Lua')
 diff(lua, declared, 'shipped but MISSING from samApi.js (invisible to docs and the Mod Builder)')
 diff(declared, lua, 'declared in samApi.js but NOT registered in the runtime (would 404 for a modder)')
 
@@ -147,9 +129,8 @@ const contract = new Map()
     contract.set(name, { kind, target, arg: +arg, refusal })
   })
 }
-const registered = new Set([...lua, ...js])
-diff(registered, new Set(contract.keys()), 'registered but has NO multiplayer contract in sam_mp_contracts.inc (it would run unchecked on every machine)')
-diff(new Set(contract.keys()), registered, 'sam_mp_contracts.inc names a function that is not registered')
+diff(lua, new Set(contract.keys()), 'registered but has NO multiplayer contract in sam_mp_contracts.inc (it would run unchecked on every machine)')
+diff(new Set(contract.keys()), lua, 'sam_mp_contracts.inc names a function that is not registered')
 
 // samApi.js must say what the contract enforces, or the reference and the Mod Builder would
 // tell a modder one thing while the game does another.
@@ -176,24 +157,17 @@ for (const f of FUNCS) {
 // ---------------------------------------------------------------- arity
 // The contract check above verifies ONE argument, the one the trampoline reads. An entry with a
 // parameter too many or too few passed it, so the reference could show an argument the runtime
-// never reads, or hide one it does, and the .d.ts would compile a call the game refuses. Three
-// independent measures, each compared with params.length:
+// never reads, or hide one it does, and the .d.ts would compile a call the game refuses. So
+// params.length is compared with the highest positive literal index the body reads through a
+// lua_/luaL_ reader or one of the file's own (lua_State* Ls, int idx) helpers.
 //
-//   * the length samJsRegister passes, which is the function's declared arity (Function.length);
-//     four of these had gone stale by the first time this ran;
-//   * the JavaScript body: the highest argv index it reads, directly or through the
-//     (ctx, argc, argv, i) helpers, plus one;
-//   * the Lua body: the highest positive literal index it reads through a lua_/luaL_ reader or
-//     one of the file's own (lua_State* Ls, int idx) helpers.
-//
-// A body that hands its arguments to a helper (`return samSetTimerImpl(Ls, false)`,
-// `samSetJsTimer(ctx, argc, argv, true)`) is measured through that helper. Comments and string
-// literals are blanked first, so a brace or an "argv[3]" in a comment cannot skew a body.
+// A body that hands its arguments to a helper (`return samSetTimerImpl(Ls, false)`) is measured
+// through that helper. Comments and string literals are blanked first, so a brace in a comment
+// cannot skew a body.
 //
 // One exception, which is the trampoline's rule and not a tolerance: for an OptPlayer contract
-// the trailing player is stripped before the body runs (stripOpt in both trampolines), so the
-// body's own arity is params.length - 1, and that is what all three measures see for every
-// such function.
+// the trailing player is stripped before the body runs (stripOpt in the trampoline), so the
+// body's own arity is params.length - 1.
 const expectedArity = f => {
   const c = contract.get(f.name)
   return (f.params || []).length - (c && c.target === 'OptPlayer' ? 1 : 0)
@@ -222,7 +196,6 @@ const blockAt = (text, open) => {   // the { ... } block whose opening brace is 
   return text.slice(open)
 }
 const luaSan = blankNonCode(luaText)
-const jsSan = blankNonCode(jsText)
 
 // Every function in the Lua runtime that takes the state first: its body, and whether its second
 // parameter is an index (a reader such as samResolveItemArg) or not (a delegate such as
@@ -254,34 +227,7 @@ for (const m of luaText.matchAll(/samLuaRegister\(\s*\w+\s*,\s*"(sam_[A-Za-z0-9_
   if (!f) continue
   if (!luaFns.has(m[2])) { problems.push(`cannot find the body of ${m[2]} (${m[1]}) to check its arity`); continue }
   const hi = luaTopIndex(m[2]), want = expectedArity(f)
-  if (hi !== want) problems.push(`${m[1]}: the Lua body reads up to argument ${hi} but ${arityWords(f, want)}`)
-}
-
-// The same for the JavaScript runtime: every function that takes the context first. A binding
-// with no arguments comments its argv out (`JSValueConst* /*argv*/`) and a delegate such as
-// samSetJsTimer takes something after argv, so the parameter list is not matched on argv.
-const jsFns = new Map()
-for (const m of jsSan.matchAll(/^[ \t]*[^\n(]*?\b(\w+)\s*\(\s*JSContext\s*\*\s*ctx\s*,[^)]*\)\s*\{/gm)) {
-  jsFns.set(m[1], blockAt(jsSan, m.index + m[0].length - 1))
-}
-const JS_READER = /\bargv\s*(?:\[\s*(\d+)\s*\]|,\s*(\d+)\b)/g
-const jsTopIndex = (fn, seen = new Set()) => {
-  const body = jsFns.get(fn)
-  if (!body || seen.has(fn)) return 0
-  seen.add(fn)
-  let hi = 0
-  for (const m of body.matchAll(JS_READER)) hi = Math.max(hi, +(m[1] ?? m[2]) + 1)
-  for (const m of body.matchAll(/\b(sam\w+)\s*\(\s*ctx\s*,\s*argc\s*,\s*argv\b/g)) if (jsFns.has(m[1])) hi = Math.max(hi, jsTopIndex(m[1], seen))
-  return hi
-}
-for (const m of jsText.matchAll(/samJsRegister\(\s*\w+\s*,\s*\w+\s*,\s*"(sam_[A-Za-z0-9_]+)"\s*,\s*(\w+)\s*,\s*(\d+)\s*\)/g)) {
-  const f = FUNCS.find(x => x.name === m[1])
-  if (!f) continue
-  const want = expectedArity(f)
-  if (+m[3] !== want) problems.push(`${m[1]}: samJsRegister declares length ${m[3]} but ${arityWords(f, want)}`)
-  if (!jsFns.has(m[2])) { problems.push(`cannot find the body of ${m[2]} (${m[1]}) to check its arity`); continue }
-  const hi = jsTopIndex(m[2])
-  if (hi !== want) problems.push(`${m[1]}: the JavaScript body reads up to argument ${hi} but ${arityWords(f, want)}`)
+  if (hi !== want) problems.push(`${m[1]}: the function reads up to argument ${hi} but ${arityWords(f, want)}`)
 }
 
 // Events fired by the engine must appear in the catalog for the same reason. Two things this
@@ -327,7 +273,7 @@ const scanEvents = (dir) => {
 scanEvents(FW)
 const ENGINE_SRC = join(REPO, 'Barony', 'src')
 if (existsSync(ENGINE_SRC)) scanEvents(ENGINE_SRC)
-else console.warn('note: ../Barony/src not found beside the repo, skipped the engine-side event scan')
+else console.warn('note: ../Barony/src not found beside the repo, an event nothing fires would not be noticed')
 const evDeclared = new Set(EVENTS.map(e => e.name))
 diff(evFired, evDeclared, 'event fired but MISSING from samApi.js')
 // And the other way: an event samApi.js declares that no site fires is a phantom, and a handler
@@ -336,7 +282,7 @@ diff(evFired, evDeclared, 'event fired but MISSING from samApi.js')
 // directly), and "<namespace>:<hook_name>" is the template every custom hook a mod fires with
 // sam_fire_hook is named after.
 const EV_NOT_A_SITE = new Set(['on_tick', '<namespace>:<hook_name>'])
-diff(new Set([...evDeclared].filter(n => !EV_NOT_A_SITE.has(n))), evFired, 'event declared in samApi.js but never FIRED by the framework or the engine (a handler for it would wait forever)')
+if (existsSync(ENGINE_SRC)) diff(new Set([...evDeclared].filter(n => !EV_NOT_A_SITE.has(n))), evFired, 'event declared in samApi.js but never FIRED by the framework or the engine (a handler for it would wait forever)')
 dupes(FUNCS, 'function')
 dupes(EVENTS, 'event')
 // Which machine an event fires on is the first thing a co-op mod needs to know about it.
@@ -347,9 +293,9 @@ if (problems.length) {
   for (const p of problems) console.error('  ' + p)
   process.exit(1)
 }
-console.log(`ok  ${lua.size} functions and ${EVENTS.length} events agree across both runtimes and samApi.js`)
+console.log(`ok  ${lua.size} functions and ${EVENTS.length} events agree between the code and samApi.js`)
 console.log(`ok  every function registers through the trampoline and has a contract; samApi.js mp matches all ${contract.size}; every event says where it fires`)
-console.log(`ok  every function's parameter count matches both runtime bodies and the JavaScript declared length; every declared event has a fire site`)
+console.log(`ok  every function's parameter count matches what its code reads; every declared event has a fire site`)
 // NOT an early exit any more. --check used to stop here, which meant the ship gate never
 // reached the TypeScript parse or the parameter-type check below: the only two checks that
 // look at what mod authors actually receive. It now runs everything and skips the writes.
@@ -479,7 +425,7 @@ for (const cat of [...byCat.keys()].sort()) {
     if (f.gotcha) md += `${f.gotcha}\n\n`
     if ((f.params || []).length) {
       md += `| argument | type |\n|---|---|\n`
-      for (const p of f.params) md += `| \`${p.name}\`${samOptional(p) ? ' *(optional)*' : ''} | ${p.type}${p.values ? ` — one of: ${p.values.map(v => `\`${v}\``).join(', ')}` : ''} |\n`
+      for (const p of f.params) md += `| \`${p.name}\`${samOptional(p) ? ' *(optional)*' : ''} | ${p.type}${p.values ? `, one of: ${p.values.map(v => `\`${v}\``).join(', ')}` : ''} |\n`
       md += `\n`
     }
     md += `**Returns:** ${f.returns || 'nothing'}\n\n`
@@ -618,7 +564,7 @@ dts += `}\n\nexport {};\n`
 // broken .d.ts can never reach anyone. The first run of this found 23 errors: parameters
 // named after TypeScript keywords. Skipped with a warning if the bundle is not beside us,
 // because the generator must still work from a bare checkout.
-const TS_BUNDLE = join(ROOT, '..', 'workshop_upload', 'typescript.js')
+const TS_BUNDLE = join(FW, 'typescript', 'typescript.js')
 try {
   const { createRequire } = await import('node:module')
   const ts = createRequire(import.meta.url)(TS_BUNDLE)

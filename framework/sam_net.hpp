@@ -23,7 +23,7 @@
 	      local  - answers for the machine running the script (its clock, its keys);
 	               given a player on another machine, it says so instead of guessing.
 	      any    - the same answer on every machine (replicated data, or pure math).
-	    Both script runtimes wrap every registered function in one trampoline that
+	    Every registered function is called through one trampoline (samLuaTrampoline) that
 	    applies its contract, so a new function cannot forget to, and the API gate
 	    (tools/gen_api_docs.mjs) refuses a function that has no contract.
 
@@ -288,14 +288,14 @@ namespace SAMNet
 	// trust, exactly as every vanilla packet takes it. Never called: nothing is checked.
 	void noteDatagramSource(bool known, std::uint32_t host, std::uint16_t port);
 
-	// Carry a script call to `player` (built by a runtime trampoline). `runtime` is 'L' or 'J'.
-	bool forwardCall(int player, char runtime, const std::string& ns, const std::string& name, const std::string& args);
+	// Carry a script call to `player` (built by samLuaTrampoline).
+	bool forwardCall(int player, const std::string& ns, const std::string& name, const std::string& args);
 	// Carry it to every remote player. `replayLater`: also keep it and send it to a client
 	// that says HELLO later (an `all` call changes a table a late joiner would otherwise
 	// never hear about); such a call goes only to clients that have already said HELLO.
-	void forwardCallToAll(char runtime, const std::string& ns, const std::string& name, const std::string& args, bool replayLater);
+	void forwardCallToAll(const std::string& ns, const std::string& name, const std::string& args, bool replayLater);
 	using CallRunner = void (*)(const std::string& ns, const std::string& name, const std::string& args);
-	void setCallRunner(char runtime, CallRunner fn);
+	void setCallRunner(CallRunner fn);
 
 	// Once per game tick on every machine (game.cpp), after the scripts have run.
 	void tick();

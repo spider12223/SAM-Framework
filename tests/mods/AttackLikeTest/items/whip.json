@@ -1,0 +1,20 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "attacklike:whip",
+  "name_identified": "whip",
+  "name_unidentified": "whip",
+  "description": "A test item.",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "attack_like": "TOOL_WHIP",
+  "model": "models/attacklike/whip.vox",
+  "model_states": {
+    "attack": "models/attacklike/whip_crack.vox"
+  },
+  "weight": 1,
+  "gold_value": 30,
+  "level": -1,
+  "attributes": {
+    "ATK": 6
+  }
+}

@@ -60,7 +60,7 @@ export default function CustomBlockEditor({ blocks, onChange, onClose }) {
   };
 
   return (
-    <Panel title="Your own blocks — “lego pack”">
+    <Panel title="Your own blocks: “lego pack”">
       <div className="text-xs mb-3" style={{ color: 'var(--color-ink-dim)' }}>
         Build a brick once, reuse it forever, hand the pack to a friend. Use <span className="sam-mono">{'{name}'}</span> in
         the Lua for each parameter, and <span className="sam-mono">player</span> for whoever triggered it.

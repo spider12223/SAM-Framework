@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "kittest:golem",
+  "name": "Golem",
+  "host_body": "human",
+  "description": "Pushes boulders.",
+  "can_push_boulders": true
+}

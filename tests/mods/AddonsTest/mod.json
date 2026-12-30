@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "addonstest",
+  "name": "Addons Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.5.0",
+  "description": "Self-verifying test for three additions: a race's innate spells land on the hotbar (and sam_get_hotbar reads it), an item's \"unbreakable\" trait, and a weapon's on_hit_effect. Run with the companion: tools/run_mod_test.sh AddonsTest,AddonsTestJS --race addonstest:pinned --timeout 300",
+  "effects": ["effects/plague.json"],
+  "spells": ["spells/ember.json", "spells/spark.json"],
+  "races": ["races/pinned.json"],
+  "items": [
+    "items/ub_helm.json", "items/ctl_helm.json",
+    "items/blade_always.json", "items/blade_never.json", "items/blade_typo.json",
+    "items/blade_short.json", "items/blade_plain.json"
+  ]
+}

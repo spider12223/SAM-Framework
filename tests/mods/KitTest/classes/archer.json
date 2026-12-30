@@ -1,0 +1,11 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/class.schema.json",
+  "id": "kittest:archer",
+  "name": "Archer",
+  "description": "A bow and a quiver.",
+  "stats": { "DEX": 5, "PER": 5, "HP": 50 },
+  "starting_items": [
+    { "type": "SHORTBOW", "equip": true, "hotbar_slot": 0 },
+    { "type": "QUIVER_SILVER", "count": 40, "equip": true }
+  ]
+}

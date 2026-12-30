@@ -5,9 +5,9 @@
 	Desc: implementation of the custom class registry + application.
 
 	Two halves:
-	  * Registry/parsing (loadFromManifest/clear/getClass/count) — decoupled
+	  * Registry/parsing (loadFromManifest/clear/getClass/count) -- decoupled
 	    from Barony; compiled into both the game and the editor.
-	  * Application (applyStats/applyLoadout/applySpells) — touches Barony
+	  * Application (applyStats/applyLoadout/applySpells) -- touches Barony
 	    internals; compiled only into the game (#ifndef EDITOR).
 
 -------------------------------------------------------------------------------*/
@@ -60,14 +60,14 @@ static const char* MOD = "CLASSES";
 static std::map<int, SAMClassDef> s_registry;
 static int s_nextClassId = SAM_CLASS_ID_BASE;
 
-// v0.7.0 Feature 5 overlays (game-decoupled storage — reverted in clear()). Keyed by
+// v0.7.0 Feature 5 overlays (game-decoupled storage -- reverted in clear()). Keyed by
 // classnum so vanilla (0..25) and custom (>=1000) share one path.
 static std::map<int, SAMClassStatPatch> s_classPatches;
 static std::map<int, std::set<int>> s_classPassives;
 
 // Hotbar pins a class asked for (player -> [{slot, item uid}]), recorded as applyLoadout
 // grants them. Barony's own ClassHotbarConfig_t::assignHotbarSlots() runs a few frames
-// LATER and zeroes every hotbar slot, so the pins have to be re-applied after it — see
+// LATER and zeroes every hotbar slot, so the pins have to be re-applied after it -- see
 // reapplyHotbarPins(), called at the end of assignHotbarSlots.
 // uint32_t rather than SDL's Uint32: this declaration is at file scope, but Uint32 only
 // arrives with main.hpp, which is included under #ifndef EDITOR below. The editor build
@@ -193,7 +193,7 @@ void SAMClasses::loadFromManifest(const SAMModManifest& manifest)
 		std::string text;
 		if ( !readWholeFile(path, text) )
 		{
-			SAM_ERROR(MOD, "Class file not found: " + path + " (declared by [" + manifest.ns + "]) — class not loaded.");
+			SAM_ERROR(MOD, "Class file not found: " + path + " (declared by [" + manifest.ns + "]) -- class not loaded.");
 			continue;
 		}
 
@@ -255,7 +255,7 @@ void SAMClasses::loadFromManifest(const SAMModManifest& manifest)
 
 		// Optional custom portrait: resolve to an absolute file path and confirm it
 		// exists NOW (load time). If it's missing we log a warning and leave
-		// portraitPath empty so the carousel uses the placeholder — a bad portrait
+		// portraitPath empty so the carousel uses the placeholder -- a bad portrait
 		// must never block the class or crash. The actual image decode happens
 		// lazily in the UI (Image::get); a corrupt-but-present file simply draws
 		// no icon there, which is likewise non-fatal.
@@ -264,7 +264,7 @@ void SAMClasses::loadFromManifest(const SAMModManifest& manifest)
 		// modPath and later handed to the UI image loader. Drop it if it escapes.
 		if ( !def.portrait.empty() && SAMErrors::relPathEscapes(def.portrait) )
 		{
-			SAM_WARN(MOD, "Class [" + def.id + "] portrait path '" + def.portrait + "' escapes the mod folder — ignoring it.");
+			SAM_WARN(MOD, "Class [" + def.id + "] portrait path '" + def.portrait + "' escapes the mod folder -- ignoring it.");
 			def.portrait.clear();
 		}
 		if ( !def.portrait.empty() )
@@ -287,7 +287,7 @@ void SAMClasses::loadFromManifest(const SAMModManifest& manifest)
 		if ( !def.portraitSelected.empty() && SAMErrors::relPathEscapes(def.portraitSelected) )
 		{
 			SAM_WARN(MOD, "Class [" + def.id + "] portrait_selected path '" + def.portraitSelected
-				+ "' escapes the mod folder — ignoring it.");
+				+ "' escapes the mod folder -- ignoring it.");
 			def.portraitSelected.clear();
 		}
 		if ( !def.portraitSelected.empty() )
@@ -332,7 +332,7 @@ void SAMClasses::loadFromManifest(const SAMModManifest& manifest)
 			def.growthRegenMP = getInt(g, "MP_REGEN", 3);
 		}
 
-		// Optional per-class look. Only the head is supported — see SAMClassDef for why
+		// Optional per-class look. Only the head is supported -- see SAMClassDef for why
 		// the body limbs can't be forced (they're armour-gated).
 		if ( j.contains("appearance") && j["appearance"].is_object() )
 		{
@@ -387,7 +387,7 @@ void SAMClasses::loadFromManifest(const SAMModManifest& manifest)
 					if ( kStatNames.find(it.key()) == kStatNames.end() )
 					{
 						SAM_WARN(MOD, "Class [" + def.id + "] mp_regen.stat_scaling has unknown stat '"
-							+ it.key() + "' (expected STR/DEX/CON/INT/PER/CHR) — ignored.");
+							+ it.key() + "' (expected STR/DEX/CON/INT/PER/CHR) -- ignored.");
 						continue;
 					}
 					def.mpRegenStatScaling[it.key()] = it.value().get<double>();
@@ -536,7 +536,7 @@ void SAMClasses::loadFromManifest(const SAMModManifest& manifest)
 
 #ifndef EDITOR
 		// Load-time validation of enum-name references, with "did you mean?" hints.
-		// Warns (never blocks) — a bad reference just isn't applied at play time.
+		// Warns (never blocks) -- a bad reference just isn't applied at play time.
 		validateClassSemantics(def, fileLabel);
 #endif
 
@@ -583,7 +583,7 @@ void SAMClasses::clear()
 	s_registry.clear();
 	s_nextClassId = SAM_CLASS_ID_BASE;
 	// v0.7.0 Feature 5: emptying the overlays fully reverts sam_patch_class + class
-	// passives (nothing vanilla is written at rest — initClassStats recomputes each
+	// passives (nothing vanilla is written at rest -- initClassStats recomputes each
 	// creation, so subsequently created characters get vanilla stats again).
 	s_classPatches.clear();
 	s_classPassives.clear();
@@ -878,7 +878,7 @@ static bool itemTypeFromName(const std::string& n, ItemType& out)
 {
 	if ( n.find(':') != std::string::npos )
 	{
-		return false; // custom item — not loaded yet
+		return false; // custom item -- not loaded yet
 	}
 	auto it = ItemTooltips.itemNameStringToItemID.find(toLower(n));
 	if ( it != ItemTooltips.itemNameStringToItemID.end() )
@@ -947,7 +947,7 @@ static bool listHas(const std::vector<std::string>& v, const std::string& s)
 
 static void validateClassSemantics(const SAMClassDef& def, const std::string& fileLabel)
 {
-	// Skills — must be a PRO_ name.
+	// Skills -- must be a PRO_ name.
 	for ( const auto& kv : def.skills )
 	{
 		if ( proIdFromName(kv.first) < 0 )
@@ -959,7 +959,7 @@ static void validateClassSemantics(const SAMClassDef& def, const std::string& fi
 				"class [" + def.id + "] skips this skill.", /*warn=*/true);
 		}
 	}
-	// Starting items — must be a vanilla ItemType or a loaded custom "ns:item".
+	// Starting items -- must be a vanilla ItemType or a loaded custom "ns:item".
 	for ( size_t i = 0; i < def.startingItems.size(); ++i )
 	{
 		const SAMStartingItem& si = def.startingItems[i];
@@ -986,7 +986,7 @@ static void validateClassSemantics(const SAMClassDef& def, const std::string& fi
 				"treated as SERVICABLE.", /*warn=*/true);
 		}
 	}
-	// Starting spells — either a vanilla SPELL_ name or a custom "namespace:spell" id.
+	// Starting spells -- either a vanilla SPELL_ name or a custom "namespace:spell" id.
 	// Custom spells register AFTER classes in the load loop, so we accept them by shape
 	// (contains ':') here and resolve them at grant time.
 	for ( const std::string& sp : def.startingSpells )
@@ -1001,7 +1001,7 @@ static void validateClassSemantics(const SAMClassDef& def, const std::string& fi
 				"class [" + def.id + "] skips this spell.", /*warn=*/true);
 		}
 	}
-	// Stat-growth rolls — must be a stat name.
+	// Stat-growth rolls -- must be a stat name.
 	auto checkRolls = [&](const std::vector<std::string>& rolls, const char* which) {
 		for ( const std::string& r : rolls )
 		{
@@ -1062,7 +1062,7 @@ void SAMClasses::applyStats(int classnum, Stat* stat)
 		}
 		else
 		{
-			SAM_WARN(MOD, "class [" + def->id + "] unknown skill '" + kv.first + "' — ignored.");
+			SAM_WARN(MOD, "class [" + def->id + "] unknown skill '" + kv.first + "' -- ignored.");
 		}
 	}
 
@@ -1104,13 +1104,13 @@ void SAMClasses::applyStatOverrides(int classnum, Stat* stat)
 		else if ( k == "GOLD" )  { stat->GOLD = (v < 0 ? 0 : v); }
 		else if ( k == "LVL" || k == "LEVEL" ) { stat->LVL = clampI(v, 1, 255); }
 		else if ( k == "EXP" )   { stat->EXP = clampI(v, 0, 99); }
-		else { SAM_WARN(MOD, "sam_patch_class: unknown stat '" + k + "' — ignored."); }
+		else { SAM_WARN(MOD, "sam_patch_class: unknown stat '" + k + "' -- ignored."); }
 	}
 	for ( const auto& kv : p.skills )
 	{
 		const int pro = proIdFromName(kv.first);
 		if ( pro >= 0 ) { stat->setProficiency(pro, clampI(kv.second, 0, 100)); }
-		else { SAM_WARN(MOD, "sam_patch_class: unknown skill '" + kv.first + "' — ignored."); }
+		else { SAM_WARN(MOD, "sam_patch_class: unknown skill '" + kv.first + "' -- ignored."); }
 	}
 	SAM_INFO(MOD, "Applied class override for id " + std::to_string(classnum) + " ("
 		+ std::to_string(p.stats.size()) + " stat(s), " + std::to_string(p.skills.size()) + " skill(s))");
@@ -1198,7 +1198,7 @@ void SAMClasses::resolveAppearance()
 				if ( ambiguous )
 				{
 					SAM_ERROR(MOD, "Class [" + def.id + "] head for " + hv.first + " '"
-						+ hv.second + "' matches more than one model — several creatures ship"
+						+ hv.second + "' matches more than one model -- several creatures ship"
 						" a file with that name. Give the folder too.");
 					headExplained = true;
 				}
@@ -1232,7 +1232,7 @@ void SAMClasses::resolveAppearance()
 			if ( idx < 0 && !headExplained )
 			{
 				SAM_WARN(MOD, "Class [" + def.id + "] appearance head '" + hv.second
-					+ "' for race '" + hv.first + "' is not a registered model — ignoring it "
+					+ "' for race '" + hv.first + "' is not a registered model -- ignoring it "
 					+ "(that race keeps its normal head).");
 			}
 			if ( idx < 0 ) { continue; }
@@ -1253,7 +1253,7 @@ void SAMClasses::resolveAppearance()
 		}
 
 		// Whole-body model (jet etc.): resolve its path to an index, and register it as a
-		// "custom head sprite" — actPlayer draws it as my->sprite, the slot the engine
+		// "custom head sprite" -- actPlayer draws it as my->sprite, the slot the engine
 		// otherwise treats as the head, so isPlayerHeadSprite must accept it.
 		def.bodyModelIdx = -1;
 		if ( !def.bodyModel.empty() )
@@ -1277,7 +1277,7 @@ void SAMClasses::resolveAppearance()
 					// way to guess why.
 					//
 					// (2) models.txt is 1-based when you read it and 0-based when you index it
-					// (init.cpp:742 prints "listed at line %d" as c + 1). Someone greps the file,
+					// (init.cpp prints "listed at line %d" as c + 1). Someone greps the file,
 					// sees line 1026, writes 1026, and silently gets the model on line 1027. We
 					// cannot detect that one, so the message says it out loud.
 					// Index 0 is models/system/null.vox, the engine's EMPTY model. It passes
@@ -1364,7 +1364,7 @@ int SAMClasses::headSpriteFor(int classnum, int playerRace)
 		auto it = def->appearanceHeadIdx.find(key);
 		if ( it != def->appearanceHeadIdx.end() ) { return it->second; }
 	}
-	// No entry for this race — fall back to "default" if the author wrote one, else
+	// No entry for this race -- fall back to "default" if the author wrote one, else
 	// leave the player alone entirely. Never force a look onto a race nobody authored
 	// for: the limb offset table is indexed BY RACE, so a mismatched head would sit at
 	// the wrong focal point.
@@ -1461,7 +1461,7 @@ static int grantStartingItems(int player, const std::vector<SAMStartingItem>& li
 		bool resolved = false;
 		if ( isCustomRef )
 		{
-			// "namespace:item" — resolve to the runtime slot (>= SAM_ITEM_ID_BASE)
+			// "namespace:item" -- resolve to the runtime slot (>= SAM_ITEM_ID_BASE)
 			// that SAMItems registered this custom item into. Custom items are
 			// registered at mod-load, which is before any game starts, so the
 			// lookup is populated by the time a class grants its loadout.
@@ -1474,9 +1474,9 @@ static int grantStartingItems(int player, const std::vector<SAMStartingItem>& li
 		}
 		if ( !resolved )
 		{
-			SAM_ERROR(MOD, owner + " references item '" + si.type + "' — "
+			SAM_ERROR(MOD, owner + " references item '" + si.type + "' -- "
 				+ (isCustomRef ? "custom item not registered (is that mod loaded?)"
-				               : "not a known item type") + " — skipping.");
+				               : "not a known item type") + " -- skipping.");
 			continue;
 		}
 		const Status status = statusFromName(si.status);
@@ -1680,7 +1680,7 @@ void SAMClasses::applySpells(int player)
 			}
 			else
 			{
-				SAM_ERROR(MOD, "class [" + def->id + "] references unknown spell '" + sp + "' — skipping.");
+				SAM_ERROR(MOD, "class [" + def->id + "] references unknown spell '" + sp + "' -- skipping.");
 			}
 			continue;
 		}

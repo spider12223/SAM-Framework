@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "towntestjs",
+  "name": "Town Test (JavaScript)",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "The JavaScript half of Town Test. Run: tools/run_mod_test.sh TownTestJS --floor 1 --timeout 60"
+}

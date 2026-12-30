@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "loottest",
+  "name": "Loot Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.0.0",
+  "description": "Self-verifying test for the loot pool: the tables (weight, floor range, context, fallback, category weight, spell droppable), the events (before/after a roll, the spellbook re-draw, a shop stocking, a monster's inventory) and the container functions (chests, a creature's pockets, a shop's stock). Take the stairs to floor 1 and read sam_log.txt: the checks run over about ten seconds and end in a pass and fail total. Nothing here needs the player to move. Unattended: tools/run_mod_test.sh LootTest --floor 1"
+}

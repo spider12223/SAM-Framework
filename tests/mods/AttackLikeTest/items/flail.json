@@ -1,0 +1,20 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "attacklike:flail",
+  "name_identified": "flail",
+  "name_unidentified": "flail",
+  "description": "A test item.",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "attack_like": "STEEL_FLAIL",
+  "model": "models/attacklike/flail.vox",
+  "model_states": {
+    "attack": "models/attacklike/flail_out.vox"
+  },
+  "weight": 1,
+  "gold_value": 30,
+  "level": -1,
+  "attributes": {
+    "ATK": 6
+  }
+}

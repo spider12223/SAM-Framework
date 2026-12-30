@@ -38,7 +38,7 @@
     "framework_min_version": {
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "description": "Minimum S.A.M framework version this mod needs, in MAJOR.MINOR.PATCH form. If S.A.M is older, the mod is loaded anyway with a warning (it may use features that aren't present yet) — S.A.M never hard-blocks on a version mismatch."
+      "description": "Minimum S.A.M framework version this mod needs, in MAJOR.MINOR.PATCH form. If S.A.M is older, the mod is loaded anyway with a warning (it may use features that aren't present yet): S.A.M never hard-blocks on a version mismatch."
     },
     "framework_max_version": {
       "type": "string",
@@ -332,7 +332,7 @@
     },
     "plugins": {
       "type": "array",
-      "description": "PLANNED — the S.A.M plugin system is not yet implemented; declared .dll files are counted but NOT loaded. Leave this empty for now. (Relative paths to compiled plugin .dll files.)",
+      "description": "PLANNED: the S.A.M plugin system is not yet implemented; declared .dll files are counted but NOT loaded. Leave this empty for now. (Relative paths to compiled plugin .dll files.)",
       "items": {
         "type": "string",
         "pattern": "\\.dll$",

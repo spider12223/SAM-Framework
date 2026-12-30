@@ -1,0 +1,10 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "emotetest:rattlekin",
+  "name": "Rattlekin",
+  "host_body": "skeleton",
+  "description": "A skeleton body that purrs. The skeleton's own noise can repeat every second; the race's must wait five.",
+  "emote_sounds": [
+    "purr"
+  ]
+}

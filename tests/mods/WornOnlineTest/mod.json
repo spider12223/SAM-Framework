@@ -1,0 +1,10 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "wornonline",
+  "name": "Worn Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "Unattended online test of while_worn: the joiner wears the item, and both machines agree on what it gives.",
+  "items": ["items/ring.json"]
+}

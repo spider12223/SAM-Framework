@@ -83,10 +83,11 @@ fired from the engine's level-change path, and the floor a new game opens on doe
 it, so a mod waiting on that event sits there forever. This is not a quirk of test mode: it is true
 in an ordinary game too, and worth knowing when you write a mod.
 
-**A mod that needs the player to move cannot be run this way.** `RulesTest` measures walking speed
-by watching velocity while you walk, and there is no keyboard. Split that kind of mod: put the
-checks that need no input in one mod and run it here, and keep the ones that do for a human. A
-check nobody ever runs is not a check.
+**A mod that needs the player to do something presses the keys itself.** `sam_hold_input`,
+`sam_press_input` and `sam_set_facing` walk, swing and use things like a hand would, so a test can
+measure real walking speed (`tests/mods/RulesTest`) or fight its way through a whole mode
+(`tests/mods/EndlessTest`). With `--probe hands` a script can also move a mouse of its own and click
+in a mod's panels (`tests/mods/CardChooserTest`).
 
 ## Writing a mod that can be tested
 
@@ -101,6 +102,18 @@ check nobody ever runs is not a check.
 
 ## Multiplayer
 
-Not yet. A co-op test needs two processes, a host and a joiner, and the lobby has a readiness
-handshake and a countdown between them. `docs/multiplayer.md` has the manual two-copy procedure
-in the meantime.
+Two copies of the game can play an online game with each other on one PC, a host and a joiner:
+
+```
+tests/tools/run_mp_test.sh <host game folder> <joiner game folder> 57175 YourMod
+```
+
+Each copy needs its own folder with the mod in it. The mod runs on the host, as in a real game, and
+it can ask the joiner what it sees with `sam_send_packet`; `tests/mods/OnlineTest` shows how. The network library in
+`tests/tools/loopback_net` keeps the traffic on this PC and can lose some of it on purpose, as a bad
+connection does.
+
+## All of S.A.M's own tests
+
+[tests/README.md](../tests/README.md) explains how to run them, and how to run your own mod's tests
+the same way.

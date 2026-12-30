@@ -28,7 +28,10 @@
 	  EntityFirst+6  EXIT   a spawned exit's label; registered, sent and documented by sam_travel.
 	  EntityFirst+7, +8  SCALE, PLAYER  registered, sent and documented by sam_tuning.
 	  EntityFirst+9  GLOW   a light and sparks on an entity; registered, sent and documented by sam_shots.
-	  EntityFirst+10..15    free.
+	  EntityFirst+10 BODY OF A PLAYER  registered, sent and documented by sam_bodies.
+	  EntityFirst+11 ROOM   a player's backpack rows and extra rings; registered, sent and documented by sam_carry.
+	  EntityFirst+12 GRAB   a carried or thrown creature; registered, sent and documented by sam_grab.
+	  EntityFirst+13..15    free.
 
 	THE ENTU TAIL. net.cpp already appends one byte to ENTU at ENTITY_PACKET_LENGTH (the
 	race-head marker). A S.A.M-owned entity gets two more after it: [kind][param]. A stock
@@ -47,8 +50,10 @@
 #include "sam_colors.hpp"     // an entity colour's uid is stale on the next floor
 #include "sam_shots.hpp"      // so are a shot's rules and a glow
 #include "sam_tuning.hpp"     // and so is a creature's size
+#include "sam_grab.hpp"       // and who carries whom
 #include "sam_nametags.hpp"
 #include "sam_mp_input.hpp"
+#include "sam_carry.hpp"
 #include "sam_travel.hpp"   // a styled nametag's uid is stale on the next floor
 #include "sam_problems.hpp"
 
@@ -92,6 +97,7 @@ namespace
 	constexpr std::uint8_t WIRE_COMPANION = 2;   // run the companion's motion here; param = owner
 	constexpr std::uint8_t WIRE_PORTAL = 3;      // a decorative portal: actPortal's inert path
 	constexpr std::uint8_t WIRE_EXIT = 4;        // a working exit: actCustomPortal; param = its look
+	constexpr std::uint8_t WIRE_CHEST = 5;       // a chest made during a floor; param 1 = its lid
 	constexpr int WIRE_AT = ENTITY_PACKET_LENGTH + 1;   // after the race-head byte
 
 	// Tiles per TILES op. 7 bytes each keeps one op near 28 KB, far under the 256 KB a receiver
@@ -1003,6 +1009,11 @@ void SAMMpEntities::adopt(Entity* e, Kind kind, int owner)
 			wire = WIRE_EXIT;
 			param = (std::uint8_t)owner;
 			break;
+		case Kind::Chest:
+			// A stock client draws it and has no "Open chest": it knows chests from the map file only.
+			wire = WIRE_CHEST;
+			param = (std::uint8_t)owner;
+			break;
 	}
 	e->flags[UPDATENEEDED] = true;   // without it the ENTU sweep never sends the entity at all
 
@@ -1013,7 +1024,7 @@ void SAMMpEntities::adopt(Entity* e, Kind kind, int owner)
 	// model back instead of dropping the entity to entity->sprite -- which is the host's own
 	// appended index and means a different model, or none, on a machine whose mods sorted
 	// differently. It is announced from the tick, never from inside this script call.
-	if ( kind != Kind::Portal && kind != Kind::Exit )
+	if ( kind != Kind::Portal && kind != Kind::Exit && kind != Kind::Chest )
 	{
 		const std::string id = SAMModels::idForModelIndex((int)e->sprite);
 		if ( !id.empty() ) { SAMBodies::setSpawnModel((uint32_t)e->getUID(), id); }
@@ -1075,6 +1086,25 @@ bool SAMMpEntities::clientBind(Entity* e)
 		case WIRE_EXIT:
 			SAMTravel::applyLook(e, param);
 			return e->behavior == &actCustomPortal;
+		case WIRE_CHEST:
+			if ( param == 0 )
+			{
+				e->behavior = &actChest;
+				// Its sprite says it is a stash (actChest); the message that did may have come before the chest.
+				if ( ( e->sprite == 1791 ) != ( e->chestVoidState != 0 ) ) { e->chestVoidState = e->sprite == 1791 ? -1 : 0; }
+				return true;
+			}
+			// The lid belongs to the chest it lies on. Without one yet it goes away, and comes back with
+			// the next update.
+			e->behavior = &actChestLid;
+			for ( node_t* n = map.entities->first; n && !uidToEntity(e->parent); n = n->next )
+			{
+				Entity* chest = (Entity*)n->element;
+				if ( chest->behavior != &actChest || std::hypot(chest->x - e->x, chest->y - e->y) > 4.0 ) { continue; }
+				e->parent = chest->getUID();
+				chest->parent = e->getUID();
+			}
+			return true;
 		default:
 			return false;
 	}
@@ -1419,9 +1449,10 @@ void SAMMpEntities::onFloorChange()
 	SAMColors::onFloorChange();
 	SAMShots::onFloorChange();
 	SAMTuning::onFloorChange();
+	SAMGrab::onFloorChange();
 	SAMNametags::onFloorChange();
 	SAMTravel::onFloorChange();
-	if ( multiplayer != CLIENT ) { SAMMpInput::forgetUsable(); }
+	if ( multiplayer != CLIENT ) { SAMMpInput::forgetUsable(); SAMCarry::onFloorChange(); }
 	SAMProblems::onFloorChange();
 }
 

@@ -1,0 +1,8 @@
+{
+  "namespace": "carrytest",
+  "name": "Carry Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "Unattended test of bigger backpacks, chests a script places, stashes with a name, extra rings and sam_equip_item."
+}

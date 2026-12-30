@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "whytest",
+  "name": "Why Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.1.0",
+  "description": "Fails on purpose, in the way its class says, to see that run_all_tests.py tells why. Not in all_tests.txt: tests/tools/why_check.py runs it."
+}

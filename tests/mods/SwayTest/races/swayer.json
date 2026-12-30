@@ -1,0 +1,14 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "swaytest:swayer",
+  "name": "Swayer",
+  "host_body": "human",
+  "description": "Five salamander tails, each swaying a different way.",
+  "extra_limbs": [
+    { "model": "models/creatures/salamander/SalamanderMTail.vox", "sway": "side" },
+    { "model": "models/creatures/salamander/SalamanderMTail.vox", "sway": true },
+    { "model": "models/creatures/salamander/SalamanderMTail.vox" },
+    { "model": "models/creatures/salamander/SalamanderMTail.vox", "sway": "tilt" },
+    { "model": "models/creatures/salamander/SalamanderMTail.vox", "sway": "sideways" }
+  ]
+}

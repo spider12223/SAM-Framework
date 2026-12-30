@@ -1,5 +1,5 @@
 /*
- * API Reference — a searchable, always-accurate catalog of the SAM scripting
+ * API Reference -- a searchable, always-accurate catalog of the SAM scripting
  * surface (data/samApi.js, generated from the Lua/JS runtime). Functions grouped
  * by category with signature + host-only flag + return; events with payload,
  * cancellability, and gotchas. This is the map modders previously had to
@@ -47,7 +47,7 @@ export default function ApiReference() {
     <div className="space-y-4 max-w-7xl">
       <Panel title="Scripting API Reference">
         <p className="text-sm mb-3" style={{ color: 'var(--color-ink-faint)' }}>
-          Every <span className="sam-mono">sam_*</span> function and event a behavior script can use — the same
+          Every <span className="sam-mono">sam_*</span> function and event a behavior script can use: the same
           surface in Lua, JS and TS. Scripts define <span className="sam-mono">on_event(event)</span> and/or{' '}
           <span className="sam-mono">on_tick(event)</span>. A{' '}
           <span className="sam-hostonly" style={{ position: 'static', display: 'inline-block' }}>host</span>{' '}

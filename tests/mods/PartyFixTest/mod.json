@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "partyfixtest",
+  "name": "Party Fix Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.14.0",
+  "description": "Checks fixes made while taking in the party and ally-items work: a Lua uid above 32 bits is refused, and with carry_on, game.on_game_end waits for the real end of the run. Run: tools/run_mod_test.sh PartyFixTest --probe allygive --timeout 240 --keep-log /tmp/pf.log, then tests/PartyFixTest/check_log.sh /tmp/pf.log.",
+  "dependencies": [],
+  "classes": [],
+  "items": []
+}

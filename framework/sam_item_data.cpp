@@ -316,20 +316,20 @@ static_assert(samIsItemType(READABLE_BOOK) && samIsItemType(SCROLL_MAIL)
 	"every case in appearanceIsGameplay must be an ItemType, not a Category");
 
 // Types whose `appearance` carries gameplay state rather than a look. Writing it on any
-// of these changes what the item IS, and appearance is persisted (scores.hpp:606), so
+// of these changes what the item IS, and appearance is persisted (scores.hpp), so
 // the damage is permanent.
 //
 // DERIVED, not remembered: this list is every decode of `appearance` in the engine that
 // is not the ordinary `% items[type].variations` cosmetic use. The previous version of
 // this function listed TOME_SPELL as a case in a switch over ItemType; TOME_SPELL is a
-// CATEGORY (items.hpp:584, value 14) and ItemType 14 is a sword, so it guarded swords
+// CATEGORY (items.hpp, value 14) and ItemType 14 is a sword, so it guarded swords
 // and left every tome open. Tomes are matched by category here, which is what they are.
 bool SAMItemData::appearanceIsGameplay(int type)
 {
 	if ( type < 0 || type >= NUM_ITEM_SLOTS ) { return false; }
-	// A tome's appearance picks the spell it teaches (items.cpp:7449 % TOME_APPEARANCE_MAX).
+	// A tome's appearance picks the spell it teaches (items.cpp % TOME_APPEARANCE_MAX).
 	if ( items[type].category == TOME_SPELL ) { return true; }
-	// A spell item's appearance IS the spell the player knows (spell.cpp:1961).
+	// A spell item's appearance IS the spell the player knows (spell.cpp).
 	if ( items[type].category == SPELL_CAT ) { return true; }
 	switch ( type )
 	{
@@ -338,7 +338,7 @@ bool SAMItemData::appearanceIsGameplay(int type)
 		case ENCHANTED_FEATHER:        // % ENCHANTED_FEATHER_MAX_DURABILITY: charges left
 		case MAGICSTAFF_SCEPTER:       // % MAGICSTAFF_SCEPTER_CHARGE_MAX: charges left
 		case TOOL_PLAYER_LOOT_BAG:     // owner in the low bits, contents keyed on the rest
-		case TOOL_SENTRYBOT:           // the four bots encode HP (entity.cpp:31653)
+		case TOOL_SENTRYBOT:           // the four bots encode HP (entity.cpp)
 		case TOOL_SPELLBOT:
 		case TOOL_GYROBOT:
 		case TOOL_DUMMYBOT:

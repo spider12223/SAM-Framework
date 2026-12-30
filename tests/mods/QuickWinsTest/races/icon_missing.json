@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "quickwins:icon_missing",
+  "name": "Icon missing",
+  "host_body": "human",
+  "description": "Only here to check the race icon path (missing).",
+  "icon": "races/not_there.png"
+}

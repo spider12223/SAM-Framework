@@ -1,0 +1,13 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "aaremap:doomed_charm",
+  "name_identified": "doomed charm",
+  "name_unidentified": "plain charm",
+  "description": "Exists only to be taken away.\nDisable Remap Test A and this should vanish by name, not turn into something else.",
+  "category": "AMULET",
+  "slot": "EQUIPPABLE_IN_SLOT_AMULET",
+  "model_from_item": "AMULET_SEXCHANGE",
+  "weight": 1,
+  "gold_value": 10,
+  "level": -1
+}

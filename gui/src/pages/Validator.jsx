@@ -1,8 +1,8 @@
 /*
- * Validator — a JSON validation console for modders.
+ * Validator -- a JSON validation console for modders.
  * Paste or upload a mod/class/item JSON, pick (or auto-detect) its schema,
  * and validate it against the real S.A.M draft-07 schemas via lib/validate.
- * Nothing here touches session mod state — it's a pure check bench.
+ * Nothing here touches session mod state -- it's a pure check bench.
  */
 import { useRef, useState } from 'react';
 import { SCHEMA_KINDS, validate } from '@/lib/validate.js';
@@ -64,7 +64,7 @@ function lastToken(path) {
 function highlight(raw, token) {
   if (!token) return raw;
   const parts = raw.split(token);
-  if (parts.length === 1) return raw; // token not present — skip highlight
+  if (parts.length === 1) return raw; // token not present -- skip highlight
   const markStyle = { background: 'rgba(160,51,39,0.35)', color: 'var(--color-ruby-text)' };
   const out = [];
   parts.forEach((part, i) => {
@@ -114,7 +114,7 @@ export default function Validator() {
         setReport({
           errors: [{
             path: '(auto-detect)',
-            message: 'Could not tell mod / class / item from the shape — pick a schema above and validate again.',
+            message: 'Could not tell mod / class / item from the shape: pick a schema above and validate again.',
           }],
           success: null,
         });
@@ -185,7 +185,7 @@ export default function Validator() {
       {/* -------------------------------------------------------- results */}
       {success && (
         <SavedNote>
-          <Gem kind="emerald" /> Valid {success.kind} JSON — {success.count} field{success.count === 1 ? '' : 's'} checked.
+          <Gem kind="emerald" /> Valid {success.kind} JSON: {success.count} field{success.count === 1 ? '' : 's'} checked.
           {' '}Validated against <span className="sam-mono">{success.file}</span>.
         </SavedNote>
       )}
@@ -195,7 +195,7 @@ export default function Validator() {
         <Panel title="Source" bodyClassName="p-0">
           <div className="px-4 pt-3 text-xs" style={{ color: 'var(--color-ink-faint)' }}>
             {token
-              ? <>Highlighting <span className="sam-mono sam-error">{token}</span> — the field at the first error.</>
+              ? <>Highlighting <span className="sam-mono sam-error">{token}</span> - the field at the first error.</>
               : 'The JSON that failed to validate.'}
           </div>
           <pre className="sam-mono m-0 p-4 overflow-x-auto text-xs" style={{ color: 'var(--color-ink-dim)' }}>
@@ -209,12 +209,12 @@ export default function Validator() {
         <div className="text-sm space-y-1" style={{ color: 'var(--color-parchment)' }}>
           <div>Validation runs against the six source-of-truth schemas that live in <span className="sam-mono">SAM-Framework/schemas/</span>:</div>
           <ul className="space-y-1 mt-2">
-            <li><span className="sam-mono">mod.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>— the {SCHEMA_LABELS.mod.toLowerCase()}</span></li>
-            <li><span className="sam-mono">class.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>— a {SCHEMA_LABELS.class.toLowerCase()}</span></li>
-            <li><span className="sam-mono">item.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>— an {SCHEMA_LABELS.item.toLowerCase()}</span></li>
-            <li><span className="sam-mono">monster.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>— a {SCHEMA_LABELS.monster.toLowerCase()}</span></li>
-            <li><span className="sam-mono">spell.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>— a {SCHEMA_LABELS.spell.toLowerCase()}</span></li>
-            <li><span className="sam-mono">patch.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>— a {SCHEMA_LABELS.patch.toLowerCase()}</span></li>
+            <li><span className="sam-mono">mod.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>- the {SCHEMA_LABELS.mod.toLowerCase()}</span></li>
+            <li><span className="sam-mono">class.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>- a {SCHEMA_LABELS.class.toLowerCase()}</span></li>
+            <li><span className="sam-mono">item.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>- an {SCHEMA_LABELS.item.toLowerCase()}</span></li>
+            <li><span className="sam-mono">monster.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>- a {SCHEMA_LABELS.monster.toLowerCase()}</span></li>
+            <li><span className="sam-mono">spell.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>- a {SCHEMA_LABELS.spell.toLowerCase()}</span></li>
+            <li><span className="sam-mono">patch.schema.json</span> <span style={{ color: 'var(--color-ink-faint)' }}>- a {SCHEMA_LABELS.patch.toLowerCase()}</span></li>
           </ul>
         </div>
       </Panel>

@@ -1,5 +1,5 @@
 /*
- * Spell Editor — build a custom spell (spell.schema.json). S.A.M registers it at
+ * Spell Editor -- build a custom spell (spell.schema.json). S.A.M registers it at
  * a reserved runtime id (>=2000) so a class's starting_spells (or sam_grant_spell)
  * can reference it by "namespace:spell". It casts like the vanilla spell its payload names,
  * and its on-hit effect can be a built-in status or one of this mod's own custom effects.
@@ -195,7 +195,7 @@ export default function SpellEditor() {
   return (
     <div className="space-y-4 max-w-5xl">
       <div>
-        <TextInput value={name} onChange={setName} placeholder="Spell name — e.g. Shadow Bolt"
+        <TextInput value={name} onChange={setName} placeholder="Spell name, for example Shadow Bolt"
           style={{ fontSize: '1.5rem', padding: '0.7rem 1rem' }} aria-label="Spell name" />
         <div className="mt-1 text-xs" style={{ color: 'var(--color-ink-faint)' }}>
           id: <span className="sam-mono">{spellId}</span> (namespace from the Mod Builder) · runtime id assigned ≥2000
@@ -376,7 +376,7 @@ export default function SpellEditor() {
 
       <ErrorList errors={errors} />
       <div className="flex items-center justify-end gap-3">
-        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> — see Mod Builder.</SavedNote>}
+        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> - see Mod Builder.</SavedNote>}
         <GoldButton tone="red" onClick={save} disabled={!name.trim()}>Save Spell</GoldButton>
       </div>
 

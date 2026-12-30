@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "swaytest",
+  "name": "Sway Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.9.0",
+  "description": "Self-verifying test for a race's extra limb sway: \"side\" swings it left and right (its turn changes, its tilt does not), true and \"tilt\" keep the salamander tail's up-and-down motion, no sway and an unknown value keep it still. Run unattended: tools/run_mod_test.sh SwayTest --race swaytest:swayer --class rogue. Also checks sam_get_limb's extra_1 to extra_13.",
+  "dependencies": [],
+  "classes": [],
+  "items": [],
+  "races": [
+    "races/swayer.json"
+  ]
+}

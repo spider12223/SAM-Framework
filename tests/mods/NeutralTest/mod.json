@@ -1,0 +1,13 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "neutraltest",
+  "name": "Neutral Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.2.0",
+  "description": "Self-verifying test for a race's \"neutral\" list and \"can_open_tins\". Run twice: tools/run_mod_test.sh NeutralTest --race neutraltest:wanderer, then --race neutraltest:grubber.",
+  "races": [
+    "races/wanderer.json",
+    "races/grubber.json"
+  ]
+}

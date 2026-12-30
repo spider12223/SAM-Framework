@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:hat_borrowed",
+  "name_identified": "borrowed hat",
+  "name_unidentified": "borrowed hat",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_HELM",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model_from_item": "HAT_BOUNTYHUNTER"
+}

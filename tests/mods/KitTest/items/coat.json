@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "kittest:coat",
+  "name_identified": "coat",
+  "name_unidentified": "coat",
+  "description": "A test item.",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_BREASTPLATE",
+  "model_from_item": "LEATHER_BREASTPIECE",
+  "weight": 50,
+  "gold_value": 30,
+  "level": -1,
+  "stackable": false,
+  "traits": ["cannot_unequip"]
+}

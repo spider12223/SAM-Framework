@@ -1,0 +1,28 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "comptest:full",
+  "name": "Full Test",
+  "host_body": "goblin",
+  "description": "A goblin body wearing a skeleton.\nThe second line is long on purpose, so the page has to wrap it to fit the box.",
+  "stat_modifiers": { "STR": 2, "DEX": -1, "HP": 10 },
+  "vision": 2,
+  "sneak_vision": 1,
+  "blood_diet": true,
+  "can_open_tins": true,
+  "starting_spells": [ "SPELL_LIGHT" ],
+  "recruits": [ "rat" ],
+  "allies": [ "spider" ],
+  "enemies": [ "gnome" ],
+  "neutral": [ "kobold" ],
+  "limb_models": {
+    "head": "models/creatures/skeleton/skeleton_head.vox",
+    "torso": { "model": "models/creatures/skeleton/skeleton_torso.vox", "scale": 1.25 },
+    "leg_right": "models/creatures/skeleton/skeleton_legright.vox",
+    "leg_left": "models/creatures/skeleton/skeleton_legleft.vox",
+    "arm_right": "models/creatures/skeleton/skeleton_armright.vox",
+    "arm_left": "models/creatures/skeleton/skeleton_armleft.vox"
+  },
+  "extra_limbs": [
+    { "model": "models/creatures/salamander/SalamanderMTail.vox", "attach": "torso", "root": "top", "offset": { "forward": -1 } }
+  ]
+}

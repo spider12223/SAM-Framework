@@ -1,0 +1,13 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:boots_fixed",
+  "name_identified": "twin boots",
+  "name_unidentified": "twin boots",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_BOOTS",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model": "models/helmtwin/boot_a.vox",
+  "worn_like": "IRON_BOOTS"
+}

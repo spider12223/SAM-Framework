@@ -5,7 +5,7 @@
 	Desc: runtime custom playable-race registry + application.
 
 	A custom race is a "modifier race riding an existing monster body". It is
-	stored under an integer id in [SAM_RACE_ID_BASE, 255] — chosen so the id
+	stored under an integer id in [SAM_RACE_ID_BASE, 255] -- chosen so the id
 	survives Barony's single-byte race wire format (playerRace == MISC_FLAGS[4]).
 	A vanilla or mismatched client that reads such an id falls through
 	getMonsterFromPlayerRace's HUMAN default, so it degrades gracefully to Human.
@@ -14,7 +14,7 @@
 	Barony. The application half (hostMonsterForRace/applyStats) touches Barony
 	internals and is compiled only into the game (not the editor). Racial abilities
 	are delivered as attribute deltas here and, later, through the status-effect
-	system — never as new hardcoded "== RACE_X" branches.
+	system -- never as new hardcoded "== RACE_X" branches.
 
 -------------------------------------------------------------------------------*/
 
@@ -28,8 +28,8 @@
 #include "sam_classes.hpp"   // SAMStartingItem: a race's starting_items are the same entries as a class's
 
 struct SAMModManifest;  // from sam_workshop.hpp (full type only needed in the .cpp)
-class Stat;             // Barony stat.hpp — forward declared so this header stays light
-class Entity;           // Barony entity.hpp — same reason
+class Stat;             // Barony stat.hpp -- forward declared so this header stays light
+class Entity;           // Barony entity.hpp -- same reason
 
 // Custom race ids occupy [200, 255]. Barony networks playerRace as one byte and
 // never range-checks it, so values in this window round-trip save + net intact,
@@ -62,7 +62,7 @@ struct SAMRaceDef
 	// no attributes, so these are the race's whole stat identity). intel == INT.
 	int str = 0, dex = 0, con = 0, intel = 0, per = 0, chr = 0, hp = 0, mp = 0;
 
-	// Optional "blood_diet": true — this race sustains on blood, not food.
+	// Optional "blood_diet": true -- this race sustains on blood, not food.
 	bool bloodDiet = false;
 
 	// (v3.2.0) Optional "vision" / "sneak_vision": how much further this race sees in the dark,

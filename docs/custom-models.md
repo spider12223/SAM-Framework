@@ -55,7 +55,7 @@ because the engine's loader trusts those dimensions and will crash on a file tha
 ```
 
 A **mod-relative path**. The path is also the model's id, which is why you should put your
-files under `models/<yourmod>/` — two mods that both ship `models/sword.vox` would collide.
+files under `models/<yourmod>/`: two mods that both ship `models/sword.vox` would collide.
 
 `model_fp` is the first-person model you see in your own hand.
 
@@ -162,6 +162,24 @@ Its weapon, shield, helmet and cloak still show; armour worn over a part you rep
 each part like the base creature's own (same size, same centre), and use a `base_type` with separate
 arms and legs: a human, skeleton or goblin, but not a rat or a spider. The Monster Editor has a box for each part.
 
+### On a player, while the game runs (new in 3.20.0)
+
+```lua
+sam_set_player_body(player, "mymod:wolf", { hands = "mymod:paw", lift = 0 })
+sam_set_player_body(player, nil)   -- their own body again
+```
+
+The whole player becomes that one model, with everything they wear. It stands on the floor by itself, whatever
+its size; `lift` raises something that flies. `hands` is what the player sees at the bottom of their own screen.
+Without it they see no hands. A held weapon or shield is not drawn on the body, nor in front of the player.
+
+Name one of your monsters instead of a model (`"mymod:wolf_monster"`, with a one-piece `body`), and its walking,
+attack and casting frames play too.
+
+This changes looks only. For a creature's speed and abilities, call `sam_transform` as well: the body stays on
+through it. It stays on a new floor, is taken off when the run ends and is not in the save, so set it in
+`game.on_game_start`.
+
 ---
 
 ## The five ways this goes wrong
@@ -171,7 +189,7 @@ arms and legs: a human, skeleton or goblin, but not a rat or a spider. The Monst
 This is the big one, and it is silent unless you look.
 
 Model paths are resolved through the game's virtual filesystem, and **the base game is in
-there too**. So writing a real vanilla path works — it loads the actual file and registers a
+there too**. So writing a real vanilla path works: it loads the actual file and registers a
 second copy of a stock model as though you shipped it.
 
 The trap is that almost every vanilla creature is **not one model**. It is a pile of separate

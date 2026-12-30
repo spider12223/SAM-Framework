@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "rulestest",
+  "name": "Rules Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "2.8.0",
+  "description": "Self-verifying test for the rules functions: stat modifiers on players and monsters, effect immunity and the on_before_effect_applied gate, and the XP curve. Enable Rules Test B alongside it so the cross-mod checks can run; they prove two mods stack instead of overwriting each other. Start a game and read sam_log.txt. Pass 1 runs on entering a floor, pass 2 two seconds later, and the last lines are a pass and fail total. Then it asks you to walk for six seconds to measure a speed modifier. It levels your character up once on purpose, and leaves a few markers for the next floor so taking the stairs checks what survives a floor change. It removes every creature it spawns."
+}

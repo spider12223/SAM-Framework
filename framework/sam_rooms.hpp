@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------------
 
 	S.A.M Framework (Support All Mods)
-	sam_rooms.hpp — inject prefab rooms into Barony's existing levelsets.
+	sam_rooms.hpp -- inject prefab rooms into Barony's existing levelsets.
 
 	Barony builds a floor by loading an open arena (<set>.lmp) and stamping the prefab
 	rooms <set>00.lmp, 01, ... into it until it is full. A mod can already ship a whole

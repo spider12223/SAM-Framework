@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "scriptrulesloop",
+  "name": "Script Rules Loop",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "A script that never ends, for ScriptRulesTest: it must be stopped at once."
+}

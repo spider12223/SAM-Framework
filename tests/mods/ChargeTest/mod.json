@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "chargetest",
+  "name": "Charge Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.3.0",
+  "description": "Self-verifying test for the charge, max_charge and fully_charged fields of player.on_before_hit and player.on_hit. Needs someone to swing: tools/run_mod_test.sh ChargeTest,ChargeTestJS, then hit the goblin once with a quick tap and once fully charged."
+}

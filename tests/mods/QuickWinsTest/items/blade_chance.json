@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "quickwins:blade_chance",
+  "name_identified": "blade chance",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "weight": 5,
+  "gold_value": 10,
+  "level": -1,
+  "weapon_skill": "sword",
+  "attributes": {
+    "ATK": 3
+  },
+  "on_hit_effect": "EFF_SLOW",
+  "on_hit_chance": 0.25,
+  "on_hit_duration": 250
+}

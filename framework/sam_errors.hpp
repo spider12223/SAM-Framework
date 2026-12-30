@@ -2,7 +2,7 @@
 
 	S.A.M Framework (Support All Mods)
 	File: sam_errors.hpp
-	Desc: modder-friendly diagnostics — structured multi-line errors that name the
+	Desc: modder-friendly diagnostics -- structured multi-line errors that name the
 	      file, the JSON field path, the offending value vs. what was expected, and
 	      a "did you mean?" suggestion (Levenshtein) when a modder typos an enum
 	      value. The goal: a modder should be able to fix their JSON from the log
@@ -38,7 +38,7 @@ namespace SAMErrors
 	// this; the log file does not (it is append-only and nothing reads it back).
 	bool writeFileAtomic(const std::string& path, const std::string& data);
 
-	// True if a mod-supplied RELATIVE path tries to escape its mod folder — it is
+	// True if a mod-supplied RELATIVE path tries to escape its mod folder -- it is
 	// absolute (leading '/' or '\\', or an "X:" drive prefix) or contains a ".."
 	// path segment. Loaders must reject such a path BEFORE joining it onto the mod
 	// directory and opening the result, so a crafted mod.json entry like

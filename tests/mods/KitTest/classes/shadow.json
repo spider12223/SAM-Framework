@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/class.schema.json",
+  "id": "kittest:shadow",
+  "name": "Shadow",
+  "description": "Two fangs, a coat that stays on, a hood, a rock to eat.",
+  "default_race": "kittest:golem",
+  "stats": { "STR": 5, "DEX": 5, "PER": 5, "HP": 50 },
+  "starting_items": [
+    { "type": "kittest:fang", "equip": true, "hotbar_slot": 0 },
+    { "type": "kittest:fang" },
+    { "type": "kittest:coat", "equip": true },
+    { "type": "kittest:hood" },
+    { "type": "GEM_ROCK", "count": 3 }
+  ]
+}

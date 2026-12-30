@@ -1,0 +1,13 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:mask_fixed",
+  "name_identified": "twin mask",
+  "name_unidentified": "twin mask",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_MASK",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model": "models/helmtwin/mask_a.vox",
+  "worn_like": "MASK_BANDIT"
+}

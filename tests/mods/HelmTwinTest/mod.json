@@ -1,0 +1,27 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "helmtwin",
+  "name": "Helm Twin Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.3.0",
+  "description": "Self-verifying test for an item's \"worn_like\" and sam_get_limb. Run unattended: tools/run_mod_test.sh HelmTwinTest. Equips vanilla items and mod items on a human and a goblin and checks each mod item sits exactly where its vanilla twin sits.",
+  "items": [
+    "items/hat_fixed.json",
+    "items/hat_plain.json",
+    "items/hat_borrowed.json",
+    "items/hat_wizlike.json",
+    "items/hat_states.json",
+    "items/mask_fixed.json",
+    "items/mask_plain.json",
+    "items/mask_glasses.json",
+    "items/gloves_fixed.json",
+    "items/gloves_default.json",
+    "items/boots_fixed.json",
+    "items/boots_default.json",
+    "items/bad_unknown.json",
+    "items/bad_slot.json",
+    "items/bad_noslot.json",
+    "items/bad_nomodel.json"
+  ]
+}

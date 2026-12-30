@@ -1,0 +1,7 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "townhubtest:gob",
+  "name": "Gob",
+  "host_body": "goblin",
+  "description": "A goblin player: shopkeepers and townspeople are its enemies in Barony, and must not be in the town."
+}

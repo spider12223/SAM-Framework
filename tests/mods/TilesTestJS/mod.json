@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "atilesjs",
+  "name": "Tiles Test JS",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.19.0",
+  "description": "sam_tile_id from JavaScript. Run: tools/run_mod_test.sh TilesTestJS --floor 1"
+}

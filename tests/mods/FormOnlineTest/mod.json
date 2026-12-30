@@ -1,0 +1,29 @@
+{
+  "namespace": "formonlinetest",
+  "name": "FormOnlineTest",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "Unattended online test: the host transforms the joiner, and both machines draw it.",
+  "monsters": [
+    "monsters/beast.json"
+  ],
+  "models": [
+    {
+      "id": "formonlinetest:beast",
+      "file": "models/beast.vox"
+    },
+    {
+      "id": "formonlinetest:step",
+      "file": "models/step.vox"
+    },
+    {
+      "id": "formonlinetest:bite",
+      "file": "models/bite.vox"
+    },
+    {
+      "id": "formonlinetest:paw",
+      "file": "models/paw.vox"
+    }
+  ]
+}

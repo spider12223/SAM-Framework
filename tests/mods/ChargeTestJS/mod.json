@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "chargetestjs",
+  "name": "Charge Test JS",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.3.0",
+  "description": "Companion to ChargeTest: forwards what the JavaScript player.on_hit sees, so the two runtimes are compared on the same swing."
+}

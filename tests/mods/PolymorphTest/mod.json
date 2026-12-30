@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "polymorphtest",
+  "name": "Polymorph Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.15.0",
+  "description": "Checks that a spell's on_hit_effect EFF_POLYMORPH turns a monster into another one, and that \"damage_max\": 0 means no damage (against a control bolt that does damage). Run: tools/run_mod_test.sh PolymorphTest",
+  "dependencies": [],
+  "classes": [],
+  "items": [],
+  "spells": [
+    "spells/morph.json",
+    "spells/numb.json",
+    "spells/sting.json"
+  ]
+}

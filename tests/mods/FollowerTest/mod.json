@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "followertest",
+  "name": "Follower Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.4.0",
+  "description": "Self-verifying test for sam_make_follower: a spawned rat is hostile, becomes a real ally after the call, does not attack, respects the Leadership follower cap, and a boss, a shopkeeper, a monster that already has a leader and bad arguments are refused. The same calls run through the JavaScript runtime via FollowerTestJS. Run: tools/run_mod_test.sh FollowerTest,FollowerTestJS"
+}

@@ -1,4 +1,4 @@
--- Bone Hunter — a worked example.
+-- Bone Hunter: a worked example.
 --
 -- Every capability the framework added in v1.9.0 appears here exactly once, each in its
 -- own numbered section. Read the section that matches what you're trying to build, copy
@@ -11,7 +11,7 @@
 local NS = "bonehunter:"
 
 -- Resolve ids ONCE at load, never inline. The enum numbers are not what you'd guess
--- (TOOL_TORCH is 148, not 8), and a wrong number doesn't error — it silently never
+-- (TOOL_TORCH is 148, not 8), and a wrong number doesn't error: it silently never
 -- matches, which is a genuinely miserable afternoon. sam_item_id takes both a vanilla
 -- name and your own "namespace:item", so one call covers both.
 local BONE   = sam_item_id(NS .. "monster_bone")
@@ -59,7 +59,7 @@ end
 -- No script at all. hunters_charm.json says "level": 4, so the charm rolls in chests,
 -- shops and floor loot from around dungeon depth 4, exactly like a vanilla amulet.
 --
--- The bone and the snare say "level": -1, which keeps them OUT of random generation —
+-- The bone and the snare say "level": -1, which keeps them OUT of random generation -
 -- that's what you want for crafting materials and anything a class starts with.
 --
 -- Check it without playing:  /sam_loot AMULET 100
@@ -98,7 +98,7 @@ end
 -- The engine has worked out the damage and is about to apply it. This hook hands you the
 -- number first. Call sam_modify_monster_damage and the engine uses yours instead.
 --
--- Bone weapons bite harder into undead. There is no "bonus vs undead" system in Barony —
+-- Bone weapons bite harder into undead. There is no "bonus vs undead" system in Barony -
 -- this IS the system, and it's six lines.
 
 local function on_monster_damage(e)
@@ -125,12 +125,12 @@ end
 -- not happen; the player gets a message.
 --
 -- Careful here: this fires for real player equips only, not for starting gear or scripted
--- grants, which is deliberate — vetoing those crashes character creation. If you want to
+-- grants, which is deliberate: vetoing those crashes character creation. If you want to
 -- block a grant too, don't grant it.
 --
 -- Two things about saying WHY. First, a refusal is silent: the framework prints nothing, so
 -- if you do not say something the player just sees the axe not go on. Second, this handler is
--- the odd one out — it runs in the equipping player's OWN game, not on the host. sam_message
+-- the odd one out: it runs in the equipping player's OWN game, not on the host. sam_message
 -- is a host function and is refused there, so on a joiner it would say nothing at all, which
 -- is the worst of both. sam_hud_text draws on that player's own screen and works in the host's
 -- game and a joiner's alike, so use that. The same goes for reading: sam_get_stat answers for
@@ -218,7 +218,7 @@ end
 -- Dispatch
 -- =====================================================================================
 -- One entry point, one branch per event. Returning the result of a handler is what makes
--- cancelling work — `return on_deployed(e)` passes its false up; a bare `on_deployed(e)`
+-- cancelling work -- `return on_deployed(e)` passes its false up; a bare `on_deployed(e)`
 -- would throw the answer away and the cancel would silently do nothing.
 
 function on_event(e)

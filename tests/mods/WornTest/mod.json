@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "worntest",
+  "name": "Worn Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "Unattended test of while_worn: what an item gives whoever wears it.",
+  "effects": ["effects/glow.json"],
+  "items": ["items/ring.json", "items/hat.json", "items/typo.json"],
+  "monsters": ["monsters/wearer.json"]
+}

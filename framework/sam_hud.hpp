@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------------
 
 	S.A.M Framework (Support All Mods)
-	sam_hud.hpp — a script-driven HUD layer.
+	sam_hud.hpp -- a script-driven HUD layer.
 
 	Barony has a real retained UI framework (Frame/Field/Button), and `gui` is a public
 	root Frame that already processes and draws whatever is parented to it. So a mod HUD

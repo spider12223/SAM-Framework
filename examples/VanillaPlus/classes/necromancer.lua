@@ -1,4 +1,4 @@
--- Necromancer — death feeds the caster, and the reaper can be cheated once per floor.
+-- Necromancer: death feeds the caster, and the reaper can be cheated once per floor.
 --
 -- The "commander of the dead" fantasy is the real SPELL_SUMMON this class starts with
 -- (an actual controllable follower). We deliberately do NOT Lua-spawn a skeleton on
@@ -47,7 +47,7 @@ function on_event(event)
       sam_modify_damage(event.player, 0)
       sam_set_stat(event.player, "HP", 5)
       sam_set_player_data(event.player, "defied", 1)
-      sam_message(event.player, "You refuse to die — the grave gives you back, this once.")
+      sam_message(event.player, "You refuse to die: the grave gives you back, this once.")
     end
 
   elseif event.name == "player.on_floor_change" then

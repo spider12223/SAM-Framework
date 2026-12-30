@@ -1,14 +1,14 @@
 /*
  * Barony's readable books, in the exact order they load from books/compiled_books.json.
  *
- * A READABLE_BOOK item stores no title — the engine picks the book by the item's `appearance`
+ * A READABLE_BOOK item stores no title -- the engine picks the book by the item's `appearance`
  * field, used as `appearance % numbooks` to index this list (items.cpp getBookLocalizedName-
  * FromIndex, book.cpp allBooks built in compiled_books.json member order). So the ARRAY INDEX
  * here IS the appearance value to write. A starting READABLE_BOOK with appearance 25 reads as
  * "The Lusty Goblin Maid" in game.
  *
  * Vanilla ships 34 books (indices 0-33). A book mod that adds .txt files extends the list, so
- * an index chosen here can shift if such a mod is also loaded — the modulo means it never
+ * an index chosen here can shift if such a mod is also loaded -- the modulo means it never
  * crashes, just wraps. This is the stock set; keep it in this exact order.
  */
 export const BOOKS = [

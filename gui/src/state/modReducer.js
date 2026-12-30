@@ -132,7 +132,7 @@ export function reducer(state, action) {
     case 'saveScript': {
       const scripts = { ...state.scripts };
       if (action.code && action.code.trim()) {
-        // `blocks` is the visual block-builder's rule list — editor-only metadata so the
+        // `blocks` is the visual block-builder's rule list -- editor-only metadata so the
         // Basic tab can restore the exact bricks on reopen (solidius: "the builder doesn't
         // save"). It rides in GUI state / the draft only; the zip export ships just `code`.
         const entry = { lang: action.lang, code: action.code };

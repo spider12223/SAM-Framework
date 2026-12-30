@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "quickwins:ratkin",
+  "name": "Ratkin",
+  "host_body": "human",
+  "description": "Human-bodied; recruits rats and spiders by pressing Use.",
+  "recruits": [
+    "rat",
+    "spider",
+    "goblin",
+    "shopkeeper",
+    "minotaur"
+  ],
+  "enemies": [
+    "goblin"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "namespace": "teleportonline",
+  "name": "Teleport Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended two-player test: the host moves the joiner across walls many times, and they stay where they were put even when the message is late."
+}

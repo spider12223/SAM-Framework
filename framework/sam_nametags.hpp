@@ -55,7 +55,7 @@ namespace SAMNametags
 	};
 
 	// Is this "path", "path#size" or "path#size#outline", and does it load on this machine?
-	bool fontLoads(const std::string& f);
+	bool fontLoads(const std::string& f, int smallest = 8, int largest = 128);
 
 	// The style for a creature on this machine, or nullptr. A styled creature's other tag
 	// sprites (one the engine makes later, say) are not drawn: there is one name over it.

@@ -2,23 +2,21 @@
 
 	S.A.M Framework (Support All Mods)
 	File: sam_lua_runtime.hpp
-	Desc: sandboxed Lua 5.4 scripting runtime for S.A.M behavior scripts.
+	Desc: the sandboxed Lua 5.4 runtime, and every sam_* function. JavaScript calls the same
+	      functions (sam_js_runtime.cpp).
 
 	DESIGN CONTRACT (non-negotiable):
-	  1. Lua library is vanilla Lua 5.4 (vendored, no vcpkg DLL).
+	  1. Lua is vanilla Lua 5.4, vendored, built as C++.
 	  2. Lua NEVER receives a raw Entity or Item pointer. Events carry only
-	     copied primitives — numeric UIDs, integers, strings. This is what
+	     copied primitives -- numeric UIDs, integers, strings. This is what
 	     makes the runtime immune to use-after-free from freed game objects.
 	  3. Every Lua state is sandboxed: hard memory cap, per-callback
 	     instruction budget enforced by a count watchdog, dangerous stdlib
-	     functions stripped, and a script error only disables THAT script —
+	     functions stripped, and a script error only disables THAT script --
 	     it never crashes the host.
-	  4. (Integration-time) hooks fire host-authoritative only; this PoC file
-	     is engine-agnostic and only knows about the Event struct.
+	  4. Game events reach scripts on the host only, unless an event says otherwise.
 
-	This header has no dependency on Barony — only the C++ std lib and (in the
-	.cpp) the vendored Lua headers and SAMLogger. It is drop-in for the real
-	SAM build later.
+	This header includes nothing of Barony's: the engine files that include it need no more.
 
 -------------------------------------------------------------------------------*/
 
@@ -31,17 +29,43 @@
 #include <cstddef>
 #include <cstdint>
 
-// Forward declaration only. This header is deliberately dependency-light -- it must not
-// drag the engine in -- and a pointer to an incomplete type is all the resolver exports need.
 class Entity;
-class Stat;   // batch 4: the combat readers hand one back rather than making JS re-fetch it
-
+class Stat;
 class SamValue;
+struct lua_State;
 
 namespace SAMLua
 {
+	// ---- for sam_js_runtime.cpp, which calls the same sam_* functions ---------------------
+
+	lua_State* state();
+	std::string& currentNamespace();   // the mod whose script is running
+	int functionCount();
+	const std::string& functionName(int index);
+	void pushFunction(int index);
+	// Push a stored value as its JSON text. Functions that store one take it like that, and give
+	// one back like that to a JavaScript caller, so an object keeps its order and {} is not [].
+	void pushStoredText(const char* text);
+
+	// A JavaScript call in progress: the function's name, and how to turn one of its arguments
+	// into text in place. Nothing in it means Lua is calling.
+	struct JsCaller
+	{
+		const char* function = nullptr;
+		void (*asText)(lua_State*, int arg) = nullptr;
+	};
+	class CallerScope
+	{
+		JsCaller enclosing;
+	public:
+		explicit CallerScope(const JsCaller& caller);
+		~CallerScope();
+		CallerScope(const CallerScope&) = delete;
+		CallerScope& operator=(const CallerScope&) = delete;
+	};
+
 	// An event handed from C++ to a Lua script. It is a bag of COPIED primitives
-	// only — there is deliberately no way to store an Entity/Item pointer here. When
+	// only -- there is deliberately no way to store an Entity/Item pointer here. When
 	// dispatched it becomes a plain Lua table: { name = <name>, <k> = <v>, ... }.
 	struct Event
 	{
@@ -55,7 +79,7 @@ namespace SAMLua
 		Event& s(const std::string& key, const std::string& v) { strings.emplace_back(key, v); return *this; }
 	};
 
-	// Sandbox limits — enforced per Lua state and (for the instruction budget)
+	// Sandbox limits -- enforced per Lua state and (for the instruction budget)
 	// reset per callback invocation.
 	struct SandboxConfig
 	{
@@ -69,7 +93,7 @@ namespace SAMLua
 
 	// Parse + run a script file, then capture its global on_event function (if
 	// any). A top-level infinite loop / error here is caught by the sandbox and
-	// the script is simply not enabled — the host is never harmed. Returns true
+	// the script is simply not enabled -- the host is never harmed. Returns true
 	// if the script loaded and ran to completion (regardless of whether it
 	// defined on_event).
 	bool loadScript(const std::string& path, const std::string& modNamespace = "");
@@ -118,7 +142,6 @@ namespace SAMLua
 	// Returns a registry index, or -1. The index -- not the name -- is what an entity carries,
 	// so the per-frame path is an array lookup rather than a string compare.
 	int  registerBehavior(const std::string& fullName, const std::string& ns, int luaFnRef);
-	int  registerBehaviorJs(const std::string& fullName, const std::string& ns, void* jsFn);
 	int  behaviorIndexFor(const std::string& fullName);
 	// Invoked by the trampoline every frame for one entity. Runs ONLY the owning script.
 	void runBehavior(int index, unsigned long long uid);
@@ -135,7 +158,7 @@ namespace SAMLua
 	void clearMonsterBehaviors();
 	// Dropped when mods reload, so a behaviour cannot outlive the script that defined it.
 	void clearBehaviors();
-	// Turn an entity. Shared by both runtimes. `radians` is the same convention
+	// Turn an entity. `radians` is the same convention
 	// sam_get_facing returns and sam_spawn_projectile takes. Returns false for an unknown
 	// uid, a player (their facing is theirs), or a non-finite angle.
 	bool setEntityFacing(unsigned long long uid, double radians);
@@ -143,8 +166,7 @@ namespace SAMLua
 	bool lookAt(unsigned long long uid, unsigned long long targetUid);
 	// Read an entity's facing, or a negative number if the uid is unknown.
 	double entityFacing(unsigned long long uid);
-	// One body part of a player or a humanoid creature, as sam_get_limb reports it. Shared by both
-	// runtimes so they cannot disagree about which child entity is which part.
+	// One body part of a player or a humanoid creature, as sam_get_limb reports it.
 	struct LimbInfo
 	{
 		int sprite = 0;
@@ -157,7 +179,7 @@ namespace SAMLua
 	// part is not one of the names sam_get_limb takes (that case logs one warning per name).
 	bool limbInfo(long long ownerUid, const std::string& part, LimbInfo& out);
 
-	// Shared by both runtimes' sam_spawn_entity. Returns the new uid, or 0.
+	// sam_spawn_entity. Returns the new uid, or 0.
 	unsigned long long spawnScriptedEntity(double tileX, double tileY,
 		const std::string& behaviourName, const std::string& modelId, const std::string& ns);
 
@@ -175,18 +197,14 @@ namespace SAMLua
 	// written before this existed -- so an engine arm guarded on it is a no-op for them.
 	bool lastDispatchCancelled();
 
-	// A short list of valid effect names, for error messages in both runtimes.
-	std::string effectNameHint();
-
 	// v0.7.0: call on_tick(event) for every script that defines it, once per game
-	// tick (host-authoritative, silent — no per-tick logging). `tickCount` is the
+	// tick (host-authoritative, silent -- no per-tick logging). `tickCount` is the
 	// current per-game tick.
 	void dispatchTick(long long tickCount);
 
-	// v0.7.0 Feature 2 — damage interception. Entity::modHP brackets the
+	// v0.7.0 Feature 2 -- damage interception. Entity::modHP brackets the
 	// on_before_damage dispatch with beforeDamageBegin/End; scripts rewrite the
-	// incoming value via beforeDamageModify (sam_modify_damage). One shared latch is
-	// used by both runtimes and the engine, so these live on SAMLua.
+	// incoming value via beforeDamageModify (sam_modify_damage).
 	void beforeDamageBegin(int player, long long damage);
 	void beforeDamageModify(int player, long long newValue);
 	long long beforeDamageEnd();
@@ -213,17 +231,16 @@ namespace SAMLua
 	void hookValueModify(long long newValue);
 	long long hookValueEnd();
 	bool hookValueActive();
-	const char* hookValueName();
 
-	// v0.7.0 Feature 3 — input hooks. pollInput() is called once per game tick (host +
+	// v0.7.0 Feature 3 -- input hooks. pollInput() is called once per game tick (host +
 	// gameplay) to fire on_key_pressed / on_key_released on key-state transitions;
 	// isKeyHeld backs sam_is_key_held. Supported keys: A-Z, 0-9, F1-F12.
 	void pollInput();
 	bool isKeyHeld(const std::string& name);
 
 	// Bound-ACTION hooks. Unlike pollInput above (which reads raw SDL keycodes and so
-	// ignores the player's keybinds entirely), these read Barony's own named actions —
-	// "Attack", "Defend", "Use" — so a script reacting to "Use" automatically follows
+	// ignores the player's keybinds entirely), these read Barony's own named actions --
+	// "Attack", "Defend", "Use" -- so a script reacting to "Use" automatically follows
 	// whatever the player rebound it to, and can never collide with a binding because it
 	// claims none of its own. Mouse buttons work here; the raw-key path can't see them.
 	//
@@ -231,7 +248,7 @@ namespace SAMLua
 	// consume* calls are non-const and are what would starve vanilla's own readers
 	// (blocking, attacking, the hotbar), so they must never appear in this framework.
 	//
-	// pollActions() is called on EVERY machine (input only exists locally — Input::inputs[]
+	// pollActions() is called on EVERY machine (input only exists locally -- Input::inputs[]
 	// holds live data for local players only). The host and singleplayer fire the hooks for
 	// every local seat, each with its own edges and binding (SAMMpInput::pollLocalActions). A
 	// client does nothing here: its buttons reach the host on SAMNet's ordered channel
@@ -242,32 +259,11 @@ namespace SAMLua
 	// SAMMpInput::pollLocalActions.
 	void dispatchAction(int player, int actionIndex, bool pressed);
 
-	// ---- v2.4 toolkit: shared between the two runtimes -----------------------------
-	// These live here rather than being duplicated per runtime so Lua and JS cannot drift.
-	// randomDraw in particular MUST be shared: two runtimes with their own counters would
-	// return different numbers for the same stream name, which is the exact desync the
-	// deterministic stream exists to prevent.
-	long long randomDraw(const std::string& ns, const std::string& stream, long long lo, long long hi);
-	int lobbyFlag(const std::string& name, bool& ok);   // ok=false for an unknown name
-	const char* lobbyFlagNames();
 	std::string modDataDir(const std::string& ns);      // dir holding this ns's save_data
-	// The entity resolver every WRITER goes through: refuses a client, a shared sentinel uid
-	// (0/-2/-3/-4, which dozens of gibs and sparks hold at once) and a limb (rewritten from its
-	// owner every frame). Shared so the two runtimes cannot drift apart, which is how six other
-	// resolvers in this project did.
-	Entity* resolveWritableEntity(long long uid, const char* who);
-	// A named entity flag -> its index in Entity::flags, or -1 (already warned) for an unknown
-	// name or, when forWrite, for a flag the engine or another function owns. Shared so both
-	// runtimes accept exactly the same names and give exactly the same reasons.
-	int resolveEntityFlag(const char* name, bool forWrite, const char* who);
 	// Is this one of OUR companions? Its act function rewrites z every tick, so sam_set_elevation
 	// has to refuse it for the same reason it refuses players and monsters. Tested by behaviour
 	// pointer, never by the skill[19] marker, which is a general vanilla slot.
 	bool isCompanionEntity(const Entity* e);
-	// The shove itself. Shared because WHERE a shove goes differs by target -- a player takes it
-	// as monsterKnockbackVelocity, a monster as a real vel_x/vel_y with a separate recovery rate,
-	// and both discard it entirely without EFF_KNOCKBACK first. Not knowledge worth two copies of.
-	bool applyForceTo(Entity* e, double force, double angle, int ticks);
 	// Damage immunity a script declared (sam_set_damage_immune). isDamageImmune is called from
 	// Entity::modHP and answers false instantly when no mod has asked for anything.
 	// clearDamageImmune runs on every floor change and on a new run, and clears the pending-removal
@@ -275,58 +271,19 @@ namespace SAMLua
 	// the engine rolls it back for throwaway particles, so a remembered uid can come to name
 	// something else. Clearing on each boundary bounds how long a stale entry can do damage.
 	bool isDamageImmune(unsigned int uid);
-	void setDamageImmune(unsigned int uid, bool on);
 	void clearDamageImmune();
 	// Carry out entity removals a script asked for. Called once per frame from the main loop,
 	// beside SAMItems::drainDestroyQueue, for the same reason: by then no engine hook is on the
 	// stack holding a pointer we are about to free.
 	void drainRemoveQueue();
-	// Ask for an entity to be removed on the next frame. Shared with the JS runtime so there is
-	// ONE queue and one drain, not two that can disagree about ordering.
-	bool queueRemoveEntity(unsigned int uid, const char* who);
-	// sam_make_follower, for both runtimes. `leader` is a player index (0..MAXPLAYERS-1) or the
-	// uid of a player's entity. Shared because "who may be recruited, and how many" is one decision:
-	// two copies would drift, and the refusals are the part a script author has to be able to trust.
+	// sam_make_follower. `leader` is a player index (0..MAXPLAYERS-1) or the uid of a player's entity.
 	bool recruitFollower(long long leader, long long monsterUid, const char* who);
-	Entity* resolveReadableEntity(long long uid, const char* who);
-	// ---- batch 4, combat ----------------------------------------------------------------
-	// The combat readers' resolver: an entity that HAS a Stat. Shared because "what counts as a
-	// creature" is one decision, and getting it wrong is silent -- Entity::getStats() answers
-	// nullptr for everything except a monster, a player and a player's limb, and Entity::getHP()
-	// then answers 0 rather than -1, so a reader that skipped the check would report a door at
-	// zero health rather than saying a door has none.
-	Entity* resolveCombatant(long long uid, Stat** outStats);
-	// The writer's twin: refuses a client, a sentinel uid and a limb first, then says out loud
-	// that this uid has no health to change.
-	Entity* resolveCombatantWritable(long long uid, const char* who, Stat** outStats);
 	// Damage from a script. With a player (0..) it is that player's hit: the creature turns on them, their
 	// enemy bar shows it, a kill is theirs with its XP, and doors, chests, furniture and other
 	// breakable things break. -1: nobody's, and only a creature is hurt. False when nothing was hit.
 	bool dealDamage(Entity* e, int damage, int player);
 	// The optional player argument of the two damage functions: false, said in the log, for a bad one.
 	bool damagePlayerOk(int player, const char* who);
-	// A damage-type name -> its DamageTableType value. Shared so both runtimes accept exactly
-	// the same seven words and refuse an eighth with the same sentence.
-	bool damageTypeFromName(const char* name, const char* who, int* out);
-	// The reader's resolver: nullptr for a shared sentinel uid (0, -2, -3, -4), and SILENT about
-	// it, because 0 is the value this API itself returns for "no entity".
-	Entity* resolveEntityQuiet(long long uid);
-	// The mod-data key codec, shared so both runtimes cannot disagree about what file a key
-	// maps to. Percent-encoded, one-to-one, decodable -- see samEncodeKey in the .cpp for why
-	// the old lossy '_' substitution both hid keys from sam_list_data_keys and let two keys
-	// destroy each other.
-	// Rename a data file an older build wrote under the previous key-to-filename scheme, so a mod
-	// that saved "high.score" on 2.6.1 can still read it back. Shared, so the JS runtime -- which
-	// builds the same path from its own copy of the code -- cannot forget to do it.
-	void migrateLegacyDataFile(const std::string& dir, const std::string& key);
-	// Resolve a bare asset id ("ship", not "mymod:ship") in a NAMED namespace. The JS runtime keeps
-	// its own current-namespace global, so it has to say whose id this is; without that its mods
-	// never got the bare-id fallback at all, and a JS handler fired from a Lua event resolved its
-	// id inside the Lua mod's namespace.
-	int resolveModelAssetIn(const std::string& id, const std::string& ns);
-	int resolveSoundAssetIn(const std::string& id, const std::string& ns);
-	std::string encodeDataKey(const std::string& key);
-	std::string decodeDataKey(const std::string& fileStem);
 
 	// Clears every named RNG stream's draw counter. MUST run when a run starts, or two
 	// machines that have been running for different lengths of time draw different numbers
@@ -347,7 +304,7 @@ namespace SAMLua
 	// Deliver a received mod packet to every script as an "on_packet" event.
 	// Called when one arrives, on both sides. Dispatches to JS too.
 	void dispatchModPacket(int fromPlayer, const std::string& tag, const std::string& payload);
-	// Wire format for 'SAMA' — index into the action table. Returns "" if out of range.
+	// Wire format for 'SAMA' -- index into the action table. Returns "" if out of range.
 	const char* actionNameForIndex(int index);
 	// Backs sam_is_action_held / sam_get_action_binding.
 	bool isActionHeld(int player, const std::string& action);
@@ -364,7 +321,7 @@ namespace SAMLua
 	// Range is [0.1, 3.0]. The ceiling is not a safety limit: the engine already clamps
 	// final velocity magnitude to 5.0 unconditionally (actplayer.cpp ~4809), so a
 	// multiplier physically cannot carry a player past a speed vanilla itself allows.
-	// 3.0 is where the useful range ends — a max-speed character's terminal velocity is
+	// 3.0 is where the useful range ends -- a max-speed character's terminal velocity is
 	// ~1.75, so the engine's clamp starts swallowing the difference around 2.8x, while a
 	// slow or heavily-laden character still gains the full amount.
 	double getMoveSpeedMult(int player);
@@ -377,17 +334,13 @@ namespace SAMLua
 	// Resolve a status-effect name to its engine id, or -1 if there's no such effect.
 	// Accepts any of the engine's named effects ("PARALYZED", "STUNNED", ...), plus a
 	// custom slot as a raw number ("135") or "CUSTOM:135".
-	//
-	// Lives here so the JS runtime shares it instead of keeping a second table. The two
-	// WERE separate copies, and they drifted to the same wrong place: 14 names out of the
-	// engine's 135, so most real effects were unreachable from either language.
 	int effectIdFromName(const char* name);
 	std::string effectNameFromId(int id); // reverse: id -> canonical name ("CUSTOM:<id>" for 135..)
 
 	// ---- scripted stat writes: making them real on the client -------------------
 	//
 	// A raw write to stats[player] only exists on the host. Vanilla never factored its
-	// stat-sync packet out — entity.cpp hand-inlines the same 21 bytes at five sites — so
+	// stat-sync packet out -- entity.cpp hand-inlines the same 21 bytes at five sites -- so
 	// there is no engine helper to call and S.A.M has to carry its own. These live here,
 	// rather than once per runtime, precisely so the Lua and JS paths cannot drift apart.
 	// Both are host-only and no-op for local/splitscreen players, who read stats[] direct.
@@ -395,23 +348,15 @@ namespace SAMLua
 	void flushGoldToClient(int player);   // GOLD rides its own packet; ATTR has no field for it
 
 	// Bounds a scripted stat write must respect to survive the wire. These are protocol
-	// limits, not design choices — see the definitions in the .cpp for why.
+	// limits, not design choices -- see the definitions in the .cpp for why.
 	//   STAT_WIRE_MAX: MAXHP/MAXMP go over ATTR as Sint16, so >32767 desyncs permanently.
 	//   ATTR_WIRE_MIN: attributes get one byte, and the stock receiver's decode hack reads
-	//                  raw 128..248 as positive — so only -7..-1 survive as negatives.
+	//                  raw 128..248 as positive -- so only -7..-1 survive as negatives.
 	constexpr int STAT_WIRE_MAX = 32767;
 	constexpr int ATTR_WIRE_MIN = -7;
 
-	// v0.7.0 Feature 4 — per-monster scratch data (JSON-string values), shared with the
-	// JS runtime through these accessors. Cleared on shutdown.
-	void monsterDataSet(unsigned uid, const std::string& key, const std::string& jsonValue);
-	std::string monsterDataGet(unsigned uid, const std::string& key);
+	// Forget what mods stored on monsters and on players.
 	void monsterDataClear();
-
-	// v1.2.9 — per-player scratch data (cooldowns/flags/stacks), shared with the JS runtime.
-	// In-memory, per session, cleared on new game/shutdown.
-	void playerDataSet(int player, const std::string& key, const std::string& jsonValue);
-	std::string playerDataGet(int player, const std::string& key);
 	void playerDataClear();
 
 	// Advance + fire any due per-script timers (Part 4). Call once per game tick,
@@ -425,10 +370,9 @@ namespace SAMLua
 	// Part 5 session kill counter (Barony has no per-player one). noteKill is called
 	// from the on_kill hook; resetKills on a new game; getKills backs sam_get_kills.
 	void noteKill(int player);
-	long long getKills(int player);
 	void resetKills();
 
-	// v1.4.0 — floating "companion" entity (a JoJo-style Stand / familiar). A decorative
+	// v1.4.0 -- floating "companion" entity (a JoJo-style Stand / familiar). A decorative
 	// follower that renders a registered custom .vox model, trails its owner player a short
 	// distance behind with a gentle hover, and thrusts forward on demand (the punch motion).
 	// Backs sam_spawn_companion / sam_companion_punch and lives here (rather than once per
@@ -438,39 +382,33 @@ namespace SAMLua
 	// every frame so its position replicates to clients like any mover. All calls no-op
 	// (return 0/false) off-host, on an invalid player, for an unregistered model, or in the
 	// standalone sandbox that has no engine linked. A companion adds a brand-new behavior
-	// function and touches no vanilla code path — pure no-op unless a mod spawns one.
+	// function and touches no vanilla code path -- pure no-op unless a mod spawns one.
 	//   spawnCompanion(player 0..3, "ns:model", scale>0) -> new entity uid, or 0 on failure.
 	//   companionPunch(uid) -> false unless uid is a live companion; else starts a thrust.
-	// assetNs: whose bare model id ("ship", not "mymod:ship") this is. Defaults to empty,
-	// meaning "the Lua runtime's current mod" -- which is right for every Lua caller and
-	// WRONG for a JavaScript one, because that runtime keeps a separate current-namespace
-	// global. Without it a JS mod never got the bare-id fallback at all, and a JS handler
-	// fired from a Lua event resolved its own id inside the firing Lua mod's namespace.
-	unsigned long long spawnCompanion(int player, const std::string& modelId, double scale,
-		const std::string& assetNs = std::string());
+	unsigned long long spawnCompanion(int player, const std::string& modelId, double scale);
 	bool companionPunch(unsigned long long uid);
 
-	// v1.4.0 — sam_get_facing(player) reader. Returns the player's facing yaw in radians,
+	// v1.4.0 -- sam_get_facing(player) reader. Returns the player's facing yaw in radians,
 	// wrapped to [0, 2*PI): 0 = +x (east), increasing toward +y (so the forward unit vector
 	// is (cos yaw, sin yaw)). Returns a negative sentinel for an invalid/absent player.
 	// Host-authoritative for remote players; a client always sees its own facing correctly.
 	double getFacing(int player);
 
-	// v1.6.0 — "impact frame" juice: sam_screen_flash / sam_camera_shake / sam_hitstop.
-	// These let a script punctuate a moment (classically player.on_block — a shield block)
+	// v1.6.0 -- "impact frame" juice: sam_screen_flash / sam_camera_shake / sam_hitstop.
+	// These let a script punctuate a moment (classically player.on_block -- a shield block)
 	// with the anime "impact frame" look: a full-screen colour flash that fades, a camera
 	// shake, and a brief freeze-frame. The state lives here (not per runtime) so the Lua and
 	// JS paths drive ONE set of per-player values and cannot drift, and the engine's draw /
 	// camera / logic loops read it every frame.
 	//
-	// Inert until a script triggers it — this is the whole no-op guarantee. No active flash
+	// Inert until a script triggers it -- this is the whole no-op guarantee. No active flash
 	// draws nothing; no shake leaves cameravars untouched; no hitstop and the entity-freeze
 	// condition is byte-identical to vanilla. All three are also cleared on a new game.
 	//
 	// Owner-machine model, exactly like move-speed: the flash is drawn by the machine the
 	// player lives on (in singleplayer/splitscreen every player is local, so it just works;
 	// the host forwards a remote client's shake over the existing 'SHAK' packet). Hitstop is
-	// singleplayer-only — freezing host logic in a netgame would desync clients.
+	// singleplayer-only -- freezing host logic in a netgame would desync clients.
 	//   triggerScreenFlash: r/g/b 0..255, intensity 0..1 (peak opacity), durationMs the fade.
 	//                       style 0 = plain colour fill (sam_screen_flash); style 1 = manga
 	//                       "impact burst" (sam_impact_frame): the colour pop PLUS radial
@@ -490,15 +428,6 @@ namespace SAMLua
 	bool hitstopActive();
 	void resetImpact();
 
-	// v1.11.0 -- a mod panel was clicked. Called from the ONE C callback every S.A.M button
-	// shares (sam_ui.cpp), because Button::setCallback takes a bare function pointer with no
-	// user data. Dispatches ui.on_click to Lua and JS alike, so a panel behaves the same in
-	// either runtime.
-	// `value` is the payload the event carries in .value: the clicked row's id for
-	// ui.on_select, the committed text for ui.on_submit, empty for ui.on_click.
-	void dispatchUiEvent(const std::string& eventName, const std::string& ns,
-		const std::string& panel, const std::string& widget, const std::string& value);
-
 	// v1.11.0 -- custom projectiles. The only thing a script could previously launch was a
 	// fixed vanilla spell, which ruled out ranged attack patterns, telegraphed boss volleys,
 	// weapons that fire anything but an arrow, and traps.
@@ -506,14 +435,9 @@ namespace SAMLua
 	//   angle: radians, same convention as sam_get_facing
 	//   speed: world pixels per tick (a vanilla arrow is around 8)
 	// Returns the projectile's uid, or 0 on failure. Host only.
-	// assetNs: whose bare model id ("ship", not "mymod:ship") this is. Defaults to empty,
-	// meaning "the Lua runtime's current mod" -- which is right for every Lua caller and
-	// WRONG for a JavaScript one, because that runtime keeps a separate current-namespace
-	// global. Without it a JS mod never got the bare-id fallback at all, and a JS handler
-	// fired from a Lua event resolved its own id inside the firing Lua mod's namespace.
 	unsigned long long spawnProjectile(int owner, double tileX, double tileY, double angle,
 		double speed, int damage, int lifetimeTicks, const std::string& modelId,
-		const std::string& assetNs = std::string(), const SamValue* opts = nullptr);
+		const SamValue* opts = nullptr);
 	// Change a shot in the air. False, with why, for a uid that is not one or a bad table.
 	bool setProjectile(unsigned long long uid, const SamValue& opts, std::string& why);
 
@@ -528,11 +452,9 @@ namespace SAMLua
 	// ---- introspection (for tests / diagnostics) -------------------------------
 	std::size_t scriptCount();          // total scripts loaded
 	std::size_t enabledScriptCount();   // scripts still enabled (not disabled by an error)
-	std::size_t memoryUsedBytes();      // current Lua allocation
-	std::size_t memoryPeakBytes();      // high-water mark
 	bool isInitialized();
 
-	// Read back a global set by a script — used by the test harness to confirm a
+	// Read back a global set by a script -- used by the test harness to confirm a
 	// script actually observed an event. Safe: only copies primitives out.
 	bool getGlobalInt(const std::string& name, long long& out);
 	bool getGlobalString(const std::string& name, std::string& out);

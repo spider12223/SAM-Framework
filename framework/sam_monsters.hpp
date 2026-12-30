@@ -4,13 +4,13 @@
 	File: sam_monsters.hpp
 	Desc: custom monster/enemy support.
 
-	Barony has a FIXED set of creature types (enum Monster, 48 usable species) —
+	Barony has a FIXED set of creature types (enum Monster, 48 usable species) --
 	sprite, model, limbs, and AI are hard-coded, so brand-new types can't be added
 	at runtime. What Barony DOES support is per-file VARIANTS of an existing type:
 	a data/custom-monsters/<name>.json that overrides that base type's stats,
 	equipment, inventory, name, proficiencies, and behaviour flags. Those files are
 	read lazily (at spawn time) by MonsterStatCustomManager, and a monster variant
-	is only ever loaded if something references its filename — either another
+	is only ever loaded if something references its filename -- either another
 	monster's follower list, a map-editor placement, or the level spawn table in
 	data/monstercurve.json (which vanilla does not ship).
 
@@ -18,7 +18,7 @@
 	to that raw system. For every monster declared by a mod it:
 	  * validates base_type / skills / slots / item names (turning Barony's silent
 	    "unknown -> nothing" degradation into an actionable load error),
-	  * translates to Barony's raw custom-monster key tree — always emitting the
+	  * translates to Barony's raw custom-monster key tree -- always emitting the
 	    five sections MonsterStatCustomManager reads UNCONDITIONALLY (stats,
 	    misc_stats, proficiencies, equipped_items, inventory_items) so a sparse mod
 	    file can never crash the reader,
@@ -47,7 +47,7 @@ class Stat;
 class SamValue;        // sam_value.hpp
 
 // Nominal id base for logging/count symmetry with classes (5000) and items
-// (5000). The engine keys custom monsters by filename, not a numeric id — this is
+// (5000). The engine keys custom monsters by filename, not a numeric id -- this is
 // only used to give each registered monster a stable ordinal in the log.
 static const int SAM_MONSTER_ID_BASE = 9000;
 
@@ -63,6 +63,9 @@ public:
 
 	// Unmount + delete the overlay folder (call from SAMLoader::unload()).
 	static void clear();
+
+	// Once every mod's items are in: warn about a "ns:item" a monster file names that is none.
+	static void checkItems();
 
 	// Mod-declared traits for a monster VARIANT, looked up by the variant's display name.
 	// A custom monster is a variant of a vanilla Monster type, so it shares that type and
@@ -188,12 +191,19 @@ public:
 		double keep = 0.0;          // tiles: steps back from a target closer than this (0: never)
 		double approach = 0.0;      // tiles: walks closer to a target farther than this (0: its weapon's reach)
 		double retreatBelow = 0.0;  // part of its health: backs away below this (0: as vanilla)
+		bool attacks = true;        // false: never strikes by itself, its script does (sam_monster_attack still works)
 		double turn = 0.0;          // the way round an obstacle it took last, and until when it keeps to it
 		std::uint32_t turnUntil = 0;
 	};
-	// opts: nil, or any of { keep_distance, approach_to, retreat_below }; replaces what was set.
+	// opts: nil, or any of { keep_distance, approach_to, retreat_below, attacks }; replaces what was set.
 	static bool setTactics(std::uint32_t uid, const SamValue& opts, std::string& why);
 	static void forgetTactics(std::uint32_t uid);
+	static bool holdsBack(std::uint32_t uid);
+
+	// sam_show_attack: the attack move without the attack, for a player or a creature. A creature winds up
+	// first, so Entity::attack asks onlyShown when the blow would land, and that ends it.
+	static bool showAttack(Entity* my, const std::string& move, std::string& why);
+	static bool onlyShown(Entity* my);
 
 	// What the attack walk does this tick. NONE: vanilla's own rules, which is the answer for every
 	// creature no mod named, for one told to wait, and while Barony's own retreat is on (fear, hurt).

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "comptest:gremlinish",
+  "name": "Gremlinish Test",
+  "host_body": "gremlin",
+  "description": "A gremlin body with its own torso: the game turns a torso that is not the gremlin's own about a different point.",
+  "limb_models": {
+    "torso": "models/creatures/skeleton/skeleton_torso.vox"
+  }
+}

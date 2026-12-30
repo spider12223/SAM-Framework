@@ -1,5 +1,5 @@
 /*-------------------------------------------------------------------------------
-	S.A.M Framework — Tinkering recipe registry.
+	S.A.M Framework -- Tinkering recipe registry.
 	See sam_recipes.hpp for the design + the no-op rule.
 -------------------------------------------------------------------------------*/
 
@@ -16,15 +16,9 @@
 #include <set>
 #include <utility>
 
-// Engine build: needed to resolve an item NAME to a runtime ItemType. In the
-// standalone/editor build these headers are absent, so resolution is a no-op and
-// every accessor answers false (the registry still parses, it just never resolves).
-#if defined(__has_include) && __has_include("items.hpp")
-#	define SAM_RECIPES_HAVE_BARONY 1
-#	include "items.hpp"      // ItemType, Status
-#	include "mod_tools.hpp"  // ItemTooltips.itemNameStringToItemID
-#	include "sam_items.hpp"  // SAMItems::itemIdForIdString (custom "ns:item")
-#endif
+#include "items.hpp"      // ItemType, Status
+#include "mod_tools.hpp"  // ItemTooltips.itemNameStringToItemID
+#include "sam_items.hpp"  // SAMItems::itemIdForIdString (custom "ns:item")
 
 using nlohmann::json;
 static const char* MOD = "RECIPES";
@@ -66,7 +60,7 @@ namespace
 
 	struct Recipe
 	{
-		std::string itemId;     // "TOOL_FIRE_BOMB" or "ns:item" — resolved lazily
+		std::string itemId;     // "TOOL_FIRE_BOMB" or "ns:item" -- resolved lazily
 		int metal = 0;
 		int magic = 0;
 		int skillTier = 0;      // 0..5
@@ -81,7 +75,7 @@ namespace
 		int resolvedKit = -1;   // filled by ensureResolved(); -1 = the vanilla kit
 	};
 
-	// Registry — EMPTY in vanilla (the whole no-op guarantee).
+	// Registry -- EMPTY in vanilla (the whole no-op guarantee).
 	std::vector<Recipe>      s_add;         // add / re-cost recipes
 	std::vector<std::string> s_suppressIds; // raw ids a mod asked to hide
 
@@ -101,7 +95,6 @@ namespace
 	// "TOOL_FIRE_BOMB" / "ns:item" -> runtime ItemType, or -1. Engine build only.
 	int resolveItemId(const std::string& id)
 	{
-#ifdef SAM_RECIPES_HAVE_BARONY
 		if ( id.empty() ) { return -1; }
 		if ( id.find(':') != std::string::npos )
 		{
@@ -110,9 +103,6 @@ namespace
 		auto it = ItemTooltips.itemNameStringToItemID.find(toLowerStr(id));
 		if ( it != ItemTooltips.itemNameStringToItemID.end() ) { return (int)it->second; }
 		return -1;
-#else
-		(void)id; return -1;
-#endif
 	}
 
 	// Resolve every id ONCE per load cycle. Deliberately lazy: items are registered
@@ -136,7 +126,7 @@ namespace
 				if ( k < 0 )
 				{
 					SAM_WARN(MOD, "Recipe names kit '" + s_add[i].kitId + "' which could not be resolved "
-						"— it will appear on the normal tinkering kit instead.");
+						"-- it will appear on the normal tinkering kit instead.");
 				}
 				else { s_add[i].resolvedKit = k; s_kitTypes.insert(k); }
 			}
@@ -148,14 +138,14 @@ namespace
 				if ( mt < 0 )
 				{
 					SAM_WARN(MOD, "Recipe material '" + s_add[i].matId[m] + "' could not be resolved "
-						"— this recipe falls back to scrap costs.");
+						"-- this recipe falls back to scrap costs.");
 				}
 				else { s_add[i].resolvedMat[m] = mt; }
 			}
 			if ( t < 0 )
 			{
 				SAM_WARN(MOD, "Recipe for '" + s_add[i].itemId + "' could not be resolved "
-					"(unknown item name, or its mod is not loaded) — skipping it.");
+					"(unknown item name, or its mod is not loaded) -- skipping it.");
 				continue;
 			}
 			// NOTHING a mod does may alter the vanilla tinkering kit. Every recipe has to
@@ -174,12 +164,12 @@ namespace
 				continue;
 			}
 			// First recipe for a given (kit, item) wins, so two mods can't fight over one
-			// cost — but the SAME item may still have a different recipe at another bench.
+			// cost -- but the SAME item may still have a different recipe at another bench.
 			const std::pair<int, int> key(s_add[i].resolvedKit, t);
 			if ( s_byKitType.find(key) == s_byKitType.end() ) { s_byKitType[key] = (int)i; }
 			else
 			{
-				SAM_WARN(MOD, "Two recipes target '" + s_add[i].itemId + "' on the same kit — keeping the first.");
+				SAM_WARN(MOD, "Two recipes target '" + s_add[i].itemId + "' on the same kit -- keeping the first.");
 			}
 		}
 		// Hiding a vanilla craftable is likewise no longer possible: it existed only to free
@@ -187,7 +177,7 @@ namespace
 		// than silently dropped, so a mod written against v1.7.0 says why nothing happened.
 		for ( const std::string& id : s_suppressIds )
 		{
-			SAM_WARN(MOD, "Recipe asks to hide the vanilla craftable '" + id + "' — ignored. "
+			SAM_WARN(MOD, "Recipe asks to hide the vanilla craftable '" + id + "' -- ignored. "
 				"The vanilla tinkering kit is left exactly as the game ships it.");
 		}
 	}
@@ -251,7 +241,7 @@ void SAMRecipes::loadFromManifest(const SAMModManifest& manifest)
 		if ( !removeId.empty() )
 		{
 			SAM_WARN(MOD, "[" + manifest.ns + "] asks to hide the craft entry for '" + removeId
-				+ "', which is no longer supported — the vanilla tinkering kit is left alone. "
+				+ "', which is no longer supported -- the vanilla tinkering kit is left alone. "
 				"Bind your recipes to \"sam:hunters_workbench\" instead; it has a full empty grid.");
 			continue;
 		}
@@ -287,7 +277,7 @@ void SAMRecipes::loadFromManifest(const SAMModManifest& manifest)
 					if ( slot >= 2 )
 					{
 						SAM_WARN(MOD, "Recipe for '" + r.itemId + "' lists more than two materials "
-							"— the crafting panel only has two columns, so the extras are ignored.");
+							"-- the crafting panel only has two columns, so the extras are ignored.");
 						break;
 					}
 					if ( !m.is_object() ) { continue; }
@@ -336,7 +326,7 @@ void SAMRecipes::loadFromManifest(const SAMModManifest& manifest)
 			}
 			if ( !found )
 			{
-				SAM_WARN(MOD, "Recipe status '" + statusName + "' is not a known condition — using EXCELLENT.");
+				SAM_WARN(MOD, "Recipe status '" + statusName + "' is not a known condition -- using EXCELLENT.");
 				r.status = kStatusExcellent;
 			}
 		}
@@ -415,7 +405,7 @@ bool SAMRecipes::costFor(int itemType, int& metal, int& magic)
 	const int i = findRecipeForActiveKit(itemType);
 	if ( i < 0 ) { return false; }
 	// A custom-material recipe has no scrap cost, and the crafting panel reads THIS to
-	// fill its two cost columns — reporting 0/0 would print "-" and read as free. Report
+	// fill its two cost columns -- reporting 0/0 would print "-" and read as free. Report
 	// the material counts instead so the numbers on screen match what a craft consumes.
 	// (Affordability and consumption branch on materialsFor() before ever reaching here,
 	// so this only drives display.)

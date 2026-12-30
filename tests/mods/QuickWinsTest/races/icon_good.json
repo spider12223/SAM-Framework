@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "quickwins:icon_good",
+  "name": "Icon good",
+  "host_body": "human",
+  "description": "Only here to check the race icon path (good).",
+  "icon": "spells/good.png"
+}

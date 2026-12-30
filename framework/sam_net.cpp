@@ -161,8 +161,7 @@ namespace
 
 	ClientOpHandler s_clientOps[256] = {};
 	HostOpHandler s_hostOps[256] = {};
-	CallRunner s_runnerLua = nullptr;
-	CallRunner s_runnerJs = nullptr;
+	CallRunner s_runner = nullptr;
 	ItemRouteFn s_itemRouter = nullptr;
 
 	std::deque<std::string> s_replay;   // Call bodies of `all` calls, in order, for late joiners
@@ -527,7 +526,7 @@ namespace
 	void runCall(const std::string& body)
 	{
 		Reader r(body);
-		const char runtime = (char)r.u8();
+		r.u8();   // CALL_LANGUAGE
 		const std::string ns = r.str8();
 		const std::string name = r.str8();
 		if ( !r.ok ) { return; }
@@ -546,12 +545,10 @@ namespace
 				+ "', which is not a function the host may run here; ignored.");
 			return;
 		}
-		CallRunner run = (runtime == 'J') ? s_runnerJs : s_runnerLua;
-		if ( !run ) { run = (runtime == 'J') ? s_runnerLua : s_runnerJs; }
-		if ( !run ) { return; }
+		if ( !s_runner ) { return; }
 		ForwardScope scope;
 		ContextPlayerScope who(clientnum);
-		run(ns, name, args);
+		s_runner(ns, name, args);
 	}
 
 	void fireClientEvent(int from, const std::string& body)
@@ -1056,7 +1053,11 @@ void receiveOnHost()
 	}
 }
 
-bool forwardCall(int player, char runtime, const std::string& ns, const std::string& name, const std::string& args)
+// The language a call was made in, back when each had its own copy of the functions. Up to 3.19.0
+// the machine at the other end picks one of the two by it, and either will do.
+static const std::uint8_t CALL_LANGUAGE = 'L';
+
+bool forwardCall(int player, const std::string& ns, const std::string& name, const std::string& args)
 {
 	if ( args.size() > MAX_CALL_BYTES )
 	{
@@ -1065,14 +1066,14 @@ bool forwardCall(int player, char runtime, const std::string& ns, const std::str
 		return false;
 	}
 	Writer w;
-	w.u8((std::uint8_t)runtime);
+	w.u8(CALL_LANGUAGE);
 	w.str8(ns);
 	w.str8(name);
 	w.buf += args;
 	return sendToClient(player, Op::Call, w.buf);
 }
 
-void forwardCallToAll(char runtime, const std::string& ns, const std::string& name, const std::string& args, bool replayLater)
+void forwardCallToAll(const std::string& ns, const std::string& name, const std::string& args, bool replayLater)
 {
 	if ( multiplayer != SERVER || !SamEvent::anyScripts() ) { return; }
 	if ( args.size() > MAX_CALL_BYTES )
@@ -1081,7 +1082,7 @@ void forwardCallToAll(char runtime, const std::string& ns, const std::string& na
 		return;
 	}
 	Writer w;
-	w.u8((std::uint8_t)runtime);
+	w.u8(CALL_LANGUAGE);
 	w.str8(ns);
 	w.str8(name);
 	w.buf += args;
@@ -1113,11 +1114,7 @@ void forwardCallToAll(char runtime, const std::string& ns, const std::string& na
 	}
 }
 
-void setCallRunner(char runtime, CallRunner fn)
-{
-	if ( runtime == 'J' ) { s_runnerJs = fn; }
-	else { s_runnerLua = fn; }
-}
+void setCallRunner(CallRunner fn) { s_runner = fn; }
 
 void tick()
 {

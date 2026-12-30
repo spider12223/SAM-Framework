@@ -2,14 +2,14 @@
 
 	S.A.M Framework (Support All Mods)
 	File: sam_combat.hpp
-	Desc: batch 4 — the two pieces of the combat API that cannot live in a script
+	Desc: batch 4 -- the two pieces of the combat API that cannot live in a script
 	      binding, because the engine has to be able to READ them from inside
 	      entity.cpp while the damage is being resolved.
 
 	1. SPECIES DAMAGE RESISTANCE.
 
 	   The obvious implementation is to write `damagetables[species][type]` from the
-	   binding. It cannot work, and it fails silently. monster.hpp:497 declares
+	   binding. It cannot work, and it fails silently. monster.hpp declares
 
 	       static double damagetables[NUMMONSTERS][7] = { ... };
 
@@ -27,7 +27,7 @@
 	   Entity::modifyDamageMultipliersFromEffects is the choke point: damageMultiplier is
 	   passed BY REFERENCE, the attacker and the target are both in scope, and its six
 	   call sites cover melee (entity.cpp), arrows (actarrow.cpp) and every magic path.
-	   getDamageTableMultiplier looks like the better site and is not — 24 call sites,
+	   getDamageTableMultiplier looks like the better site and is not -- 24 call sites,
 	   several of them the character sheet rendering on a CLIENT every frame.
 
 	   Nothing in those two touches an engine type. The engine passes uids and a double;
@@ -141,7 +141,7 @@ namespace SAMCombat
 	bool multiplierHookActive();
 
 	// A script's contribution. Positive adds, negative multiplies -- the engine's own rule
-	// for its allBonuses pool (entity.cpp:32010-32022), so two mods contributing +0.2 give
+	// for its allBonuses pool (entity.cpp), so two mods contributing +0.2 give
 	// +40% rather than +44%, and two contributing -0.5 give a quarter rather than nothing.
 	void addMultiplier(double fraction);
 

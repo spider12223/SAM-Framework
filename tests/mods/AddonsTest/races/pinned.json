@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "addonstest:pinned",
+  "name": "Pinned",
+  "host_body": "human",
+  "description": "A human whose innate spells are a custom bolt, a vanilla light spell and another custom bolt.",
+  "starting_spells": ["addonstest:ember", "SPELL_LIGHT", "addonstest:spark"]
+}

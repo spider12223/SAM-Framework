@@ -17,6 +17,7 @@
 #endif
 
 #include "sam_items.hpp"
+#include "sam_carry.hpp"
 #ifndef EDITOR
 #include "sam_sounds.hpp"   // an item's own sounds
 #endif
@@ -36,7 +37,7 @@
 #include <map>
 #include <string>
 #include <utility>
-#include <algorithm> // std::find — beatitude_ac trait lookup in def.traits
+#include <algorithm> // std::find -- beatitude_ac trait lookup in def.traits
 #include <vector>
 #include <cstdint>
 
@@ -48,7 +49,7 @@
 #include "player.hpp"                // players[], inputs.getUIInteraction, inventoryUI
 #include "stat.hpp"                  // stats[] equipment slots
 #include "interface/interface.hpp"   // GenericGUI transmuteItemTarget
-#include "mod_tools.hpp" // ItemTooltips.itemNameStringToItemID — resolves "model_from_item" names
+#include "mod_tools.hpp" // ItemTooltips.itemNameStringToItemID -- resolves "model_from_item" names
 #include "entity.hpp"    // Entity::sprite, swapped by SAMWornAsTwin for the length of a placement
 #include "sam_effects.hpp"      // an item's on_hit_effect: a custom effect id -> its slot
 #ifndef EDITOR
@@ -77,6 +78,38 @@ static int s_nextItemId = SAM_ITEM_ID_BASE;
 // item's own, and mapping it would re-place every vanilla wearer of that item as well. Rebuilt
 // by registerModModels, the one place mod model indices are handed out; dropped by clear().
 static std::map<int, int> s_wornLikeBySprite;
+
+// "attack_like": a weapon's own model index -> how it is held. [1] is the first-person view.
+struct SamHeldLook { int like; int rest; int attack; };
+static std::map<int, SamHeldLook> s_heldLooks[2];
+
+// The weapons a mod's weapon can fight like: one of each kind the game knows. The bows come
+// first, up to and including HEAVY_CROSSBOW.
+struct SamAttackKind { const char* name; int type; const char* skill; };
+static const SamAttackKind s_attackKinds[] = {
+	{ "sling",          SLING,          "ranged" },
+	{ "shortbow",       SHORTBOW,       "ranged" },
+	{ "longbow",        LONGBOW,        "ranged" },
+	{ "compound_bow",   COMPOUND_BOW,   "ranged" },
+	{ "crossbow",       CROSSBOW,       "ranged" },
+	{ "heavy_crossbow", HEAVY_CROSSBOW, "ranged" },
+	{ "iron_spear",     IRON_SPEAR,     "polearm" },
+	{ "steel_halberd",  STEEL_HALBERD,  "polearm" },
+	{ "rapier",         RAPIER,         "sword" },
+	{ "claymore_sword", CLAYMORE_SWORD, "sword" },
+	{ "steel_flail",    STEEL_FLAIL,    "mace" },
+	{ "tool_whip",      TOOL_WHIP,      "whip" },
+};
+static const SamAttackKind* attackKind(int type)
+{
+	for ( const SamAttackKind& k : s_attackKinds ) { if ( k.type == type ) { return &k; } }
+	return nullptr;
+}
+static bool shootsLike(int type)
+{
+	const SamAttackKind* k = attackKind(type);
+	return k && !strcmp(k->skill, "ranged");
+}
 
 // Resolved kit_ui paths, cached because the crafting panel asks for every role on EVERY
 // frame: without this each open panel cost ~17 real file opens per frame per player, just
@@ -251,7 +284,7 @@ static bool listContains(const std::vector<std::string>& v, const std::string& s
 }
 
 // Case-folded HERE rather than at each call site. The bindings fold `category` before handing it
-// over and do not fold `slot` (sam_lua_runtime.cpp:7161-7162, sam_js_runtime.cpp:5477-5478), so a
+// over and do not fold `slot`, so a
 // perfectly ordinary lowercase "equippable_in_slot_weapon" was refused as a typo. Folding inside
 // makes the contract "a name, in any case" for every caller, the loader included, instead of
 // something each one has to remember.
@@ -391,7 +424,7 @@ static ItemType templateForCategory(Category cat)
 }
 
 // A vanilla item matching a DECLARED weapon skill. This drives both the placeholder model
-// and — more importantly — the cloned TOOLTIP, because Barony's tooltip renderer works out
+// and -- more importantly -- the cloned TOOLTIP, because Barony's tooltip renderer works out
 // which skill to name by substring-matching the tooltip KEY ("tooltip_axe" -> Axe). Cloning
 // iron_sword for every weapon is what made every custom weapon claim "Sword Damage" and
 // sword-skill scaling regardless of what it actually was.
@@ -409,7 +442,7 @@ static int templateForWeaponSkill(const std::string& skill)
 // equippable renders as the right KIND of gear. This takes priority over
 // templateForCategory for equippable items: the category "ARMOR" covers shields,
 // helms, breastplates, boots, gloves and cloaks, so a category-only placeholder
-// makes e.g. a shield clone a breastplate model — which renders as a misshapen
+// makes e.g. a shield clone a breastplate model -- which renders as a misshapen
 // blob ("rock") in the shield hand. Selecting by slot fixes that.
 static ItemType templateForSlot(ItemEquippableSlot eslot)
 {
@@ -495,6 +528,26 @@ static std::string samTooltipKeyFor(const std::string& srcKey, const std::string
 }
 
 #ifndef EDITOR
+// An effect as a tooltip names it. `written` is what the modder wrote, for one without a display name.
+static std::string samEffectName(int slot, const std::string& written)
+{
+	std::string name;
+	if ( const SAMEffectDef* custom = SAMEffects::get(slot) ) { name = custom->name; }
+	if ( name.empty() )
+	{
+		auto& all = StatusEffectQueue_t::StatusEffectDefinitions_t::allEffects;
+		auto vanilla = all.find(slot);
+		if ( vanilla != all.end() ) { name = vanilla->second.name; }
+	}
+	if ( name.empty() )
+	{
+		name = written;   // "EFF_SLOW" -> "slow"
+		if ( name.rfind("EFF_", 0) == 0 ) { name.erase(0, 4); }
+		for ( char& c : name ) { c = (c == '_') ? ' ' : (char)std::tolower((unsigned char)c); }
+	}
+	return name;
+}
+
 // The tooltip line for a weapon's on_hit_effect: "25% chance on hit: [Slowed] for 5s", or
 // "On hit: [Slowed] for 5s" when it lands every time. Static like vanilla's "+10% [Bleed] chance
 // on hit": it states what the item declares, not what a target's immunities will allow. The
@@ -503,22 +556,7 @@ static std::string samOnHitTooltipLine(const SAMItemDef& def)
 {
 	if ( def.onHitEffectSlot < 0 || def.onHitChance == 0.0 ) { return std::string(); }
 
-	std::string name;
-	if ( const SAMEffectDef* custom = SAMEffects::get(def.onHitEffectSlot) ) { name = custom->name; }
-	if ( name.empty() )
-	{
-		auto& all = StatusEffectQueue_t::StatusEffectDefinitions_t::allEffects;
-		auto vanilla = all.find(def.onHitEffectSlot);
-		if ( vanilla != all.end() ) { name = vanilla->second.name; }
-	}
-	if ( name.empty() )
-	{
-		// No display name known: show what the modder wrote, tidied ("EFF_SLOW" -> "slow").
-		name = def.onHitEffect;
-		if ( name.rfind("EFF_", 0) == 0 ) { name.erase(0, 4); }
-		for ( char& c : name ) { c = (c == '_') ? ' ' : (char)std::tolower((unsigned char)c); }
-	}
-
+	const std::string name = samEffectName(def.onHitEffectSlot, def.onHitEffect);
 	std::string line;
 	if ( def.onHitChance > 0.0 && def.onHitChance < 1.0 )
 	{
@@ -543,7 +581,7 @@ static std::string samOnHitTooltipLine(const SAMItemDef& def)
 }
 
 // Give a custom item a REAL hover tooltip. The key: clone the vanilla CATEGORY template
-// (tooltip_sword, tooltip_armor_breastpiece, tooltip_potion_water, ...) — NOT the bare
+// (tooltip_sword, tooltip_armor_breastpiece, tooltip_potion_water, ...) -- NOT the bare
 // "tooltip_default". Only the category template carries the ATK / stat-bonus / durability
 // rows and the weight+value footer, so cloning tooltip_default (as we used to) left the
 // item with none of its details. We pick the same vanilla item we already clone visuals
@@ -559,7 +597,7 @@ static void injectCustomTooltip(int id, const SAMItemDef& def)
 	// it through would clone a sword's model onto one.
 	const int samSkillTmpl = ( eslot == EQUIPPABLE_IN_SLOT_WEAPON )
 		? templateForWeaponSkill(def.weaponSkill) : -1;
-	ItemType tmpl = ( samSkillTmpl >= 0 )
+	ItemType tmpl = def.attackLike > 0 ? (ItemType)def.attackLike : ( samSkillTmpl >= 0 )
 		? (ItemType)samSkillTmpl
 		: ( (eslot != NO_EQUIP) ? templateForSlot(eslot) : templateForCategory(cat) );
 
@@ -605,7 +643,7 @@ static void injectCustomTooltip(int id, const SAMItemDef& def)
 		if ( !onHitLine.empty() )
 		{
 			const std::string tag = "sam_on_hit";
-			ttCopy.detailsText[tag] = std::vector<std::string>{ onHitLine };
+			ttCopy.detailsText[tag] = { onHitLine };
 			auto& order = ttCopy.detailsTextInsertOrder;
 			order.erase(std::remove(order.begin(), order.end(), tag), order.end());
 			auto at = std::find(order.begin(), order.end(), std::string("weapon_base_effects"));
@@ -613,6 +651,14 @@ static void injectCustomTooltip(int id, const SAMItemDef& def)
 			if ( at != order.end() ) { ++at; }
 			order.insert(at, tag);
 		}
+	}
+	// What it gives while worn comes last, under the game's own heading for that.
+	std::vector<std::string> gives = SAMWorn::lines(def.whileWorn, &samEffectName);
+	if ( !gives.empty() )
+	{
+		if ( !ttCopy.detailsText.count("when_equipped") ) { gives.insert(gives.begin(), "\nWhen equipped:"); }
+		ttCopy.detailsText["sam_while_worn"] = gives;
+		ttCopy.detailsTextInsertOrder.push_back("sam_while_worn");
 	}
 	const std::string ttKey = samTooltipKeyFor(srcKey, def.id);
 	ItemTooltips.tooltips[ttKey] = std::move(ttCopy);
@@ -641,7 +687,7 @@ static bool registerItemAt(int id, SAMItemDef def)
 	// it through would clone a sword's model onto one.
 	const int samSkillTmpl = ( eslot == EQUIPPABLE_IN_SLOT_WEAPON )
 		? templateForWeaponSkill(def.weaponSkill) : -1;
-	const ItemType tmpl = ( samSkillTmpl >= 0 )
+	const ItemType tmpl = def.attackLike > 0 ? (ItemType)def.attackLike : ( samSkillTmpl >= 0 )
 		? (ItemType)samSkillTmpl
 		: ( (eslot != NO_EQUIP) ? templateForSlot(eslot) : templateForCategory(cat) );
 	slot.index = items[tmpl].index;
@@ -653,7 +699,7 @@ static bool registerItemAt(int id, SAMItemDef def)
 #ifndef EDITOR
 	// Explicit 3D-model source: clone the model (world + first-person + inventory icon)
 	// from a NAMED vanilla item, so a modder can pick exactly which vanilla model their
-	// custom item wears — e.g. "model_from_item": "SILVER_SHIELD". This overrides the
+	// custom item wears -- e.g. "model_from_item": "SILVER_SHIELD". This overrides the
 	// slot/category placeholder above, and is in turn overridden by an explicit "model"
 	// .vox (registerModModels runs later and wins). A per-item "icon" PNG (below) still
 	// overrides the 2D icon if present.
@@ -670,11 +716,21 @@ static bool registerItemAt(int id, SAMItemDef def)
 			deepCopyImages(slot.images, items[src].images);
 			SAM_INFO(MOD, "Item [" + def.id + "] model_from_item '" + def.modelFromItem
 				+ "' -> vanilla type " + std::to_string(src) + " (model index " + std::to_string(items[src].index) + ")");
+			// These change model in the middle of an attack, and a borrowed model brings only its own.
+			const bool swaps = shootsLike(def.attackLike) || def.attackLike == TOOL_WHIP || def.attackLike == STEEL_FLAIL;
+			const bool bothBows = shootsLike(src) && shootsLike(def.attackLike)
+				&& src != CROSSBOW && src != HEAVY_CROSSBOW && def.attackLike != CROSSBOW && def.attackLike != HEAVY_CROSSBOW;
+			if ( swaps && src != def.attackLike && !bothBows && def.model.empty() )
+			{
+				SAM_WARN(MOD, "Item [" + def.id + "] attacks like '" + attackKind(def.attackLike)->name + "' but borrows the model of '"
+					+ def.modelFromItem + "', so it changes into another weapon while it attacks. Borrow the same weapon's model, or "
+					"give the item its own \"model\".");
+			}
 		}
 		else
 		{
 			SAM_WARN(MOD, "Item [" + def.id + "] model_from_item '" + def.modelFromItem
-				+ "' is not a known vanilla ItemType — using the placeholder model.");
+				+ "' is not a known vanilla ItemType -- using the placeholder model.");
 		}
 	}
 
@@ -749,7 +805,7 @@ static bool registerItemAt(int id, SAMItemDef def)
 
 	// Custom inventory icon. The modern inventory UI draws items[type].images[0]'s
 	// PATH STRING via Image::get (which resolves an absolute path directly, exactly
-	// like the class-select portrait) — it does NOT read items[].surfaces. So point
+	// like the class-select portrait) -- it does NOT read items[].surfaces. So point
 	// image node 0 at the mod's PNG. deepCopyImages allocates a 64-byte buffer that
 	// is too small for an absolute path, so free + re-malloc it to fit. If the file
 	// is missing we keep the placeholder (cloned above), never crash.
@@ -758,7 +814,7 @@ static bool registerItemAt(int id, SAMItemDef def)
 	// neither path can open a file outside the mod's own directory.
 	if ( !def.icon.empty() && SAMErrors::relPathEscapes(def.icon) )
 	{
-		SAM_WARN(MOD, "Item [" + def.id + "] icon path '" + def.icon + "' escapes the mod folder — ignoring it.");
+		SAM_WARN(MOD, "Item [" + def.id + "] icon path '" + def.icon + "' escapes the mod folder -- ignoring it.");
 		def.icon.clear();
 	}
 	// Same guard for the panel skin. These are mod-supplied relative paths joined onto the
@@ -769,7 +825,7 @@ static bool registerItemAt(int id, SAMItemDef def)
 		if ( SAMErrors::relPathEscapes(it->second) )
 		{
 			SAM_WARN(MOD, "Item [" + def.id + "] kit_ui." + it->first + " path '" + it->second
-				+ "' escapes the mod folder — ignoring it.");
+				+ "' escapes the mod folder -- ignoring it.");
 			it = def.kitUi.erase(it);
 		}
 		else { ++it; }
@@ -795,7 +851,7 @@ static bool registerItemAt(int id, SAMItemDef def)
 			}
 			else
 			{
-				SAM_ERROR(MOD, "Item [" + def.id + "] icon: out of memory — keeping placeholder.");
+				SAM_ERROR(MOD, "Item [" + def.id + "] icon: out of memory -- keeping placeholder.");
 			}
 		}
 		else
@@ -817,6 +873,13 @@ static bool registerItemAt(int id, SAMItemDef def)
 #else
 	slot.tooltip = "tooltip_default";
 #endif
+	// The tooltip's lines about how it fights ("disarms", "fires faster") read these numbers,
+	// so a weapon that fights like another one has them too, unless the mod wrote its own.
+	slot.samAttackLike = def.attackLike;
+	if ( def.attackLike > 0 )
+	{
+		def.attributes.insert(items[def.attackLike].attributes.begin(), items[def.attackLike].attributes.end());
+	}
 	slot.attributes.clear();
 	for ( const auto& kv : def.attributes )
 	{
@@ -846,7 +909,7 @@ static bool registerItemAt(int id, SAMItemDef def)
 			{ "hides_identity",   SAMItemTrait::HIDES_IDENTITY },
 			{ "dual_wield",       SAMItemTrait::DUAL_WIELD },
 		};
-		slot.samTraits = 0;
+		slot.samTraits = shootsLike(def.attackLike) ? SAMItemTrait::RANGED : 0;
 		for ( const std::string& t : def.traits )
 		{
 			bool matched = false;
@@ -856,7 +919,7 @@ static bool registerItemAt(int id, SAMItemDef def)
 			}
 			if ( !matched )
 			{
-				SAM_WARN(MOD, "Item [" + def.id + "] declares unknown trait '" + t + "' — ignored.");
+				SAM_WARN(MOD, "Item [" + def.id + "] declares unknown trait '" + t + "' -- ignored.");
 			}
 		}
 		if ( slot.samTraits != 0 )
@@ -885,7 +948,7 @@ static bool registerItem(SAMItemDef def)
 	if ( id >= SAM_BUILTIN_ITEM_ID_BASE )
 	{
 		SAM_ERROR(MOD, "Item registry full (next id " + std::to_string(id) + " >= "
-			+ std::to_string(SAM_BUILTIN_ITEM_ID_BASE) + ", the start of the framework's reserved band) — skipping '"
+			+ std::to_string(SAM_BUILTIN_ITEM_ID_BASE) + ", the start of the framework's reserved band) -- skipping '"
 			+ def.id + "'.");
 		return false;
 	}
@@ -898,7 +961,7 @@ bool SAMItems::registerBuiltinAt(int id, SAMItemDef def)
 	if ( id < SAM_BUILTIN_ITEM_ID_BASE || id >= NUM_ITEM_SLOTS )
 	{
 		SAM_ERROR(MOD, "Built-in item id " + std::to_string(id) + " is outside the reserved band ["
-			+ std::to_string(SAM_BUILTIN_ITEM_ID_BASE) + ", " + std::to_string(NUM_ITEM_SLOTS) + ") — skipping '"
+			+ std::to_string(SAM_BUILTIN_ITEM_ID_BASE) + ", " + std::to_string(NUM_ITEM_SLOTS) + ") -- skipping '"
 			+ def.id + "'.");
 		return false;
 	}
@@ -908,6 +971,42 @@ bool SAMItems::registerBuiltinAt(int id, SAMItemDef def)
 /*-------------------------------------------------------------------------------
 	SAMItems
 -------------------------------------------------------------------------------*/
+#ifndef EDITOR
+// "while_worn": { "stats": {...}, "effects": [...], "immune": [...] }. A wrong part is named and left out.
+static void readWhileWorn(const nlohmann::json& j, SAMItemDef& def)
+{
+	const std::string where = "Item [" + def.id + "] while_worn";
+	if ( !j.is_object() ) { SAM_WARN(MOD, where + " must be an object with stats, effects or immune. Ignored."); return; }
+	for ( auto it = j.begin(); it != j.end(); ++it )
+	{
+		if ( it.key() == "stats" && it.value().is_object() )
+		{
+			for ( auto st = it.value().begin(); st != it.value().end(); ++st )
+			{
+				const int kind = SAMWorn::statKind(st.key());
+				if ( kind < 0 ) { SAM_WARN(MOD, where + ": '" + st.key() + "' is no stat. They are " + SAMWorn::known + ". Ignored."); continue; }
+				if ( !st.value().is_number() ) { SAM_WARN(MOD, where + ": " + st.key() + " must be a number. Ignored."); continue; }
+				const double n = st.value().get<double>();
+				const bool speed = kind == SAMRules::SAM_ST_SPEED;
+				if ( speed ? !(n >= 0.1 && n <= 3.0) : !(n >= -1000.0 && n <= 1000.0) )
+				{
+					SAM_WARN(MOD, where + ": " + st.key() + (speed ? " multiplies: 0.1 to 3, 1.1 is 10% faster. Ignored." : " must be -1000 to 1000. Ignored."));
+					continue;
+				}
+				def.whileWorn.stats[kind] = n;
+			}
+		}
+		else if ( (it.key() == "effects" || it.key() == "immune") && it.value().is_array() )
+		{
+			auto& list = it.key() == "effects" ? def.whileWorn.effects : def.whileWorn.immune;
+			for ( const auto& name : it.value() ) { if ( name.is_string() ) { list.push_back(name.get<std::string>()); } }
+		}
+		else { SAM_WARN(MOD, where + ": '" + it.key() + "' is not stats (an object), effects (a list) or immune (a list). Ignored."); }
+	}
+	if ( !def.whileWorn.empty() && def.slot == "NO_EQUIP" ) { SAM_WARN(MOD, where + " does nothing on an item that cannot be worn or held (slot NO_EQUIP)."); }
+}
+#endif
+
 void SAMItems::loadFromManifest(const SAMModManifest& manifest)
 {
 	for ( const std::string& relPath : manifest.items )
@@ -1027,11 +1126,19 @@ void SAMItems::loadFromManifest(const SAMModManifest& manifest)
 			for ( auto sit = j[which].begin(); sit != j[which].end(); ++sit )
 			{
 				const std::string k = sit.key();
+				if ( k == "attack" )
+				{
+					if ( sit.value().is_string() )
+					{
+						( !strcmp(which, "model_states") ? def.modelAttack : def.modelFpAttack ) = sit.value().get<std::string>();
+					}
+					continue;
+				}
 				if ( k != "broken" && k != "cursed" && k != "blessed" && k != "unidentified" )
 				{
 					SAMErrors::reportSemantic(MOD, fileLabel, std::string("/") + which + "/" + k, "",
 						"not a state this item can vary by",
-						"one of: broken, cursed, blessed, unidentified", "check the spelling",
+						"one of: broken, cursed, blessed, unidentified, attack", "check the spelling",
 						"that entry ignored; the rest of the item loaded.", true);
 					continue;
 				}
@@ -1076,12 +1183,40 @@ void SAMItems::loadFromManifest(const SAMModManifest& manifest)
 			&& def.weaponSkill != "mace"  && def.weaponSkill != "polearm" )
 		{
 			SAM_WARN(MOD, "Item [" + def.id + "] weapon_skill '" + def.weaponSkill
-				+ "' is not one of sword/axe/mace/polearm — falling back to sword. (For a throwable, "
+				+ "' is not one of sword/axe/mace/polearm -- falling back to sword. (For a throwable, "
 				"set \"category\": \"THROWN\" instead; for a bow-like weapon use the \"ranged\" trait.)");
 			def.weaponSkill.clear();
 		}
+		if ( const std::string like = samLower(getStr("attack_like")); !like.empty() )
 		{
-			// "kit_ui": { "<role>": "<mod-relative png>", ... } — the crafting-panel skin used
+			std::string known;
+			for ( const SamAttackKind& k : s_attackKinds )
+			{
+				if ( like == k.name ) { def.attackLike = k.type; }
+				known += ( known.empty() ? "" : ", " ) + std::string(k.name);
+			}
+			if ( def.attackLike <= 0 )
+			{
+				SAM_WARN(MOD, "Item [" + def.id + "] attack_like '" + like + "' is not a weapon it can fight like. One of: " + known + ".");
+			}
+			else if ( def.category != "WEAPON" || def.slot != "EQUIPPABLE_IN_SLOT_WEAPON" )
+			{
+				SAM_WARN(MOD, "Item [" + def.id + "] attack_like only works on a weapon: \"category\": \"WEAPON\" and "
+					"\"equip_slot\": \"EQUIPPABLE_IN_SLOT_WEAPON\". Ignored.");
+				def.attackLike = 0;
+			}
+			else if ( shootsLike(def.attackLike) && !def.weaponSkill.empty() )
+			{
+				SAM_WARN(MOD, "Item [" + def.id + "] weapon_skill is ignored: a weapon that shoots like '" + like + "' always trains Ranged.");
+				def.weaponSkill.clear();
+			}
+		}
+		if ( ( !def.modelAttack.empty() || !def.modelFpAttack.empty() ) && def.attackLike <= 0 )
+		{
+			SAM_WARN(MOD, "Item [" + def.id + "] has an \"attack\" model, which is only drawn for a weapon with \"attack_like\".");
+		}
+		{
+			// "kit_ui": { "<role>": "<mod-relative png>", ... } -- the crafting-panel skin used
 			// when THIS item is opened as a custom tinkering kit. Roles are validated at use
 			// time, not here, so an unknown role is simply never asked for rather than a load
 			// error; that keeps an older exe loading a newer mod.
@@ -1108,6 +1243,9 @@ void SAMItems::loadFromManifest(const SAMModManifest& manifest)
 		}
 		else if ( def.onHitChance < 0.0 ) { def.onHitChance = -1.0; }
 		def.onHitDuration = getInt("on_hit_duration", 0);
+#ifndef EDITOR
+		if ( j.contains("while_worn") ) { readWhileWorn(j["while_worn"], def); }
+#endif
 		def.stackable = getBool("stackable", false);
 		def.magicLevel = getInt("magic_level", 0);
 
@@ -1133,7 +1271,7 @@ void SAMItems::loadFromManifest(const SAMModManifest& manifest)
 					// (armorGetAC), and the two tinkering salvage yields (interface.cpp
 					// tinkeringGetItemValue, which returns how much metal/magic scrap this
 					// item breaks down into). Anything else is stored and never looked at,
-					// so an invented key like "EFF_UNBREAKABLE" silently does nothing — and
+					// so an invented key like "EFF_UNBREAKABLE" silently does nothing -- and
 					// the JSON schema can't catch every case for older mods. Say so.
 					// spellbook_spell / foci_spell join the list: getSpellIDFromSpellbook and
 					// getSpellIDFromFoci are pure table reads and now accept custom ids, so a
@@ -1164,6 +1302,7 @@ void SAMItems::clear()
 	s_kitUiPathCache.clear(); // resolved panel-art paths die with the registry
 	s_iconPathCache.clear();  // and the resolved icon paths
 	s_wornLikeBySprite.clear(); // the model indices it maps die with the items that own them
+	for ( auto& looks : s_heldLooks ) { looks.clear(); }
 	// v0.7.0 Feature 5: revert every sam_patch_item override to its captured original
 	// FIRST (restores vanilla items[] fields before any custom-slot teardown below).
 	for ( const auto& kv : s_itemPatches )
@@ -1212,7 +1351,7 @@ void SAMItems::clear()
 }
 
 // A vanilla data reload (initGameDatafiles) rewrites the built-in item range and, worse,
-// readTooltipsFromFile CLEARS the entire tooltip map — wiping every "tooltip_sam_*" we
+// readTooltipsFromFile CLEARS the entire tooltip map -- wiping every "tooltip_sam_*" we
 // injected, which is exactly why custom items lost their ATK / weight / value rows and
 // showed "This item does not have a tooltip yet!". Re-stamp our reserved slots and
 // re-inject their tooltips from the registry. Idempotent; runs right after the vanilla
@@ -1255,17 +1394,43 @@ void SAMItems::reapplyAfterDataReload()
 #endif
 }
 
-void SAMItems::resolveOnHitEffects()
+void SAMItems::resolveEffects()
 {
 #ifndef EDITOR
+	auto slotOf = [](const std::string& written)
+	{
+		int slot = SAMEffects::idForName(written);
+		if ( slot < 0 ) { slot = SAMLua::effectIdFromName(written.c_str()); }
+		if ( slot < 0 && written.rfind("EFF_", 0) == 0 ) { slot = SAMLua::effectIdFromName(written.c_str() + 4); }
+		return slot;
+	};
+	bool anyWorn = false;
 	for ( auto& kv : s_registry )
 	{
 		SAMItemDef& def = kv.second;
+		auto resolve = [&](const char* field, std::vector<std::string>& written, std::vector<int>& slots)
+		{
+			slots.clear();
+			std::vector<std::string> good;
+			for ( const std::string& name : written )
+			{
+				const int slot = slotOf(name);
+				if ( slot >= 0 ) { slots.push_back(slot); good.push_back(name); continue; }
+				SAM_WARN(MOD, "Item '" + def.id + "' while_worn." + field + ": '" + name + "' is no effect -- ignored. Use the "
+					"effect's exact id (\"mymod:plague\") or a vanilla name like LEVITATING.");
+			}
+			written = good;
+		};
+		if ( !def.whileWorn.empty() )
+		{
+			resolve("effects", def.whileWorn.effects, def.whileWorn.effectSlots);
+			resolve("immune", def.whileWorn.immune, def.whileWorn.immuneSlots);
+			anyWorn = true;
+			injectCustomTooltip(kv.first, def);   // built before the effects had names
+		}
 		def.onHitEffectSlot = -1;
 		if ( def.onHitEffect.empty() ) { continue; }
-		int slot = SAMEffects::idForName(def.onHitEffect);
-		if ( slot < 0 ) { slot = SAMLua::effectIdFromName(def.onHitEffect.c_str()); }
-		if ( slot < 0 && def.onHitEffect.rfind("EFF_", 0) == 0 ) { slot = SAMLua::effectIdFromName(def.onHitEffect.c_str() + 4); }
+		const int slot = slotOf(def.onHitEffect);
 		def.onHitEffectSlot = slot;
 		if ( slot < 0 )
 		{
@@ -1283,6 +1448,7 @@ void SAMItems::resolveOnHitEffects()
 				+ (tipLine.empty() ? std::string("(none: it never lands)") : tipLine));
 		}
 	}
+	SAMWorn::setAny(anyWorn);
 #endif
 }
 
@@ -1727,6 +1893,27 @@ std::string SAMItems::getIconPath(int itemId)
 	return out;
 }
 
+int SAMItems::likeModel(int sprite, bool firstPerson)
+{
+	const auto& looks = s_heldLooks[firstPerson];
+	const auto it = looks.find(sprite);
+	if ( it == looks.end() ) { return sprite; }
+	const int base = firstPerson ? items[it->second.like].fpindex : items[it->second.like].index;
+	return ( sprite == it->second.attack && sprite != it->second.rest ) ? base + 1 : base;
+}
+
+int SAMItems::attackModel(int sprite, int vanilla, bool firstPerson)
+{
+	const auto& looks = s_heldLooks[firstPerson];
+	const auto it = looks.find(sprite);
+	if ( it == looks.end() ) { return vanilla; }
+	const SamHeldLook& look = it->second;
+	const int base = firstPerson ? items[look.like].fpindex : items[look.like].index;
+	// Two of the game's looks are nearly the ordinary one: the flail hanging still in a raised
+	// arm, and the heavy crossbow with its string back and the bolt on its way.
+	return ( vanilla == base || ( look.like == STEEL_FLAIL && vanilla == base + 2 ) || vanilla == base - 1 ) ? look.rest : look.attack;
+}
+
 int SAMItems::weaponSkillFor(int itemId)
 {
 #ifdef EDITOR
@@ -1749,6 +1936,12 @@ int SAMItems::weaponSkillFor(int itemId)
 	if ( sk == "mace" )    { return PRO_MACE; }
 	if ( sk == "polearm" ) { return PRO_POLEARM; }
 	if ( sk == "sword" )   { return PRO_SWORD; }
+	// None declared: the skill of the weapon it fights like. A whip trains Ranged in this game.
+	if ( it->second.attackLike == TOOL_WHIP ) { return PRO_RANGED; }
+	if ( const SamAttackKind* k = attackKind(it->second.attackLike) )
+	{
+		return !strcmp(k->skill, "polearm") ? PRO_POLEARM : !strcmp(k->skill, "mace") ? PRO_MACE : PRO_SWORD;
+	}
 	// Nothing declared (or something unrecognised, which loadFromManifest has already warned
 	// about). An equippable weapon still has to answer something or the engine treats it as
 	// unarmed: no skill XP, no damage variance, no durability scaling. Sword is what these
@@ -1814,7 +2007,7 @@ void SAMItems::registerModModels()
 {
 #ifndef EDITOR
 	// A mod's folder is PhysFS-mounted at the root, so a file the mod ships at
-	// <moddir>/models/sword.vox is logically just "models/sword.vox" — which is exactly
+	// <moddir>/models/sword.vox is logically just "models/sword.vox" -- which is exactly
 	// what loadVoxel wants, and exactly what the modder wrote in the JSON. No joining
 	// against modPath here (unlike `icon`, which needs a real absolute path for the
 	// image loader). The model path IS the logical path.
@@ -1827,12 +2020,12 @@ void SAMItems::registerModModels()
 
 	auto want = [&](SAMItemDef& def, std::string& path, const char* field) {
 		if ( path.empty() ) { return; }
-		// Untrusted mod JSON — the same guard `icon` gets. A model path that climbs out
+		// Untrusted mod JSON -- the same guard `icon` gets. A model path that climbs out
 		// of the mod folder could point loadVoxel at any file on disk.
 		if ( SAMErrors::relPathEscapes(path) )
 		{
 			SAM_WARN(MOD, "Item [" + def.id + "] " + field + " path '" + path
-				+ "' escapes the mod folder — ignoring it.");
+				+ "' escapes the mod folder -- ignoring it.");
 			path.clear();
 			return;
 		}
@@ -1854,6 +2047,8 @@ void SAMItems::registerModModels()
 		// even though its keys are not), and it normalises the path in place.
 		for ( auto& ms : kv.second.modelStates )   { want(kv.second, ms.second, "model_states"); }
 		for ( auto& ms : kv.second.modelFpStates ) { want(kv.second, ms.second, "model_fp_states"); }
+		want(kv.second, kv.second.modelAttack, "model_states.attack");
+		want(kv.second, kv.second.modelFpAttack, "model_fp_states.attack");
 	}
 	// Class appearance models (whole-body overrides like a jet, and custom heads) share the
 	// one model table, so register them in the SAME batch. resolveAppearance() (which runs
@@ -1862,7 +2057,7 @@ void SAMItems::registerModModels()
 	{
 		if ( SAMErrors::relPathEscapes(p) )
 		{
-			SAM_WARN(MOD, "Class appearance model path '" + p + "' escapes the mod folder — ignoring it.");
+			SAM_WARN(MOD, "Class appearance model path '" + p + "' escapes the mod folder -- ignoring it.");
 			continue;
 		}
 		if ( seen.insert(p).second ) { reqs.push_back({ p, p }); }
@@ -1875,12 +2070,12 @@ void SAMItems::registerModModels()
 	{
 		if ( SAMErrors::relPathEscapes(p) )
 		{
-			SAM_WARN(MOD, "Race limb model path '" + p + "' escapes the mod folder — ignoring it.");
+			SAM_WARN(MOD, "Race limb model path '" + p + "' escapes the mod folder -- ignoring it.");
 			continue;
 		}
 		if ( seen.insert(p).second ) { reqs.push_back({ p, p }); }
 	}
-	// v1.4.0 — standalone models a mod declares in mod.json "models" (for sam_spawn_companion
+	// v1.4.0 -- standalone models a mod declares in mod.json "models" (for sam_spawn_companion
 	// and other decorative entities, tied to no item/class). Registered under their FRIENDLY
 	// id (not the path), so scripts spawn by "ns:name". Same escape-guard; dedup by id.
 	for ( const SAMModManifest& m : SAMWorkshop::manifests() )
@@ -1963,6 +2158,34 @@ void SAMItems::registerModModels()
 			{
 				SAM_WARN(MOD, "Item [" + def.id + "] model_fp_states." + ms.first + " '" + ms.second
 					+ "' did not resolve to a model; that state keeps the item's ordinary model.");
+			}
+		}
+	}
+
+	// "attack_like": how each of the weapon's own models is held. A model file two weapons share
+	// is held one way, the first one's.
+	for ( auto& looks : s_heldLooks ) { looks.clear(); }
+	for ( const auto& kv : s_registry )
+	{
+		const SAMItemDef& def = kv.second;
+		if ( def.attackLike <= 0 ) { continue; }
+		for ( const int fp : { 0, 1 } )
+		{
+			// Only a model the mod brought: a borrowed one is the game's own and needs no help.
+			auto own = [](int idx) { return idx >= 0 && !SAMModels::idForModelIndex(idx).empty(); };
+			const int rest = fp ? items[kv.first].fpindex : items[kv.first].index;
+			if ( !own(rest) ) { continue; }
+			int attack = SAMModels::modelIndexForId(( fp && !def.modelFpAttack.empty() ) ? def.modelFpAttack : def.modelAttack);
+			if ( !own(attack) ) { attack = rest; }
+			auto& looks = s_heldLooks[fp];
+			looks.emplace(rest, SamHeldLook{ def.attackLike, rest, attack });
+			looks.emplace(attack, SamHeldLook{ def.attackLike, rest, attack });
+			for ( const auto& states : { def.modelStateIdx, def.modelFpStateIdx } )
+			{
+				for ( const auto& st : states )
+				{
+					if ( own(st.second) ) { looks.emplace(st.second, SamHeldLook{ def.attackLike, st.second, attack }); }
+				}
 			}
 		}
 	}
@@ -2112,11 +2335,11 @@ namespace
 		const Stat* s = stats[player];
 		return ( it == s->weapon || it == s->shield || it == s->helmet || it == s->breastplate
 			|| it == s->gloves || it == s->shoes || it == s->cloak || it == s->amulet
-			|| it == s->ring || it == s->mask );
+			|| it == s->ring || it == s->mask || SAMCarry::isExtraRing(it, player) );
 	}
 
 	// Null every raw Item* the UI keeps outside the inventory list. list_RemoveNode clears
-	// some of these (list.cpp:100-131) and misses others, and the ones it misses are read
+	// some of these (list.cpp) and misses others, and the ones it misses are read
 	// every frame while a window is open.
 	void samForgetItemPointer(const Item* it)
 	{
@@ -2127,7 +2350,7 @@ namespace
 			auto* ui = inputs.getUIInteraction(i);
 			if ( ui && ui->selectedItem == it ) { ui->selectedItem = nullptr; }
 			// closeBookGUI, not a bare null: the engine's own two sites call it
-			// (items.cpp:1926, :1987) because it also clears bBookOpen and openBookName,
+			// (items.cpp) because it also clears bBookOpen and openBookName,
 			// hides the frame and returns the player to the previous module. Nulling alone
 			// leaves them staring at a book that no longer exists.
 			if ( players[i]->bookGUI.openBookItem == it )
@@ -2189,13 +2412,13 @@ void SAMItems::destroyNow(Item* it, int owner)
 
 	samForgetItemPointer(it);
 
-	// consumeItem decrements and only frees at zero (items.cpp:2436). Zero the stack
+	// consumeItem decrements and only frees at zero (items.cpp). Zero the stack
 	// first so one call really does destroy, instead of shaving one arrow off forty.
 	it->count = 1;
 	Item* tmp = it;
 	if ( owner < 0 || owner >= MAXPLAYERS ) { owner = clientnum; }
 
-	// consumeItem's own cleanup nulls whichever slot itemSlot matches (items.cpp:2445),
+	// consumeItem's own cleanup nulls whichever slot itemSlot matches (items.cpp),
 	// and itemSlot matches through itemCompare, which cannot tell two identical items
 	// apart. Destroying a spare sword therefore nulls the slot holding the WORN one, and
 	// the unequip is saved. Deciding by pointer above is not enough, because the damage

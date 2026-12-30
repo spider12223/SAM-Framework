@@ -87,21 +87,25 @@ Steam multiplayer still works. Your original game is kept as [b]barony_vanilla.e
 [*]Export the .zip, unzip it into your [b]mods[/b] folder and play.
 [/olist]
 [h2]If you do code[/h2]
-Write scripts in Lua, JavaScript or TypeScript, with [b]411 functions[/b] and [b]111 events[/b]. S.A.M handles most of the multiplayer work for you.
+Write scripts in Lua, JavaScript or TypeScript, with [b]442 functions[/b] and [b]119 events[/b]. S.A.M handles most of the multiplayer work for you.
 [list]
 [*][url=https://github.com/spider12223/SAM-Framework/blob/main/docs/getting-started.md]Getting started[/url]
 [*][url=https://github.com/spider12223/SAM-Framework/blob/main/docs/function-reference.md]Every function and event[/url]
 [*][url=https://github.com/spider12223/SAM-Framework/blob/main/docs/multiplayer.md]How multiplayer works[/url]
 [*][url=https://github.com/spider12223/SAM-Framework/tree/main/examples]Example mods[/url]
 [/list]
-[h1]NEW IN 3.19.0[/h1]
+[h1]NEW IN 3.20.0[/h1]
 [list]
-[*][b]Smarter companions[/b], made by RumpleIVSkin: they can parry, raise a shield, sneak, throw bombs and bots, and aim spells.
-[*][b]New places:[/b] a mod can add its own walls, floors, pools and skies. The game's own places keep their looks.
-[*][b]Steadier online games:[/b] on a bad connection, teleports no longer arrive many seconds late.
-[*][b]A new look for the installer.[/b] It works the same way as before.
+[*][b]Become a monster:[/b] mods can turn players into trolls, spiders, imps and more in the middle of a run.
+[*][b]Pick monsters up and throw them[/b] at a wall or at each other.
+[*][b]Better weapons and items:[/b] a mod's weapon can be a real bow, whip or rapier, and an item can give powers while you wear it.
+[*][b]More room:[/b] bigger backpacks, more rings and shared stashes.
+[*][b]Barony from above:[/b] a mod can show the game like a 2D game.
+[*][b]Fixed:[/b] with friends on a bad connection, a shop could open empty.
 [/list]
-[b]Playing with friends?[/b] Everybody should update to 3.19.0.
+You need a mod that uses these. S.A.M adds nothing by itself.
+
+[b]Playing with friends?[/b] Everybody should update to 3.20.0.
 
 [hr][/hr]
 

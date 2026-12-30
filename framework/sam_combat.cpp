@@ -2,7 +2,7 @@
 
 	S.A.M Framework (Support All Mods)
 	File: sam_combat.cpp
-	Desc: batch 4 — species damage resistance + the on_damage_multiplier hook.
+	Desc: batch 4 -- species damage resistance + the on_damage_multiplier hook.
 	      See sam_combat.hpp for why neither of these can be a plain binding.
 
 -------------------------------------------------------------------------------*/
@@ -78,7 +78,7 @@ namespace SAMCombat
 	// which anySpeciesResist() answers without touching this at all.
 	static std::map<int, double> s_speciesResist;
 
-	// The number of DamageTableType members (monster.hpp:554) and the width of every
+	// The number of DamageTableType members (monster.hpp) and the width of every
 	// damagetables row. Named rather than repeated so the two stay one fact.
 	static const int SAM_DAMAGE_TYPE_COUNT = 7;
 
@@ -219,7 +219,7 @@ namespace SAMCombat
 		s_multActive = false;
 
 		// Positives SUM, negatives MULTIPLY -- the engine's own rule for its allBonuses pool
-		// (entity.cpp:32010-32022). Two mods each adding +0.2 give +40%, not +44%; two each
+		// (entity.cpp). Two mods each adding +0.2 give +40%, not +44%; two each
 		// halving give a quarter, not nothing. Copying the rule means a script author who has
 		// read Barony's numbers is not surprised by ours.
 		double summed = 0.0;

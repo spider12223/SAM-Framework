@@ -78,7 +78,7 @@ before the function body runs, so the documented behaviour is always the real on
 | `any` | The same answer on every machine, because the data is replicated or the function is pure maths. Safe to call anywhere, including a client's `on_packet` handler. | `sam_get_distance(a, b)` |
 
 An `owner` or `screen` call for a player on another machine answers **true once it has been handed
-to the channel** — not once it has been done there. It answers false only when the framework could
+to the channel**, not once it has been done there. It answers false only when the framework could
 not take it at all: a body over 16 KB (a very long label is the usual cause), or a queue with no
 room. If you build a panel with a long description for another player, check the return value.
 
@@ -87,8 +87,8 @@ the refusal value listed for it in the function reference (false, nil, 0, an emp
 nothing at all). The reference spells out which one, because the difference matters: a refusal
 must never look like an answer.
 
-Where 0 or false would be a real answer — a stat, a kill count, an effect strength, a light
-level, a move speed, and the yes-or-no questions about a player or a monster — the refusal is
+Where 0 or false would be a real answer (a stat, a kill count, an effect strength, a light
+level, a move speed, and the yes-or-no questions about a player or a monster) the refusal is
 **nothing at all**: no value in Lua, `undefined` in JavaScript. It is the only value that
 compares false in both runtimes (`null <= 0` and `0 <= 0` are both true in JavaScript), so
 `if sam_get_stat(e.who, "HP") <= 0 then` in a client-side handler now raises with a line number
@@ -103,8 +103,8 @@ instead of quietly firing for a living player. Twenty-four readers answer this w
 
 ## Naming the player, and -1
 
-Most `screen` functions take the player as an **optional last argument**, after everything else
-— the HUD and every panel widget.
+Most `screen` functions take the player as an **optional last argument**, after everything else:
+the HUD and every panel widget.
 
 ```lua
 sam_hud_text("id", 40, 40, "hello", 0xFFFFFFFF)      -- see below
@@ -126,7 +126,7 @@ may be left out. The player is not an afterthought for any of them:
 sam_screen_flash(e.player, 255, 0, 0, 0.5, 300)      -- player first: red flash on their screen
 ```
 
-Writing one of those in the optional-last form fails silently — `sam_screen_flash(255, 0, 0, 30,
+Writing one of those in the optional-last form fails silently: `sam_screen_flash(255, 0, 0, 30,
 e.player)` reads 255 as the player, finds no such player, and does nothing at all. The
 [function reference](function-reference.md) shows the real argument order for every one of them,
 and its **Multiplayer:** line names the argument that picks the machine.
@@ -139,7 +139,7 @@ write the plain form and it shows on the right person's screen without you doing
 with `-1` does the same thing in both and you can test it without a second machine.
 
 - On a machine with more than one local seat (splitscreen), `-1` reaches **every** seat for the
-  per-seat calls — the camera, the screen flash, the impact frame and the full-screen picture
+  per-seat calls: the camera, the screen flash, the impact frame and the full-screen picture
   (`sam_show_image`, `sam_show_image_at`, `sam_hide_image`), each of which is drawn into one
   seat's own viewport, so the call is made once for each of them. The HUD and panels are drawn
   once for the whole window, so every local seat sees them whatever you pass.
@@ -153,7 +153,7 @@ Two things to watch:
   on the host's screen. Keep the player in a local (`local p = e.player`) when you set the timer
   and pass it.
 - `sam_hide_image` with no player is carried to the machine of the player the current event is
-  about (outside an event it stays here) and clears that machine's picture — every local seat's,
+  about (outside an event it stays here) and clears that machine's picture: every local seat's,
   on a splitscreen machine. `-1` clears everyone's.
 
 `sam_ui_is_open(panel [, player])`, `sam_ui_input_text(panel, id [, player])` and
@@ -180,25 +180,27 @@ with `sam_send_packet(0, tag, payload)`. This is how a client-side UI, or a clie
 gets its data. What a client may call there is more than `any`:
 
 - functions of kind `any` (`sam_send_packet`, `sam_player_count`, `sam_get_race`, the maths);
-- functions of kind `local` — `sam_local_player`, `sam_is_host`, `sam_log`, `sam_save_data`,
-  `sam_load_data`, `sam_get_real_time` — which is how the client knows who it is, writes its
+- functions of kind `local` (`sam_local_player`, `sam_is_host`, `sam_log`, `sam_save_data`,
+  `sam_load_data`, `sam_get_real_time`) which is how the client knows who it is, writes its
   own log and keeps its own file;
 - `read` functions about **its own player** (`sam_get_stat`, `sam_get_inventory`,
-  `sam_player_knows_spell`, `sam_ui_is_open`) — another player's is refused;
+  `sam_player_knows_spell`, `sam_ui_is_open`): another player's is refused;
 - `screen` functions **for its own screen**, which is what makes a client-side UI possible at
   all: `sam_ui_open`, `sam_ui_label`, `sam_hud_text` and the rest draw on the machine that
   calls them. Name that client's own player, or leave the player out (the default is its own).
 
-What is refused there is `host`, `owner` and `all` — the things the host decides.
+What is refused there is `host`, `owner` and `all`: the things the host decides.
 
 **3. A few events that must be decided where they happen.** The important one is
 `player.on_before_equip`: it fires on the **equipping player's own machine**, so for a joiner
 your handler runs inside the joiner's game. Return false to refuse the equip. Use what works
-there: the same list as above — `any`, `local`, reads about that same player, and its own
-screen.
+there: the same list as above: `any`, `local`, reads about that same player, and its own
+screen. `player.on_before_spell_cast` works the same way, and so do four that are new in 3.20.0:
+`player.on_before_item_drop`, `player.on_before_item_buy`,
+`player.on_before_item_sell` and `player.on_before_spell_learned`.
 
-Everything else — `host`, `owner` and `all`, and a `read`, `local` or `screen` call about
-somebody else's player — is refused on a client, with one warning per function. That is
+Everything else (`host`, `owner` and `all`, and a `read`, `local` or `screen` call about
+somebody else's player) is refused on a client, with one warning per function. That is
 deliberate: a refusal you can see beats a number that looks right and is not.
 
 If a client needs a value the host has, send it with `sam_send_packet`. A packet that gets lost
@@ -235,7 +237,7 @@ slow to load, and a player on an older S.A.M build, keep working in the meantime
 who it is, exactly as it is in every one of Barony's own packets. On a direct connection the host
 can check the address the datagram came from; over Steam or EOS there is no source address to
 check, because the peer-to-peer reader hands the game a buffer without one. So a modified client
-can put its own numbers where its own player's numbers go — an arbitrary status and blessing on
+can put its own numbers where its own player's numbers go: an arbitrary status and blessing on
 the host's copy of gear it is *wearing*, for instance (the stack count is capped at the engine's
 own stack limit; those two are not), which is the same trust vanilla's own equip packets place in
 a client. What is guaranteed either way: a forged frame cannot make the host treat a machine
@@ -266,7 +268,7 @@ Two consequences worth knowing:
 
 - The host answers **every** hello by re-sending the whole catch-up, not only the first. A new
   run and a repaired channel both start with a fresh hello, so anything you do when a player
-  joins must be safe to do twice — send the whole picture, never the part that changed.
+  joins must be safe to do twice: send the whole picture, never the part that changed.
 - A run boundary (a new game, and "Restart Game" from the pause menu) resets these channels on
   every machine. Nothing you asked the framework to carry survives that moment: send it again
   from `game.on_game_start`.
@@ -274,11 +276,11 @@ Two consequences worth knowing:
 Both piles have a size, and both are honest about it in the log:
 
 - **512 calls waiting for one player who has not said hello.** Past that the *newest* call is
-  refused rather than the oldest quietly dropped — the order is worth more than the message,
+  refused rather than the oldest quietly dropped: the order is worth more than the message,
   because a panel you opened and then filled must never arrive filled-then-opened.
 - **1024 `all` calls kept for a player who joins later.** Past that the first 1024 are what a
   late joiner receives and each later one is named in the log. Make your table changes when your
-  mod loads — every machine runs its own copy of that code — rather than from
+  mod loads (every machine runs its own copy of that code) rather than from
   `game.on_game_start`, and you cannot reach this.
 
 ---
@@ -312,7 +314,7 @@ and whenever something changes, at most five times a second.
 - **Do not call an item setter every tick for another player's item**; call it when the value
   changes. Each call is carried to that player's machine over the reliable channel whether or not
   it changes anything.
-- A change to an item another player is **wearing** also corrects the host's own copy — the one
+- A change to an item another player is **wearing** also corrects the host's own copy: the one
   combat, AC and `sam_can_unequip` read. If that player swaps to a different item in the same
   instant, the correction is dropped and logged rather than applied to the wrong item, unless the
   two items share a type *and* an appearance, which the host cannot tell apart. The next time the
@@ -354,7 +356,7 @@ fires once, on the host, when the spell is actually learned.
 - `sam_remove_spell` also takes away the spell's item from the backpack and hotbar (and a vanilla
   spell's shapeshift twin). It happens at the end of the tick, so removing a spell inside a cast
   or item handler is safe. Until the end of that frame `sam_player_knows_spell` still answers
-  true, and a `sam_grant_spell` of the same spell **cancels** the queued removal — so "remove the
+  true, and a `sam_grant_spell` of the same spell **cancels** the queued removal, so "remove the
   vanilla spell, then grant my own version of it" in one handler leaves the player with the
   spell, not with neither.
 - `sam_grant_spell` accepts the number `sam_get_tome_spell` returns as well as a spell name. When
@@ -388,7 +390,7 @@ fires once, on the host, when the spell is actually learned.
   the *machine*, not the seat: on a splitscreen host, `sam_hud_text(..., 1)` is drawn once over
   the whole window and seat 0 sees it too, and a modal panel frees the mouse for that window.
   The camera, the screen flash, the impact frame and the full-screen picture are the per-seat
-  exceptions — each of those is drawn into one seat's own viewport, so they really do belong to
+  exceptions: each of those is drawn into one seat's own viewport, so they really do belong to
   one seat.
 - `ui.on_click`, `ui.on_select` and `ui.on_submit` now carry `player` (who clicked). In
   multiplayer they fire **on the host** for every player's click, and a client's own scripts no
@@ -417,7 +419,7 @@ fires once, on the host, when the spell is actually learned.
   updates instead of standing still.
 - A spawned entity's mod model is sent by name, so every player with the mod sees the right model
   even if their mod list is ordered differently. `sam_get_model(uid)` on a spawned entity returns
-  the model id it was spawned with, on every machine — with one exception: a player whose game
+  the model id it was spawned with, on every machine, with one exception: a player whose game
   never received the announcement (it joined while more than 512 calls were waiting for it, or it
   does not run S.A.M) answers nil there. The host writes a line to the log when it has to refuse
   an announcement, so this is visible rather than silent.
@@ -432,7 +434,7 @@ fires once, on the host, when the spell is actually learned.
   packet, which can occasionally be lost. The returned distance is what the host computed.
 - `sam_set_position` and `sam_move_entity` on a ground item or a bag of gold that has **already
   come to rest** place it exactly where you ask and leave it there: in mid-air, in a wall alcove, on a ledge, over a pit.
-  It does not fall, in any mode. Use `sam_apply_force` when you want it to fall or slide — that
+  It does not fall, in any mode. Use `sam_apply_force` when you want it to fall or slide: that
   call wakes the item on purpose. An item still in flight is simply moved mid-fall and lands where
   it lands. Every player whose game runs S.A.M sees the move; a player whose game does not keeps
   seeing it where it was, and the host says so once in the log.
@@ -466,12 +468,12 @@ model is always a mod model, which such a player cannot draw at all.
 **Visibility, flags and scale.**
 
 - `sam_set_visible` refuses players, monsters, ground items and a creature's **limb** (its weapon,
-  shield, helmet or an arm), whose visibility the game rewrites every frame — on a limb INVISIBLE
+  shield, helmet or an arm), whose visibility the game rewrites every frame: on a limb INVISIBLE
   is how the game says the slot is empty, so hiding one lasted a single tick. Use
   `sam_apply_effect(uid, "INVISIBLE", ticks)` for creatures, or take the item off. On props,
   spawned entities and companions it now works even when they have a custom model (it used to be
-  refused). `sam_set_model` on a limb, on the other hand, works again — floating a cosmetic in an
-  empty hand is the usual reason — and it draws on every machine.
+  refused). `sam_set_model` on a limb, on the other hand, works again (floating a cosmetic in an
+  empty hand is the usual reason) and it draws on every machine.
 - When a monster's invisibility effect ends, every player sees it again (it used to stay invisible
   for everyone but the host). This applies while scripts are loaded.
 - `sam_set_entity_flag` refuses BLOCKSIGHT on players and monsters, INVISIBLE_DITHER on players,
@@ -482,7 +484,7 @@ model is always a mod model, which such a player cannot draw at all.
 - `sam_set_entity_size` on a player whose game is already known not to run S.A.M is refused (their
   own machine could not be told, and they would stick in doorways). On a S.A.M player the new size
   reaches their own machine. Called in the first seconds of a run, before that player's game has
-  said hello, it is accepted — but if they then turn out to be running a stock game the size is
+  said hello, it is accepted, but if they then turn out to be running a stock game the size is
   put back and the log explains why. Set a player's size a beat after
   `player.on_player_joined`, or on a later tick.
 - `sam_set_elevation` on a ground item reaches S.A.M players. It sets the height **without waking
@@ -537,7 +539,7 @@ is refused with a one time warning. The combat readers (`sam_get_hp`, `sam_get_m
 warning. Read other players on the host.
 
 **What a refused read gives back.** Where nil is not itself a real answer the refusal is nil;
-where 0 or false would be a real answer it is **nothing at all** — no value in Lua, `undefined`
+where 0 or false would be a real answer it is **nothing at all**: no value in Lua, `undefined`
 in JavaScript. Twenty-four calls answer that way, whether they are refused as a read about
 somebody else's player or as a host-only call on a client: `sam_get_stat`, `sam_get_skill`,
 `sam_get_kills`, `sam_get_effect_strength`, `sam_has_effect`, `sam_is_defending`,
@@ -547,7 +549,7 @@ somebody else's player or as a host-only call on a client: `sam_get_stat`, `sam_
 `sam_monster_has_trait`, `sam_monster_can_wield`, `sam_is_action_held`, `sam_is_key_held`,
 `sam_ui_is_open` and `sam_random_chance`. This only ever happens in a client-side handler
 (`on_packet`, `player.on_before_equip`, `player.on_game_over`), because a refusal cannot happen
-anywhere else — but there it is loud on purpose: in Lua the comparison raises with a line number,
+anywhere else, but there it is loud on purpose: in Lua the comparison raises with a line number,
 and in JavaScript `undefined <= 0` is false where `0 <= 0` would have been true.
 
 - A client's own HUNGER is now at most 5 seconds behind the host's.
@@ -586,7 +588,7 @@ and in JavaScript `undefined <= 0` is false where `0 <= 0` would have been true.
 `sam_add_class_passive`, `sam_remove_class_passive` and `sam_patch_item` on the host or at load
 time. A client's call is refused; a host call applies on every S.A.M client, and a client that
 joins gets the host's whole table. A player whose game does not run S.A.M is named in the host's
-log once, rather than skipped in silence — and `sam_hud_text(..., -1)` and its neighbours now say
+log once, rather than skipped in silence, and `sam_hud_text(..., -1)` and its neighbours now say
 the same thing, so writing `-1` and naming that player directly no longer tell you different
 stories.
 
@@ -607,7 +609,7 @@ for whom. The rules that matter most:
 - `on_action_pressed` and `on_action_released` fire on the host for every player, splitscreen
   seats included. `binding` is that player's own binding.
 - **While a chat box or the console is open, every key and every bound action reads as not held
-  and fires no press event** — on every machine, in singleplayer too, including the machine's own
+  and fires no press event**: on every machine, in singleplayer too, including the machine's own
   keyboard. A key that was already down when the box opened still fires its release. In
   splitscreen one seat typing quietens every seat, because the game's text focus belongs to the
   machine and not to a seat. This is the one change most likely to surprise a mod that was only
@@ -636,9 +638,9 @@ for whom. The rules that matter most:
   of kind `any`) and return false to refuse. It covers wielding from the item menu, the hotbar and
   Alt plus right click, as well as the equip by Use path. Starting gear, shops and grants are
   never asked. The event carries `category` as well as `player` and `item_type`. A refusal is
-  **silent** — the framework used to add an English "You cannot equip that." that no mod could
+  **silent**: the framework used to add an English "You cannot equip that." that no mod could
   suppress and that was untranslated on a non-English install, and it no longer says anything at
-  all — so tell the player why yourself, with `sam_hud_text`. A screen call for the player whose
+  all, so tell the player why yourself, with `sam_hud_text`. A screen call for the player whose
   handler it is works in the host's game and in a joiner's alike, because it draws on the machine
   the handler is running on; `sam_message` is a **host** function and is refused in a joiner's
   game, so it is the wrong tool here even though it reads like the right one.
@@ -758,7 +760,7 @@ These are behaviour changes, so check your mod if it relied on the old ones.
   (`false` for `sam_message`). The Lua versions always raised; this is the parity fix. If your
   TypeScript mod reads the player out of an event field that event does not carry, you now see it
   in the log instead of silently getting "normal speed" or "carries nothing".
-- **Everything in a table you pass to an `all` call has to be able to cross the network** —
+- **Everything in a table you pass to an `all` call has to be able to cross the network**:
   numbers, strings, booleans and tables of those, nested up to four deep. A function in the table
   (the common `apply = function(p) ... end` beside the stats) means the call is refused on **every**
   machine, with one error naming the argument, instead of quietly patching the host's table and
@@ -797,7 +799,7 @@ the same machine.
 **Each copy writes its own log.** The first copy writes `sam_log.txt` as always. The second copy
 notices that another copy of the game already holds it and writes **`sam_log_2.txt`** instead (a
 third would write `sam_log_3.txt`). It does not rotate, archive or truncate the first copy's live
-log, and the first line of its own log says which copy it is — so if the banner says "this copy of
+log, and the first line of its own log says which copy it is, so if the banner says "this copy of
 the game is instance 2", that session's log is `sam_log_2.txt`. A machine that cannot create the
 lock file at all falls back to `sam_log.txt`, exactly as it behaved before instance slots existed. So you can watch both sides of your
 mod at once:

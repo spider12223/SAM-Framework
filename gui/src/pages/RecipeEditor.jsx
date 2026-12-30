@@ -1,5 +1,5 @@
 /*
- * Recipe Editor — craftables for a bench (recipe.schema.json).
+ * Recipe Editor -- craftables for a bench (recipe.schema.json).
  *
  * A recipe makes ONE OF YOUR OWN items craftable at a bench you name. The vanilla tinkering
  * kit is off limits: a mod cannot add to it, re-price it or hide anything on it, so vanilla
@@ -24,7 +24,7 @@ const GRID_W = 5;
 const GRID_H = 4;
 
 /* The framework's own bench. Always available, ships inside the framework, and needs no
- * mod of its own — so it is the default and the common case. */
+ * mod of its own -- so it is the default and the common case. */
 const BUILTIN_KIT = 'sam:hunters_workbench';
 
 const STATUSES = ['BROKEN', 'DECREPIT', 'WORN', 'SERVICABLE', 'EXCELLENT'];
@@ -53,7 +53,7 @@ export default function RecipeEditor() {
   const [savedAs, setSavedAs] = useState('');
 
   const namespace = meta.namespace || 'mymod';
-  /* Only your OWN items can be crafted or spent — vanilla items cannot be given a recipe,
+  /* Only your OWN items can be crafted or spent -- vanilla items cannot be given a recipe,
    * because that would mean changing the vanilla kit. */
   const ownItems = useMemo(() => (modItems ?? []).map((i) => i.id), [modItems]);
   /* Any of your items can double as a bench, alongside the built-in one. */
@@ -248,7 +248,7 @@ export default function RecipeEditor() {
         )}
 
         <div className="flex items-center justify-end gap-3 mt-4">
-          {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> — see Mod Builder.</SavedNote>}
+          {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> - see Mod Builder.</SavedNote>}
           <GoldButton tone="red" onClick={save}>Save Recipe</GoldButton>
         </div>
         <ErrorList errors={errors} />
@@ -286,7 +286,7 @@ export default function RecipeEditor() {
                             color: c ? 'var(--color-emerald-text)' : 'var(--color-edge)',
                           }}
                         >
-                          {c ? c.label : '—'}
+                          {c ? c.label : '-'}
                         </div>
                       );
                     })}
@@ -319,7 +319,7 @@ export default function RecipeEditor() {
                   <span className="sam-mono">{r.item}</span>
                   <span style={{ color: 'var(--color-ink-dim)' }}>
                     {' '}on {r.kit === BUILTIN_KIT ? "Hunter's Workbench" : r.kit}
-                    {' '}— {r.materials
+                    :{' '}{r.materials
                       ? r.materials.map((m) => `${m.count ?? 1} x ${String(m.item).split(':').pop()}`).join(' + ')
                       : `${r.metal_cost ?? 0} metal, ${r.magic_cost ?? 0} magic`}
                     , tier {r.skill_level ?? 0}

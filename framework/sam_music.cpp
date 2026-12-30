@@ -1,5 +1,5 @@
 /*-------------------------------------------------------------------------------
-	S.A.M Framework — custom music. See sam_music.hpp.
+	S.A.M Framework -- custom music. See sam_music.hpp.
 -------------------------------------------------------------------------------*/
 
 #include "sam_music.hpp"
@@ -151,6 +151,7 @@ namespace
 		std::string label;
 		std::vector<FMOD::Sound*> sounds;   // the variants that opened
 		bool loop = true;
+		bool ours = true;                   // false: one of the game's own ("game:shop"), never released here
 	};
 	struct Rule { std::vector<int> floors; std::vector<std::string> maps; int track = -1; int combat = -1; };
 	struct Theme { int track = -1; int range = 0; };
@@ -195,8 +196,25 @@ namespace
 
 	int trackForId(const std::string& id)
 	{
-		auto it = s_idToTrack.find(lower(id));
-		return (it != s_idToTrack.end()) ? it->second : -1;
+		const std::string l = lower(id);
+		auto it = s_idToTrack.find(l);
+		const int known = (it != s_idToTrack.end()) ? it->second : -1;
+		if ( l.compare(0, 5, "game:") != 0 || (known >= 0 && s_tracks[known].ours) ) { return known; }
+		// One of the game's own tracks, looked up again every time: loading mods can load them anew.
+		const std::string name = l.substr(5);
+		for ( const Slot& s : slots() )
+		{
+			if ( (s.file != name && s.alias1 != name && s.alias2 != name) || !s.get() ) { continue; }
+			if ( known >= 0 ) { s_tracks[known].sounds = { s.get() }; return known; }
+			Track t;
+			t.id = t.label = l;
+			t.sounds = { s.get() };
+			t.ours = false;
+			s_tracks.push_back(t);
+			s_active = true;
+			return s_idToTrack[l] = (int)s_tracks.size() - 1;
+		}
+		return -1;
 	}
 
 	int openTrack(const std::string& id, const std::string& label, const std::vector<std::string>& paths, bool loop)
@@ -526,7 +544,7 @@ void SAMMusic::clear()
 	// A track still on a channel is stopped by its release; the game then picks its own again.
 	for ( Track& t : s_tracks )
 	{
-		for ( FMOD::Sound* s : t.sounds ) { if ( s ) { s->release(); } }
+		for ( FMOD::Sound* s : t.sounds ) { if ( s && t.ours ) { s->release(); } }
 	}
 	s_tracks.clear();
 	s_idToTrack.clear();
@@ -685,7 +703,7 @@ std::string SAMMusic::nowPlaying()
 	if ( cur == s_subSound && !s_subName.empty() ) { return s_subName; }   // a replacement: the name the game asked for
 	for ( const Track& t : s_tracks )
 	{
-		if ( std::find(t.sounds.begin(), t.sounds.end(), cur) != t.sounds.end() )
+		if ( t.ours && std::find(t.sounds.begin(), t.sounds.end(), cur) != t.sounds.end() )
 		{
 			return t.id.empty() ? t.label : t.id;
 		}
@@ -697,7 +715,7 @@ std::string SAMMusic::nowPlaying()
 std::vector<std::string> SAMMusic::listIds()
 {
 	std::vector<std::string> out;
-	for ( const auto& kv : s_idToTrack ) { out.push_back(s_tracks[kv.second].id); }
+	for ( const auto& kv : s_idToTrack ) { if ( s_tracks[kv.second].ours ) { out.push_back(s_tracks[kv.second].id); } }
 	std::sort(out.begin(), out.end());
 	return out;
 }

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "comptest:winged",
+  "name": "Winged Test",
+  "host_body": "insectoid",
+  "description": "An insectoid body with a goblin's head and its own torso: its wings stay, its bow and quiver go, and the game sets a torso that is not the insectoid's own one higher.",
+  "limb_models": {
+    "head": "models/creatures/goblin/GoblinHead.vox",
+    "torso": "models/creatures/skeleton/skeleton_torso.vox"
+  }
+}

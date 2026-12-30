@@ -1,0 +1,13 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:hat_wizlike",
+  "name_identified": "wizard-like hat",
+  "name_unidentified": "wizard-like hat",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_HELM",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model": "models/helmtwin/hat_c.vox",
+  "worn_like": "HAT_WIZARD"
+}

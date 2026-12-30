@@ -1,0 +1,19 @@
+{
+  "namespace": "kittest",
+  "name": "Kit Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended test of what a set of unusual classes needs: attack speed, worn weight, body size, credited damage, per-item names and more.",
+  "classes": ["classes/shadow.json", "classes/archer.json"],
+  "items": ["items/fang.json", "items/coat.json", "items/hood.json"],
+  "races": ["races/golem.json"],
+  "monsters": ["monsters/servant.json"],
+  "models": [
+    { "id": "kittest:head", "file": "models/head.vox" },
+    { "id": "kittest:torso", "file": "models/torso.vox" },
+    { "id": "kittest:leg", "file": "models/leg.vox" },
+    { "id": "kittest:arm", "file": "models/arm.vox" },
+    { "id": "kittest:arm_bent", "file": "models/arm_bent.vox" }
+  ]
+}

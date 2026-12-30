@@ -1,0 +1,16 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:hat_states",
+  "name_identified": "state hat",
+  "name_unidentified": "state hat",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_HELM",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model_from_item": "LEATHER_HELM",
+  "model_states": {
+    "cursed": "models/helmtwin/hat_d.vox"
+  },
+  "worn_like": "HAT_BOUNTYHUNTER"
+}

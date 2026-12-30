@@ -1,0 +1,7 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/effect.schema.json",
+  "id": "addonstest:plague",
+  "name": "Plague",
+  "tooltip": "A wasting sickness.",
+  "duration_ticks": 500
+}

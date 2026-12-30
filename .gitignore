@@ -54,10 +54,16 @@ log.txt
 # with an emoji fallback for anything unmapped). They are Turning Wheel's art —
 # shipped here alongside the framework, same as the engine we already redistribute.
 
+# --- Python ---
+__pycache__/
+
 # --- OS cruft ---
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- a local index of the code, not part of the project ---
+graphify-out/
 
 # --- design review captures (impeccable skill), local only ---
 gui/.impeccable/review/

@@ -8,6 +8,7 @@
 #include "sam_effects.hpp"
 #include "sam_item_data.hpp"
 #include "sam_saves.hpp"  // what the save keeps from mods that are not on
+#include "sam_carry.hpp"
 #include "sam_travel.hpp" // currentMap: which map a mod had the party on
 
 #include <cstring>
@@ -172,7 +173,8 @@ namespace SAMWorldState
 			std::make_pair(kClassIdsKey, idTable(SAM_CLASS_ID_BASE, SAMClasses::count(), SAMClasses::getClass)),
 			std::make_pair(kSpellIdsKey, idTable(SAM_SPELL_ID_BASE, SAMSpells::count(), SAMSpells::getSpell)),
 			std::make_pair(kEffectIdsKey, idTable(SAM_EFFECT_SLOT_BASE, SAMEffects::count(), SAMEffects::get)),
-			std::make_pair(SAMSaves::kKeptKey, SAMSaves::kept()) } )
+			std::make_pair(SAMSaves::kKeptKey, SAMSaves::kept()),
+			std::make_pair(SAMCarry::kSaveKey, SAMCarry::save()) } )
 		{
 			if ( !table.second.empty() ) { out.push_back(std::make_pair(std::string(table.first), table.second)); }
 		}
@@ -198,6 +200,7 @@ namespace SAMWorldState
 		s_data.clear();
 		SAMSaves::setKept(std::string());
 		SAMItemData::load(std::string());
+		SAMCarry::load(std::string());
 		SAMTravel::restoreFromSave(std::string());
 	}
 
@@ -212,6 +215,7 @@ namespace SAMWorldState
 		if ( key == kItemIdsKey || key == kRaceIdsKey || key == kClassIdsKey || key == kSpellIdsKey || key == kEffectIdsKey ) { return true; }   // consumed earlier, at file-read time
 		if ( key == SAMSaves::kKeptKey ) { SAMSaves::setKept(value); return true; }
 		if ( key == SAMSaves::kItemDataKey ) { SAMItemData::load(value); return true; }
+		if ( key == SAMCarry::kSaveKey ) { SAMCarry::load(value); return true; }
 		if ( key == kMapKey ) { SAMTravel::restoreFromSave(value); return true; }
 		const size_t plen = strlen(kPrefix);
 		if ( key.compare(0, plen, kPrefix) != 0 ) { return false; }
@@ -267,6 +271,7 @@ namespace SAMWorldState
 		s_data.clear();
 		SAMSaves::setKept(std::string());
 		SAMItemData::load(std::string());
+		SAMCarry::load(std::string());
 		s_savedModSet.clear();
 		s_haveSavedModSet = false;
 	}

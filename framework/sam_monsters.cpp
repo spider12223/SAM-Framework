@@ -13,7 +13,7 @@
 
 	Crash-safety contract: MonsterStatCustomManager::readFromFile accesses
 	d["stats"], d["misc_stats"], d["proficiencies"], d["equipped_items"] and
-	d["inventory_items"] with NO HasMember guard — a missing section is UB. So
+	d["inventory_items"] with NO HasMember guard -- a missing section is UB. So
 	every file we emit ALWAYS contains those five sections (empty {}/[] is fine),
 	and `followers` (if emitted) always carries both num_followers and
 	follower_variants.
@@ -29,7 +29,7 @@
 #include "sam_monsters.hpp"
 #include "sam_workshop.hpp"   // SAMModManifest
 #include "sam_logger.hpp"
-#include "sam_models.hpp" // modelIndexForId — body resolution report
+#include "sam_models.hpp" // modelIndexForId -- body resolution report
 #include "sam_errors.hpp"
 #include "sam_sounds.hpp"   // a monster's own sounds
 #include "sam_music.hpp"    // a monster's theme
@@ -39,7 +39,7 @@
 #include "game.hpp"
 #include "stat.hpp"
 #include "items.hpp"          // ItemType
-#include "player.hpp"         // (mod_tools.hpp prerequisite — matches sam_classes.cpp include order)
+#include "player.hpp"         // (mod_tools.hpp prerequisite -- matches sam_classes.cpp include order)
 #include "net.hpp"            // (mod_tools.hpp prerequisite)
 #include "mod_tools.hpp"      // ItemTooltips (itemNameStringToItemID)
 #include "monster.hpp"        // monstertypename[], NUMMONSTERS
@@ -166,7 +166,7 @@ static bool startsWithUnused(const std::string& s)
 
 // The custom-monster JSON skill names (distinct from the class JSON's PRO_ names).
 // These are the ENGINE's proficiency display names (getSkillLangEntry ->
-// lang/en.txt ids 236-249, 3204, 3340) — NOT the class JSON's PRO_ names, and
+// lang/en.txt ids 236-249, 3204, 3340) -- NOT the class JSON's PRO_ names, and
 // NOT the (buggy) names in Barony's own custom-monster samples, which use
 // Appraise/Swimming/Casting/Magic for slots 3/4/6/7 where the engine actually
 // matches Lore/Thaumaturgy/Mysticism/Sorcery. A key must equal one of these
@@ -233,17 +233,22 @@ static std::string mapPropertyKey(const std::string& k)
 	Item-entry validation (non-blocking: warn + keep, since Barony degrades
 	gracefully to a default item rather than crashing on an unknown name)
 -------------------------------------------------------------------------------*/
+// Monsters are read before the mods' items are, so a "ns:item" is looked up once those are in (checkItems).
+struct ItemNamed { std::string file, field, item; };
+static std::vector<ItemNamed> s_modItemsNamed;
+
 static void validateItemType(const json& v, const std::string& fileLabel, const std::string& field)
 {
 	auto checkOne = [&](const json& t) {
 		if ( !t.is_string() ) { return; }
 		const std::string s = toLower(t.get<std::string>());
 		if ( s == "empty" ) { return; }
+		if ( s.find(':') != std::string::npos ) { s_modItemsNamed.push_back({ fileLabel, field, s }); return; }
 		if ( !listHas(validItemNames(), s) )
 		{
 			const std::string sug = SAMErrors::suggest(s, validItemNames());
 			SAMErrors::reportSemantic(MOD, fileLabel, field, s, "not a known item",
-				"a vanilla item name (lowercase, e.g. \"iron_sword\")",
+				"a vanilla item name (lowercase, e.g. \"iron_sword\") or a mod's item (\"mymod:item\")",
 				sug.empty() ? "" : ("did you mean \"" + sug + "\"?"),
 				"a fallback item spawns in this slot instead.", /*warn=*/true);
 		}
@@ -306,7 +311,7 @@ static json numericOnly(const json& obj, const std::string& fileLabel, const std
 		else
 		{
 			SAM_WARN(MOD, "Non-numeric value for '" + kv.key() + "' in " + section + " ("
-				+ fileLabel + ") — dropped.");
+				+ fileLabel + ") -- dropped.");
 		}
 	}
 	return out;
@@ -379,7 +384,7 @@ static Translated translateMonster(const json& in, const std::string& modNs, con
 	if ( idNs != modNs )
 	{
 		SAM_WARN(MOD, "Monster id '" + id + "' namespace does not match mod namespace '" + modNs
-			+ "' — using '" + modNs + "' for the on-disk file.");
+			+ "' -- using '" + modNs + "' for the on-disk file.");
 	}
 	tr.variantFile = modNs + "_" + tr.slug;
 
@@ -416,7 +421,7 @@ static Translated translateMonster(const json& in, const std::string& modNs, con
 			if ( b ) { bits |= b; }
 			else
 			{
-				SAM_WARN(MOD, "Monster '" + tr.name + "' declares unknown trait '" + tn + "' — ignored.");
+				SAM_WARN(MOD, "Monster '" + tr.name + "' declares unknown trait '" + tn + "' -- ignored.");
 			}
 		}
 		if ( bits )
@@ -625,7 +630,7 @@ static Translated translateMonster(const json& in, const std::string& modNs, con
 			}
 			else if ( !kv.value().is_number_integer() )
 			{
-				SAM_WARN(MOD, "Non-integer value for skill '" + kv.key() + "' in " + fileLabel + " — skill skipped.");
+				SAM_WARN(MOD, "Non-integer value for skill '" + kv.key() + "' in " + fileLabel + " -- skill skipped.");
 			}
 			else { prof[kv.key()] = kv.value(); }
 		}
@@ -690,7 +695,7 @@ static Translated translateMonster(const json& in, const std::string& modNs, con
 				if ( numFollowers < 0 || numFollowers > 8 )
 				{
 					SAM_WARN(MOD, "Monster '" + tr.name + "' num_followers " + std::to_string(numFollowers)
-						+ " is outside 0..8 — clamped.");
+						+ " is outside 0..8 -- clamped.");
 					numFollowers = ( numFollowers < 0 ) ? 0 : 8;
 				}
 			}
@@ -707,12 +712,12 @@ static Translated translateMonster(const json& in, const std::string& modNs, con
 					else if ( key != "default" && key != "none" && !key.empty() )
 					{
 						SAM_WARN(MOD, "Follower key '" + key + "' in " + fileLabel
-							+ " is not namespaced ('namespace:monster') — using it as a raw filename.");
+							+ " is not namespaced ('namespace:monster') -- using it as a raw filename.");
 					}
 					if ( !kv.value().is_number_integer() )
 					{
 						SAM_WARN(MOD, "Non-integer weight for follower '" + key + "' in " + fileLabel
-							+ " — follower entry skipped.");
+							+ " -- follower entry skipped.");
 						continue;
 					}
 					fv[outKey] = kv.value();
@@ -751,7 +756,7 @@ static void mergeSpawn(json& curve, const std::string& variantFile, const std::s
 		if ( !e.is_object() ) { continue; }
 
 		// Type-checked reads: a mod could give any field the wrong JSON type, and an
-		// unguarded nlohmann .value()/get would THROW (type_error) — which, uncaught,
+		// unguarded nlohmann .value()/get would THROW (type_error) -- which, uncaught,
 		// unwinds out of Mods::loadMods and terminates the game. Never trust the type.
 		const std::string level = (e.contains("level_name") && e["level_name"].is_string())
 			? e["level_name"].get<std::string>() : std::string();
@@ -837,6 +842,7 @@ namespace
 
 	std::set<std::uint32_t>& s_sneaking = *new std::set<std::uint32_t>;
 	std::unordered_map<std::uint32_t, std::uint32_t>& s_shields = *new std::unordered_map<std::uint32_t, std::uint32_t>;  // uid -> the tick it ends
+	std::unordered_map<std::uint32_t, std::uint32_t>& s_shows = *new std::unordered_map<std::uint32_t, std::uint32_t>;    // sam_show_attack: whose next blow is only for show, and until when
 
 	bool toldToWait(Entity* e)
 	{
@@ -857,13 +863,25 @@ namespace
 /*-------------------------------------------------------------------------------
 	SAMMonsters
 -------------------------------------------------------------------------------*/
+void SAMMonsters::checkItems()
+{
+	for ( const ItemNamed& n : s_modItemsNamed )
+	{
+		if ( SAMItems::itemIdForIdString(n.item) >= 0 ) { continue; }
+		SAMErrors::reportSemantic(MOD, n.file, n.field, n.item, "no loaded mod has this item",
+			"the item's exact id, \"mymod:item\", from a mod that is on", "", "a fallback item spawns in this slot instead.", /*warn=*/true);
+	}
+}
+
 void SAMMonsters::clear()
 {
+	s_modItemsNamed.clear();
 	s_tactics.clear();
 	s_orders.clear();
 	s_shoves.clear();
 	s_sneaking.clear();
 	s_shields.clear();
+	s_shows.clear();
 	s_monsterBodies.clear();
 	s_variantsById.clear();
 	s_anyBodyDeclared = false;
@@ -950,7 +968,7 @@ void SAMMonsters::reportBodyResolution()
 
 void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 {
-	// Start clean — never compound our own previous overlay, and read the TRUE
+	// Start clean -- never compound our own previous overlay, and read the TRUE
 	// current base monstercurve (unmounted) below.
 	clear();
 
@@ -991,7 +1009,7 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 			std::string text;
 			if ( !readWholeFile(path, text) )
 			{
-				SAM_ERROR(MOD, "Monster file not found: " + path + " (declared by [" + m.ns + "]) — skipped.");
+				SAM_ERROR(MOD, "Monster file not found: " + path + " (declared by [" + m.ns + "]) -- skipped.");
 				continue;
 			}
 			++s_declared;
@@ -1020,7 +1038,7 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 			if ( merged.size() >= SAFE_MAX )
 			{
 				SAM_ERROR(MOD, "Monster [" + m.ns + ":" + tr.slug + "] is " + std::to_string(merged.size())
-					+ " bytes — too large for Barony's 64KB read buffer; skipped. Trim its equipment/inventory.");
+					+ " bytes -- too large for Barony's 64KB read buffer; skipped. Trim its equipment/inventory.");
 				continue;
 			}
 			const std::string outPath = joinPath(overlayRealDir(), "data/custom-monsters/" + tr.variantFile + ".json");
@@ -1029,7 +1047,7 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 			std::ofstream out(outPath, std::ios::binary | std::ios::trunc);
 			if ( !out.is_open() )
 			{
-				SAM_ERROR(MOD, "Could not write monster overlay file at " + outPath + " — [" + m.ns + ":" + tr.slug + "] skipped.");
+				SAM_ERROR(MOD, "Could not write monster overlay file at " + outPath + " -- [" + m.ns + ":" + tr.slug + "] skipped.");
 				continue;
 			}
 			out << merged;
@@ -1047,7 +1065,7 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 				ref.displayName = tr.name;
 				s_variantsById[m.ns + ":" + tr.slug] = ref;
 			}
-			SAM_INFO(MOD, "Registered monster: " + tr.name + " [" + m.ns + ":" + tr.slug + "] — variant of "
+			SAM_INFO(MOD, "Registered monster: " + tr.name + " [" + m.ns + ":" + tr.slug + "] -- variant of "
 				+ tr.baseType + " -> data/custom-monsters/" + tr.variantFile + ".json");
 
 			if ( tr.spawn.is_array() && !tr.spawn.empty() )
@@ -1056,14 +1074,14 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 			}
 			else
 			{
-				SAM_WARN(MOD, "Monster [" + m.ns + ":" + tr.slug + "] declares no 'spawn' — it will only appear "
+				SAM_WARN(MOD, "Monster [" + m.ns + ":" + tr.slug + "] declares no 'spawn' -- it will only appear "
 					"via followers, map-editor placement, or the console (not random dungeon generation).");
 			}
 			}
 			catch ( const json::exception& e )
 			{
 				SAM_ERROR(MOD, std::string("Unexpected JSON error processing ") + fileLabel + " ("
-					+ e.what() + ") — monster skipped.");
+					+ e.what() + ") -- monster skipped.");
 			}
 		}
 	}
@@ -1076,7 +1094,7 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 		if ( !writtenVariants.count(key) )
 		{
 			SAM_WARN(MOD, "Follower reference '" + key + "' (in " + fr.first
-				+ ") does not match any loaded S.A.M monster — that follower will be skipped in-game.");
+				+ ") does not match any loaded S.A.M monster -- that follower will be skipped in-game.");
 		}
 	}
 
@@ -1089,7 +1107,7 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 		if ( mergedCurve.size() >= SAFE_MAX )
 		{
 			SAM_ERROR(MOD, "Merged monstercurve.json is " + std::to_string(mergedCurve.size())
-				+ " bytes — too large for Barony's 64KB read buffer; custom monsters will NOT spawn via the "
+				+ " bytes -- too large for Barony's 64KB read buffer; custom monsters will NOT spawn via the "
 				"curve this load. Reduce spawn entries.");
 		}
 		else
@@ -1106,7 +1124,7 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 				{
 					if ( !baseLevels.count(level) )
 					{
-						SAM_WARN(MOD, "Level '" + level + "' now uses a S.A.M-managed random spawn table — only "
+						SAM_WARN(MOD, "Level '" + level + "' now uses a S.A.M-managed random spawn table -- only "
 							"species listed by loaded mods spawn there (vanilla versions still appear via each "
 							"species' 'default' weight). Levels you don't target are unaffected.");
 					}
@@ -1115,7 +1133,7 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 			else
 			{
 				SAM_ERROR(MOD, "Could not write monstercurve overlay at " + outPath
-					+ " — custom monsters will NOT spawn via the curve this load.");
+					+ " -- custom monsters will NOT spawn via the curve this load.");
 			}
 		}
 	}
@@ -1133,7 +1151,7 @@ void SAMMonsters::applyAll(const std::vector<SAMModManifest>& mods)
 		else
 		{
 			SAM_ERROR(MOD, std::string("Failed to mount monster overlay: ")
-				+ PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()) + " — custom monsters will NOT take effect this load.");
+				+ PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()) + " -- custom monsters will NOT take effect this load.");
 		}
 	}
 }
@@ -1262,13 +1280,19 @@ bool SAMMonsters::setTactics(std::uint32_t uid, const SamValue& opts, std::strin
 	Entity* e = (uid && uid <= 0x7FFFFFFFu) ? uidToEntity((Sint32)uid) : nullptr;
 	if ( !e || e->behavior != &actMonster || !e->getStats() || e->getStats()->HP <= 0 ) { why = "uid " + std::to_string(uid) + " is not a living monster."; return false; }
 	if ( opts.isNil() ) { s_tactics.erase(uid); return true; }
-	if ( !opts.isMap() ) { why = "the options must be a table { keep_distance, approach_to, retreat_below }."; return false; }
+	if ( !opts.isMap() ) { why = "the options must be a table { keep_distance, approach_to, retreat_below, attacks }."; return false; }
 	Tactics t;
 	for ( const auto& kv : opts.map )
 	{
 		const std::string key = toLower(kv.first);
+		if ( key == "attacks" )
+		{
+			if ( opts.wrongType("attacks", SamValue::Type::Bool) ) { why = "attacks must be true or false."; return false; }
+			t.attacks = opts.flag("attacks", true);
+			continue;
+		}
 		double* into = key == "keep_distance" ? &t.keep : key == "approach_to" ? &t.approach : key == "retreat_below" ? &t.retreatBelow : nullptr;
-		if ( !into ) { why = "unknown option '" + kv.first + "' (keep_distance, approach_to, retreat_below)."; return false; }
+		if ( !into ) { why = "unknown option '" + kv.first + "' (keep_distance, approach_to, retreat_below, attacks)."; return false; }
 		if ( kv.second.isNil() ) { continue; }
 		if ( !kv.second.isNumber() ) { why = key + " must be a number."; return false; }
 		const double most = into == &t.retreatBelow ? 1.0 : 20.0;
@@ -1276,13 +1300,42 @@ bool SAMMonsters::setTactics(std::uint32_t uid, const SamValue& opts, std::strin
 		if ( !(*into >= 0.0 && *into <= most) ) { why = key + (most > 1.0 ? " must be 0 to 20 tiles." : " must be 0 to 1 (a part of its health)."); return false; }
 	}
 	if ( t.approach > 0.0 && t.approach < t.keep ) { why = "approach_to must not be below keep_distance."; return false; }
-	if ( t.keep <= 0.0 && t.approach <= 0.0 && t.retreatBelow <= 0.0 ) { s_tactics.erase(uid); return true; }
+	if ( t.keep <= 0.0 && t.approach <= 0.0 && t.retreatBelow <= 0.0 && t.attacks ) { s_tactics.erase(uid); return true; }
 	s_tactics[uid] = t;
 	return true;
 }
 
+bool SAMMonsters::holdsBack(std::uint32_t uid)
+{
+	if ( s_tactics.empty() ) { return false; }
+	const auto it = s_tactics.find(uid);
+	return it != s_tactics.end() && !it->second.attacks;
+}
+
+bool SAMMonsters::showAttack(Entity* my, const std::string& move, std::string& why)
+{
+	Stat* st = my ? my->getStats() : nullptr;
+	if ( !st || st->HP <= 0 ) { why = "it needs a living creature or player."; return false; }
+	const int pose = move == "chop" ? 1 : move == "swing" ? 2 : move == "stab" ? 3 : 0;
+	if ( !pose && !move.empty() ) { why = "the move must be chop, swing or stab."; return false; }
+	s_shows[my->getUID()] = ::ticks + 100;   // no wind-up takes two seconds
+	my->attack(my->behavior == &actPlayer ? (pose ? pose : 1) : my->getAttackPose(), 0, nullptr);
+	return true;
+}
+
+bool SAMMonsters::onlyShown(Entity* my)
+{
+	if ( s_shows.empty() ) { return false; }
+	const auto it = s_shows.find(my->getUID());
+	if ( it == s_shows.end() ) { return false; }
+	const bool now = (std::int32_t)(it->second - ::ticks) > 0;
+	s_shows.erase(it);
+	return now;
+}
+
 void SAMMonsters::forgetTactics(std::uint32_t uid)
 {
+	if ( !s_shows.empty() ) { s_shows.erase(uid); }
 	if ( !s_tactics.empty() ) { s_tactics.erase(uid); }
 	if ( !s_orders.empty() ) { s_orders.erase(uid); }
 	if ( !s_shoves.empty() ) { s_shoves.erase(uid); }

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "nonespelltest:bolt",
+  "name": "Test Bolt",
+  "mana_cost": 1,
+  "payload": "force",
+  "damage_max": 1
+}

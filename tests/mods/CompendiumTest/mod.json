@@ -1,0 +1,21 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "comptest",
+  "name": "Compendium Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.10.1",
+  "description": "Test for the compendium pages of custom races: four races (a goblin body dressed as a skeleton with a tail, a plain human, an insectoid with a new head, a spider with a stick) whose pages the test run builds and writes to the log. Run unattended: tools/run_mod_test.sh CompendiumTest --race comptest:full --class rogue --keep-log <file>, then check_log.sh <file>. To look at the pages: enable the mod in the Mods menu, then Adventure Archives, Dungeon Compendium, Denizens.",
+  "dependencies": [],
+  "classes": [],
+  "items": [],
+  "races": [
+    "races/full.json",
+    "races/plain.json",
+    "races/winged.json",
+    "races/spidery.json",
+    "races/catlike.json",
+    "races/gremlinish.json",
+    "races/salamanderish.json"
+  ]
+}

@@ -1,0 +1,177 @@
+# Every game test, one run a line, for tests/run_all_tests.py: mods, then the options of tools/run_mod_test.sh.
+# Words in front:  then = right after the line above, in the same copy (it reads that run's save);  real = the game clock is not
+# sped up;  speed=N;  sound = it listens, so sounds are really loaded (the others only open them);  online = two copies, the
+# joiner's options after "--";  loss=10 = that much of the traffic is lost;  eat=TEXT = the message with that text is lost for
+# good;  late=TAG:N = the first N sends of that message are.   @@ a script that reads the log afterwards (online: the joiner's).
+# pc = a command that needs no game;  errors = it makes script errors on purpose (anywhere else one fails the test).
+
+# A list of your own (--also mylist/tests.txt) is written the same way, and paths in it start at the folder above the list's. It can
+# also say:  mods FOLDER = more mods to copy in;  before COMMAND = run this first;  after COMMAND = run this on the finished copies.
+
+# ---- without the game
+pc cd gui && npm test   # the Mod Builder
+pc node tools/gen_api_docs.mjs --check   # the docs say what the code does
+pc node tools/gen_schema_docs.mjs --check
+pc python tools/check_versions.py
+pc python tests/tools/returns.py   # a function that promises an answer gives one
+pc cd installer && python backup_test.py
+pc cd installer && python layout_test.py
+
+# ---- one player
+EndlessTest,EndlessMode --probe hands --seed 1 --reload 2600 --timeout 150   # plays examples/EndlessMode: the last portal, floors 35 to 43, a save made below
+EndlessTest,EndlessMode --probe hands --seed 2 --timeout 150
+NeutralTest --race neutraltest:wanderer --class rogue --timeout 240
+RemapTestA,RemapTestB --class aaremap:squire --race aaremap:beast --timeout 40   # one save, three runs: a save survives a missing mod
+then RemapTestB --continue --timeout 40
+then RemapTestA,RemapTestB --continue --timeout 40
+GearLockTest --timeout 300
+ProblemsTest --timeout 60 @@ tests/mods/ProblemsTest/check_log.sh   # misspelt names are named in the log
+real AudioTest --floor 1
+NametagTest
+SwayTest --race swaytest:swayer --class rogue   # extra limb sway: "side" turns, true/"tilt" tilt; sam_get_limb extra_N
+TownHub,TownHubTest --floor 2 --timeout 90   # plays examples/TownHub with the Use key
+PolymorphTest   # on_hit_effect EFF_POLYMORPH really polymorphs; "damage_max": 0 deals none (3.15.0)
+EmoteTest --race emotetest:rattlekin --class rogue @@ tests/mods/EmoteTest/check_log.sh   # skeleton body: the race's sound waits five seconds, not one
+UsableTest,UsableTestJS --timeout 60   # sam_set_usable: press Use on anything
+BeforeCastTest --class wizard --probe select:beforecasttest:hop   # player.on_before_spell_cast refuses a cast before it starts: no mana, no on_spell_cast (3.15.0)
+HudThemeTest --probe uitheme --timeout 60 @@ tests/mods/HudThemeTest/check_log.sh   # sam_set_ui_color / sam_set_ui_image
+HealEventTest --class healer
+Batch1Test --floor 1   # Lua and JavaScript side by side: the world, time, maths and chance (2.6)
+Batch2Test --floor 1   # ... the inventory and items
+Batch3Test --floor 1   # ... the world and its creatures
+Batch4Test --floor 1   # ... combat, and a real swing
+RestTest --class warrior --floor 3 --seed 1 --timeout 90   # what no other test touched (tests/tools/coverage.py): camera, passives, patches, doors, sinks...
+RestTest --class warrior --floor 3 --seed 5 --timeout 90
+RulesTest,RulesTestB --floor 1   # stat modifiers, immunities, the XP curve, across two mods; walks to measure speed
+ToolkitTest   # seeds, streams, flags, saved data, a mod's own monster (2.4)
+ChargeTest,ChargeTestJS --timeout 120   # charge, max_charge and fully_charged of real swings (3.4.0)
+CompendiumTest --race comptest:full --class rogue @@ tests/mods/CompendiumTest/check_log.sh   # custom race pages in the compendium (3.11.0)
+NoneSpellTest --class wizard --probe select:nonespelltest:leap   # a mod spell with projectile_type "none" is cast like any other and sends no bolt (3.14.1)
+UiCancelTest --escape 300,400,500,600
+SpeechBubbleJsTest
+SettingsTest
+EmoteTest --race emotetest:purrkin --class rogue @@ tests/mods/EmoteTest/check_log.sh   # a race's emote_sounds on a Use that hits nothing (3.13.0)
+EndlessTest,EndlessMode --probe hands --seed 3 --timeout 150
+EndlessTest,EndlessMode --probe hands --seed 4 --timeout 150
+NeutralTest --race neutraltest:grubber --class rogue --timeout 240
+ItemDataTest,ItemDataTestJS --timeout 60   # sam_set_item_data: worn, traded, dropped, next floor ...
+then ItemDataTest,ItemDataTestJS --continue --timeout 60   # ... and in the save
+PartyCarryTest --timeout 300
+PocketTest --timeout 300
+LootTest --floor 1
+FollowerTest,FollowerTestJS
+HelloTest
+ItemMoveTest --timeout 240   # gear on allies: give, take, equip, unequip, the veto, curses (RumpleIVSkin, 3.14.0)
+MomentumTest,MomentumTestJS --timeout 240   # sam_stop_momentum: stop, hold, sam_move_entity during a hold, JS twin (3.13.0)
+RootSwayTest --race rootsway:rooted --class rogue   # extra limb "root" on the turning point; "side" swings the far end about it (3.10.0)
+TownTest --floor 1 --reload 1500 --timeout 150   # travel by map name, exits, player.on_before_exit, map rules, peaceful creatures, and a save made in town
+MonsterTacticsJsTest --orders 100:wait,300:move,600:attack,760:follow
+PocketJsTest
+ColorTest --probe colors @@ tests/mods/ColorTest/check_log.sh   # sam_set_entity_color; the probe line says what a colour reaches
+EmoteTest --race emotetest:hushed --class rogue @@ tests/mods/EmoteTest/check_log.sh   # goblin body, an unregistered sound: silent, not the goblin's grunt
+TownTestJS --floor 1 --timeout 60
+MoveTest,MoveTestJS --timeout 240
+RaceItemsTest --class wizard --race raceitemstest:packrat   # a race's starting_items on top of a vanilla class's kit (3.15.0)
+SpellEffectTest
+ItemButtonJsTest
+WindowTest,WindowTestJS --probe hands --timeout 120   # a scripted mouse: attached buttons, item picking, drops, item boxes and menus
+ShotsTest,ShotsTestJS --floor 2 --seed 1 --timeout 200
+EndlessTest,EndlessMode --probe hands --seed 5 --timeout 150
+PadTest --probe hands --timeout 120   # a controller in a mod's panel
+WaveArenaTest,WaveArena --class wavetest:knight --probe hands --seed 1 --timeout 75   # plays examples/WaveArena: all 40 waves, the bosses, a set bonus, the way out
+WaveArenaTest,WaveArena --class wavetest:knight --probe hands --seed 2 --reload 1500 --timeout 50
+TilesTest --floor 1 --probe tiles --timeout 60 @@ tests/mods/TilesTest/check_log.sh   # a mod's own walls, floors, liquids and sky, and which maps are painted
+TilesTestJS --floor 1 --timeout 40
+real FlatViewTest --probe hands --floor 3 --seed 5 --timeout 60   # the flat view, the pointer, big pixels, hidden HUD parts, pictures in the world, rooms
+FlatViewTestJS --timeout 40
+FlatFightTest --floor 21 --seed 7 --timeout 60   # swings that hurt nobody, creatures that hold back, iron doors, what bars the way
+real TopDownTest,TopDown --probe hands --floor 3 --seed 5 --timeout 60   # plays examples/TopDown
+CardChooserTest,CardChooser --probe hands --reload 700 --timeout 200   # plays examples/CardChooser
+KitTest,KitTestJS --class kittest:shadow --probe kit @@ tests/mods/KitTest/check_log.sh
+then KitTest,KitTestJS --continue
+KitTest,KitTestJS --class kittest:archer
+FormTest --floor 1 --probe forms @@ tests/mods/FormTest/check_log.sh   # sam_transform, sam_set_player_body
+CarryTest --floor 1 --probe carry @@ tests/mods/CarryTest/check_log.sh   # backpack rows, extra rings, named stashes, sam_spawn_chest
+then CarryTest --continue
+WornTest --floor 1 --probe hands   # an item's "while_worn", on a player and on a creature
+then WornTest --continue
+AttackLikeTest --floor 1 --seed 1 --probe hands --timeout 170   # a mod's weapon moves like the game's own, tick by tick
+GrabTest --floor 1 --seed 1 --probe hands   # creatures picked up, carried, put down and thrown; the probe says where they are drawn
+online GrabOnlineTest --probe hands -- --probe hands
+online loss=10 GrabOnlineTest --probe hands -- --probe hands
+online WornOnlineTest
+online loss=10 WornOnlineTest
+BadArgsTest
+MonsterTacticsTest --timeout 300 --orders 100:wait,300:move,600:attack,760:follow,2600:wait,2640:attack
+AddonsTest,AddonsTestJS --race addonstest:pinned --timeout 300   # kept: it failed 1 check once in 6 runs (goblin AI), the log says which
+TownHub,TownHubTest --floor 2 --race townhubtest:gob --timeout 90   # as a goblin, whom shopkeepers fight in vanilla
+ItemButtonTest
+HelmTwinTest,HelmTwinJS
+QuickWinsTest --race quickwins:ratkin --class rogue @@ tests/mods/QuickWinsTest/check_log.sh
+SpeechBubbleTest
+errors ScriptRulesTest,ScriptRulesTestJS,ScriptRulesLoop --class scriptrules:new_mage --timeout 60   # three errors switch off one event, damage inside damage, custom class checks
+VisionTest --race visiontest:owl --class rogue
+MapScriptTest --timeout 60   # @sam= in a map's Text Source -> world.on_map_script
+AskTest --probe hands --timeout 60   # what a mod may refuse or change first: traps, gold, using, dropping, trading, learning; shop prices, hunger
+MonsterCastTest
+MonsterParryTest
+MonsterMovesTest
+MonsterMovesJsTest
+MonsterThrowTest
+MonsterThrowJsTest
+CompanionMovesTest   # what those leave out: all 18 parrying kinds, a shield that is lost while held up, a broken bot
+QuickWinsTest --race quickwins:skelkin --class rogue @@ tests/mods/QuickWinsTest/check_log.sh
+UseClaimTest --modifiers shift,none,shift
+errors ScriptRulesTest,ScriptRulesTestJS,ScriptRulesLoop --class scriptrules:old_knight --timeout 60 @@ tests/mods/ScriptRulesTest/check_log.sh
+RaceItemsTest --class wizard   # ... and none for a human, the control (3.15.0)
+TauntTest --race taunttest:whiskerkin --class rogue @@ tests/mods/TauntTest/check_log.sh   # a human or shopkeeper calls a custom race by its own name (3.12.2)
+PartyFixTest --probe allygive --timeout 240 @@ tests/mods/PartyFixTest/check_log.sh   # Lua uids above 32 bits, carry_on's game end, a remote give leaves the player at once (3.14.0)
+PartyTest --timeout 240   # party members: spawn, options, deaths, comeback on the next floor (RumpleIVSkin, 3.14.0)
+RuneForgeTest,RuneForge --probe hands --timeout 120   # plays examples/RuneForge
+real SpeedTest
+
+# ---- two players
+online WaveOnlineTest,WaveArena --probe hands --   # the joiner stands in the same arena, with the same new walls
+online EndlessOnlineTest,EndlessMode --probe hands -- --probe hands
+online loss=10 EndlessOnlineTest,EndlessMode --probe hands -- --probe hands
+online CardOnlineTest,CardChooser --probe hands -- --probe hands
+online OnlineTest -- --probe screen --modifiers shift,none
+online CompanionMovesOnlineTest -- --probe screen   # parry, raised shield, thrown bots and a glinting name, as the joiner sees them
+online loss=10 CompanionMovesOnlineTest -- --probe screen
+online KitOnlineTest -- --class kitonline:shadow --probe kit   @@ tests/mods/KitOnlineTest/check_log.sh
+online FormOnlineTest -- --probe forms   @@ tests/mods/FormOnlineTest/check_log.sh
+online CarryOnlineTest --probe carry -- --probe carry   @@ tests/mods/CarryOnlineTest/check_log.sh
+online MPTest --floor 1
+online ItemDataOnlineTest -- --probe screen
+online OnlineCarryTest
+online TownOnlineTest -- --probe screen
+online UsableOnlineTest -- --probe screen
+online AskOnlineTest --timeout 60 -- --probe hands --timeout 60
+online FlatOnlineTest --probe hands -- --probe hands   # the host gives the joiner a flat view and hears where they point
+online loss=10 FlatOnlineTest --probe hands -- --probe hands
+online WindowOnlineTest -- --probe hands
+online loss=10 OnlineTest -- --probe screen --modifiers shift,none
+online late=ENTS:9999 OnlineTest -- --probe screen --modifiers shift,none   # "who leads this creature" never arrives in Barony's own message
+online late=SAMQ:48 OnlineTest -- --probe screen --modifiers shift,none   # the joiner's hello and first messages are lost: the second hello must not leave the messages behind
+online loss=10 KitOnlineTest -- --class kitonline:shadow --probe kit   @@ tests/mods/KitOnlineTest/check_log.sh
+online loss=10 FormOnlineTest -- --probe forms   @@ tests/mods/FormOnlineTest/check_log.sh
+online loss=10 CarryOnlineTest --probe carry -- --probe carry   @@ tests/mods/CarryOnlineTest/check_log.sh
+online loss=10 MPTest --floor 1
+online loss=10 ItemDataOnlineTest -- --probe screen
+online loss=10 OnlineCarryTest
+online loss=10 TownOnlineTest -- --probe screen
+online late=LVLC:8 TownOnlineTest -- --probe screen   # the trip to a named map is lost for good: the reminder has to bring the joiner there
+online late=LVLR:7 TownOnlineTest -- --probe screen   # the same for a trip that keeps the floor's number
+online loss=10 UsableOnlineTest -- --probe screen
+online loss=10 AskOnlineTest --timeout 60 -- --probe hands --timeout 60
+online late=SHOP:3 AskOnlineTest --timeout 60 -- --probe hands --timeout 60   # the goods of a shop come before the shop opens
+online loss=10 AttackLikeOnlineTest
+online late=LVLC:3 UsableOnlineTest -- --probe screen   # "next floor" comes after the first news of things on that floor
+online late=LVLC:3 OnlineTest -- --probe screen --modifiers shift,none   # the same for a companion
+online late=SUMM:20 OnlineTest -- --probe screen --modifiers shift,none   # a companion comes later than the news that it is the joiner's
+online loss=10 WindowOnlineTest -- --probe hands
+online ShotsOnlineTest -- --probe hands
+online loss=10 ShotsOnlineTest -- --probe hands
+online eat=TAILME LostMessageTest -- --probe hands   # the same for the last one of all: nothing after it shows that it is missing
+online eat=EATME LostMessageTest -- --probe hands   # one message lost for good: the joiner's screen is whole again
+online loss=20 TeleportOnlineTest   # a lost teleport arrives soon although a mod keeps sending

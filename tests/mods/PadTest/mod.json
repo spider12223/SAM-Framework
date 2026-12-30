@@ -1,0 +1,8 @@
+{
+  "namespace": "padtest",
+  "name": "Pad Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.17.0",
+  "description": "Unattended test of a mod's panel played with a controller: the focus, the D-pad, A, B, lists, and a press that must not reach the game behind the panel."
+}

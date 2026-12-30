@@ -2,13 +2,13 @@
 
 	S.A.M Framework (Support All Mods)
 	File: sam_monster_patches.hpp
-	Desc: v0.7.0 Feature 5 — runtime overrides of a monster TYPE's base stats.
+	Desc: v0.7.0 Feature 5 -- runtime overrides of a monster TYPE's base stats.
 
 	Barony bakes a fresh monster's base stats in setDefaultMonsterStats() (a hardcoded
 	switch on the type), which is re-run for every monster construction. So a "patch"
 	needs NO vanilla snapshot: we keep a SAM-owned overlay keyed by monster type and
 	apply it at the tail of setDefaultMonsterStats. Reverting is just emptying the
-	overlay — subsequently spawned monsters get vanilla base again.
+	overlay -- subsequently spawned monsters get vanilla base again.
 
 	This module is compiled into BOTH the game and the editor build because the apply()
 	call site (stat_shared.cpp) lives in both. It is deliberately self-contained (only

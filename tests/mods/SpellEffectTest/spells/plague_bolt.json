@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "spelleffecttest:plague_bolt",
+  "name": "Plague Bolt",
+  "mana_cost": 1,
+  "payload": "force",
+  "damage_max": 1,
+  "on_hit_effect": "spelleffecttest:plague"
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "quickwins:icon_missing",
+  "name": "Icon Missing",
+  "payload": "force",
+  "mana_cost": 1,
+  "icon": "spells/not_there.png"
+}

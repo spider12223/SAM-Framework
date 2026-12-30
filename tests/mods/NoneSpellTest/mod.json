@@ -1,0 +1,16 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "nonespelltest",
+  "name": "None Spell Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.14.1",
+  "description": "Checks that a mod's spell with \"projectile_type\": \"none\" is cast like any other (player.on_spell_cast, its mana taken) and sends no bolt, against a plain missile spell that does. Run: tools/run_mod_test.sh NoneSpellTest --class wizard --probe select:nonespelltest:leap",
+  "dependencies": [],
+  "classes": [],
+  "items": [],
+  "spells": [
+    "spells/leap.json",
+    "spells/bolt.json"
+  ]
+}

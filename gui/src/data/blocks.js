@@ -4,16 +4,16 @@
  * DESIGN RULE: derive from samApi.js wherever possible instead of re-listing things.
  * The manifest already carries every event with its real payload fields and every
  * function with its real params, so a hand-written copy here would just drift out of
- * sync and start offering hooks and functions that don't exist — which is precisely
+ * sync and start offering hooks and functions that don't exist -- which is precisely
  * the class of bug this builder is meant to make impossible.
  *
- * The three lists below (effects / slots / spells) can't be derived — they're engine
- * tables the manifest doesn't enumerate — so they're transcribed from the source and
+ * The three lists below (effects / slots / spells) can't be derived -- they're engine
+ * tables the manifest doesn't enumerate -- so they're transcribed from the source and
  * annotated with where to re-check them.
  */
-import { SAM_EVENTS, PLAYER_STATS, EFFECTS as API_EFFECTS, SPELLS as API_SPELLS } from '@/data/samApi.js';
+import { SAM_EVENTS, PLAYER_FORMS, PLAYER_STATS, EFFECTS as API_EFFECTS, SPELLS as API_SPELLS } from '@/data/samApi.js';
 
-/** Effect names the engine knows — from the manifest, so this can't drift from the
+/** Effect names the engine knows -- from the manifest, so this can't drift from the
  *  runtime's table (it did: both sat at 14 of 135 for months). */
 export const EFFECTS = API_EFFECTS;
 
@@ -23,18 +23,18 @@ export const SLOTS = [
 ];
 
 /**
- * Attributes sam_get_stat / sam_set_stat accept — taken from the manifest so this can't
+ * Attributes sam_get_stat / sam_set_stat accept -- taken from the manifest so this can't
  * drift. HUNGER is 0..1500 (0 = starving); the tier edges are per-race, so scripts read
  * the raw number and player.on_hunger_change tells you when a tier is crossed.
  */
 export const STATS = PLAYER_STATS.filter((s) => s !== 'LVL'); // LVL is just an alias of LEVEL
 
-/** Castable spells — from the manifest, so this can't drift into a second copy. */
+/** Castable spells -- from the manifest, so this can't drift into a second copy. */
 export const SPELLS = API_SPELLS;
 
 export const TICKS_PER_SECOND = 50; // the engine's tick rate; "every N seconds" -> N*50 ticks
 
-/** The synthetic trigger: on_tick throttled to an interval. Not an event — its own handler. */
+/** The synthetic trigger: on_tick throttled to an interval. Not an event -- its own handler. */
 export const EVERY_SECONDS = 'every_seconds';
 
 /**
@@ -169,14 +169,14 @@ export const DURATION_LABELS = {
   until: 'until something happens',
 };
 
-export const POLL_TICKS = 10;       // 5 checks/sec — an "until" that reacts within 0.2s
+export const POLL_TICKS = 10;       // 5 checks/sec -- an "until" that reacts within 0.2s
 export const FADE_STEP_TICKS = 50;  // fades give a step back once a second
 
 /**
  * Whether re-firing a timed change while one is still running adds another (solidius: "if
  * I punch an enemy to get strength, it checks if I already have that ability running, then
  * doesn't add more until it ends; and if disabled, it adds more each running on their own
- * timer"). Only meaningful for additive changes — move speed is one slider, always one.
+ * timer"). Only meaningful for additive changes -- move speed is one slider, always one.
  */
 export const STACKING = ['stack', 'one'];
 export const STACKING_LABELS = {
@@ -188,7 +188,7 @@ export const STACKING_LABELS = {
  * ONE timer id for every move-speed duration in a script, on purpose.
  *
  * Move speed is a single slider per player, not a stack. Two abilities cannot each own a
- * private copy of it, so the honest model is last-writer-wins with a refreshing timer —
+ * private copy of it, so the honest model is last-writer-wins with a refreshing timer --
  * exactly how Barony's own status effects behave when you re-apply them. Giving each
  * application a unique id (the way stat deltas correctly do) would schedule two reverts
  * to 1.0, and the FIRST one would cancel a buff the second application had just renewed.
@@ -202,16 +202,16 @@ const NEUTRAL_SPEED = 1;
  * Two shapes, because there are two kinds of change and conflating them is how you ship a
  * duration that quietly corrupts a save:
  *
- *   ADDITIVE (a stat delta) — the revert is "subtract what we added", per application.
+ *   ADDITIVE (a stat delta) -- the revert is "subtract what we added", per application.
  *     Overlapping buffs each undo their own contribution, so they stack correctly.
  *
  *     It must subtract what LANDED, not what was asked for. sam_set_stat clamps attributes
  *     to MAX_PLAYER_STAT_VALUE (248, stat.hpp:550), so at STR 200 a "+100" only moves you
- *     48 — and a revert of -100 leaves you at 148. That is 52 points of strength destroyed
+ *     48 -- and a revert of -100 leaves you at 148. That is 52 points of strength destroyed
  *     permanently, every time the ability fires. Measuring `applied` after the write is the
  *     whole fix, and it costs one extra sam_get_stat.
  *
- *   ABSOLUTE (move speed) — there is one value. "Revert" means "put it back to neutral",
+ *   ABSOLUTE (move speed) -- there is one value. "Revert" means "put it back to neutral",
  *     and re-applying must REFRESH rather than queue a second revert. See SPEED_TIMER_ID.
  *
  * `until` polls on a repeating timer and cancels itself once it fires. Self-cancelling from
@@ -222,7 +222,7 @@ function temporal({ p, apply, read, write, absolute, from, idPrefix, gen }) {
   const dur = p.duration || 'permanently';
   // `apply` takes the expression to build from: the live value when nothing needs to
   // remember it, or `_before` once we have to measure what the clamp let through.
-  // Passing the wrong one is not a style question — a permanent change that reads
+  // Passing the wrong one is not a style question -- a permanent change that reads
   // `_before` reads a nil global and errors on every single fire.
   if (dur === 'permanently') return apply(read);
 
@@ -265,15 +265,15 @@ function temporal({ p, apply, read, write, absolute, from, idPrefix, gen }) {
   }
 
   // ---- additive ------------------------------------------------------------------
-  // "until" with no condition chosen yet is just a permanent change — don't emit the
+  // "until" with no condition chosen yet is just a permanent change -- don't emit the
   // measure-and-revert scaffolding for a revert that will never run.
   if (dur === 'until' && !untilExpr(p)) return [apply(read)];
 
   // Stacking (solidius's ask): does re-firing while one is still running add another, or
   // is it "one at a time"?
-  //   'stack' (default) — each application owns a private timer id (_tmp_seq), so overlaps
+  //   'stack' (default) -- each application owns a private timer id (_tmp_seq), so overlaps
   //     add up and each unwinds its own share. Punch twice quickly, get +10, unwind to +0.
-  //   'one'             — a file-scope lock (_active[key]) held for the whole duration.
+  //   'one'             -- a file-scope lock (_active[key]) held for the whole duration.
   //     While it's up, re-firing is a no-op ("doesn't add more until it ends"). The key is
   //     unique per ability instance, so two different one-at-a-time buffs don't share a lock.
   const one = p.stacking === 'one';
@@ -312,7 +312,7 @@ function temporal({ p, apply, read, write, absolute, from, idPrefix, gen }) {
       'end)'];
   } else {
     // fading: hand it back over `secs` seconds, whatever amount actually landed. _held
-    // tracks what is still owed, so the total returned always equals _applied — a buff
+    // tracks what is still owed, so the total returned always equals _applied -- a buff
     // that clamped on the way up still fades to precisely the baseline.
     const steps = Math.max(1, Math.round(secs));
     inner = [...measure,
@@ -351,7 +351,7 @@ function untilExpr(p) {
  * Params every expiring action shares. One definition, so the wording can't drift.
  *
  * Only actions that change a LASTING VALUE get these. "give an item", "cast a spell" and
- * "show a message" are one-off events — there is nothing to expire. "apply a status effect"
+ * "show a message" are one-off events -- there is nothing to expire. "apply a status effect"
  * already takes its own duration in ticks, because the engine expires it for you.
  */
 const durationParams = ({ additive = false } = {}) => [
@@ -376,7 +376,7 @@ const durationParams = ({ additive = false } = {}) => [
  *   - a can-kill flag, which floors the result at 1 exactly like the engine's own
  *     buddhamode ("Buddhas never die!") does inside Entity::setHP.
  *
- * "% of current" decays — halving 100 gives 50, 25, 12… it approaches death without a
+ * "% of current" decays -- halving 100 gives 50, 25, 12… it approaches death without a
  * flat guarantee. "% of max" is a constant bite. They feel very different, so the
  * builder makes you choose rather than guessing for you.
  *
@@ -398,7 +398,7 @@ function hpChange(stat, p) {
 }
 
 /**
- * Conditions — guards placed before the actions. Each maps to a real API call.
+ * Conditions -- guards placed before the actions. Each maps to a real API call.
  * `negatable` gives solidius's "having no effect" for free.
  */
 export const CONDITIONS = [
@@ -441,7 +441,7 @@ export const CONDITIONS = [
       { name: 'item', type: 'text', default: 'IRON_SHIELD', label: 'item name or ns:item' },
     ],
     // A blank item name used to compile to `equipped == sam_item_id("")`, which is
-    // `equipped == nil` — i.e. it silently became "the slot is empty". Guard it: an
+    // `equipped == nil` -- i.e. it silently became "the slot is empty". Guard it: an
     // empty name never matches (use "has a slot empty" for that intent instead).
     lua: (p) => {
       const item = (p.item || '').trim();
@@ -449,7 +449,7 @@ export const CONDITIONS = [
     },
     phrase: (p) => `${p.slot} is ${(p.item || '').trim() || '(no item set)'}`,
     phraseNeg: (p) => `${p.slot} is NOT ${(p.item || '').trim() || '(no item set)'}`,
-    note: 'Fill in the item name. A blank name never matches — to check for an empty slot use "has a slot empty", and to match a whole kind use "has an item category equipped".',
+    note: 'Fill in the item name. A blank name never matches: to check for an empty slot use "has a slot empty", and to match a whole kind use "has an item category equipped".',
   },
   {
     id: 'equipped_category_is', label: 'has an item category equipped', negatable: true,
@@ -472,8 +472,8 @@ export const CONDITIONS = [
   },
   {
     // solidius: abilities kept firing on a dead player (a per-second payout that ran on a
-    // corpse). HP hits 0 on death, so gate on it. Reads host-side HP — these ability
-    // scripts run on the host — so a dead OR absent player reads 0 and this is false.
+    // corpse). HP hits 0 on death, so gate on it. Reads host-side HP -- these ability
+    // scripts run on the host -- so a dead OR absent player reads 0 and this is false.
     id: 'player_alive', label: 'the player is alive', negatable: true,
     lua: () => 'sam_get_stat(player, "HP") > 0',
     phrase: () => 'the player is alive',
@@ -509,9 +509,9 @@ export const CONDITIONS = [
   },
   {
     // solidius: react to the gold in THIS pickup, not the running total. on_gold_collected
-    // carries `amount` (this pickup) and `total_gold` (the counter) — this reads `amount`.
+    // carries `amount` (this pickup) and `total_gold` (the counter) -- this reads `amount`.
     id: 'gold_amount_cmp', label: 'gold just picked up compares to', negatable: false,
-    // Gate on `total_gold` (unique to the gold pickup) not `amount` — plenty of events
+    // Gate on `total_gold` (unique to the gold pickup) not `amount` -- plenty of events
     // carry an `amount` (xp, level-up), and "gold just picked up" has no meaning on those.
     needs: 'total_gold', pollable: false,
     params: [
@@ -522,7 +522,7 @@ export const CONDITIONS = [
     phrase: (p) => `the gold just picked up is ${p.op} ${Number(p.value) || 0}`,
   },
   {
-    // solidius: "individual values for exp" — the XP from THIS kill, not the lifetime
+    // solidius: "individual values for exp" -- the XP from THIS kill, not the lifetime
     // total that "stat compares to a value" reads. on_xp_gained carries `amount` (this
     // gain) and `new_total`; this reads `amount`. Gated on `new_total` (unique to XP).
     id: 'xp_amount_cmp', label: 'xp just gained compares to', negatable: false,
@@ -539,7 +539,7 @@ export const CONDITIONS = [
     phrase: (p) => `the xp just gained is ${p.op} ${Number(p.value) || 0}`,
   },
   {
-    // solidius: "individual values for hunger" — the hunger value at THIS change, not a
+    // solidius: "individual values for hunger" -- the hunger value at THIS change, not a
     // running compare. on_hunger_change carries `hunger` (the new raw value, ~0 starving
     // to ~1500 full) and the tier it just crossed into.
     id: 'hunger_now_cmp', label: 'hunger is now compares to', negatable: false,
@@ -551,7 +551,7 @@ export const CONDITIONS = [
     lua: (p) => `(event.hunger or 0) ${p.op} ${Number(p.value) || 0}`,
     phrase: (p) => `hunger is now ${p.op} ${Number(p.value) || 0}`,
     note: 'The raw hunger value (roughly 0 = starving, 1500 = full), read the moment it '
-        + 'crosses a tier edge — the event only fires on those edges.',
+        + 'crosses a tier edge: the event only fires on those edges.',
   },
   {
     // solidius: "reward the player for identifying [a specific item]". Works on any trigger
@@ -565,7 +565,7 @@ export const CONDITIONS = [
     note: 'Matches one exact item. Use "is a category" below to match a whole kind (any GEM, any POTION…).',
   },
   {
-    // solidius: "reward the player for identifying GEMS" — match a whole category, not one item.
+    // solidius: "reward the player for identifying GEMS" -- match a whole category, not one item.
     id: 'event_item_category_is', label: "the event's item is a category", negatable: true,
     needs: 'item_type', pollable: false,
     params: [{ name: 'category', type: 'select', values: ITEM_CATEGORIES, default: 'GEM' }],
@@ -601,6 +601,13 @@ export const CONDITIONS = [
     note: 'Race scripts get every event for every player, so this keeps an ability to your race. Add more conditions to the same rule and it fires only when all of them hold.',
   },
   {
+    id: 'form_is', label: 'is turned into a creature', negatable: true,
+    params: [{ name: 'creature', type: 'select', values: PLAYER_FORMS, default: 'spider' }],
+    lua: (p) => `sam_get_form(player) == ${q(p.creature)}`,
+    phrase: (p) => `the player is turned into a ${p.creature}`,
+    phraseNeg: (p) => `the player is NOT turned into a ${p.creature}`,
+  },
+  {
     id: 'floor_cmp', label: 'dungeon floor compares to', negatable: false,
     params: [
       { name: 'op', type: 'select', values: ['<', '<=', '==', '>=', '>'], default: '>=' },
@@ -612,7 +619,7 @@ export const CONDITIONS = [
   {
     id: 'chance', label: 'random chance', negatable: false,
     // NOT offered as an "until" condition: an until-poll runs 5×/sec, so "until a 25%
-    // roll" comes up in a fraction of a second — the user means "25% per second", which
+    // roll" comes up in a fraction of a second -- the user means "25% per second", which
     // is a different thing. It is a fine IF-guard (rolled once when the ability fires).
     pollable: false,
     params: [{ name: 'percent', type: 'number', default: 25, min: 1, max: 100, label: '% of the time' }],
@@ -634,7 +641,7 @@ export const CONDITIONS = [
       { name: 'op', type: 'select', values: ['<', '<=', '>=', '>'], default: '>' },
       { name: 'seconds', type: 'number', default: 60, label: 'seconds' },
     ],
-    // sam_get_time_played returns TICKS, not seconds — convert so the input reads naturally.
+    // sam_get_time_played returns TICKS, not seconds -- convert so the input reads naturally.
     lua: (p) => `sam_get_time_played() ${p.op} ${Math.round((Number(p.seconds) || 0) * TICKS_PER_SECOND)}`,
     phrase: (p) => `time in the run is ${p.op} ${Number(p.seconds) || 0}s`,
     note: 'Measured from the start of the run. 50 ticks = 1 second.',
@@ -665,7 +672,7 @@ export const CONDITIONS = [
 ];
 
 /**
- * Actions — what happens. `needs` names an event field the action requires, so an
+ * Actions -- what happens. `needs` names an event field the action requires, so an
  * action that damages a target is only offered on triggers that actually carry one.
  * That is exactly the bug class where a script reads event.killer_uid on an event
  * that has no killer_uid and silently does nothing forever.
@@ -824,7 +831,7 @@ export const ACTIONS = [
     ],
     lua: (p) => hpChange('HP', p),
     note: 'Percent of CURRENT halves and halves (it decays); percent of MAX is a steady bite. '
-        + '“cannot kill” floors you at 1 HP — the same thing the engine\'s own buddhamode does.',
+        + '“cannot kill” floors you at 1 HP: the same thing the engine\'s own buddhamode does.',
   },
   {
     id: 'restore_mp', label: 'change mana', category: 'Player',
@@ -885,7 +892,7 @@ export const ACTIONS = [
     // it subtracts what it added against a number that has since moved for other reasons.
     warn: (p) => (p.duration && p.duration !== 'permanently' && ENGINE_WRITTEN_STATS.includes(p.stat)
       ? `${p.stat} changes on its own as you play (damage, regen, spending). A timed change `
-        + `to it will fight the game over the same number — use a plain "change HP / change `
+        + `to it will fight the game over the same number: use a plain "change HP / change `
         + `mana" for those, and keep timed changes to STR/DEX/CON/INT/PER/CHR.`
       : null),
   },
@@ -939,7 +946,7 @@ export const ACTIONS = [
         apply: () => `sam_set_move_speed(player, ${mult})`,
       });
     },
-    note: 'Move speed is one slider per player, not a stack — so unlike a stat, re-applying '
+    note: 'Move speed is one slider per player, not a stack, so unlike a stat, re-applying '
         + 'REFRESHES the timer instead of queuing a second revert, and two speed abilities '
         + 'will override each other (the most recent wins). 3 is the engine cap; it clamps.',
   },
@@ -951,8 +958,37 @@ export const ACTIONS = [
     lua: (p) => `sam_add_move_speed(player, ${Number(p.delta) || 0})`,
     note: 'Unlike "set move speed", this ADDS onto whatever the multiplier already is, so '
         + 'stacking abilities build up: if one sets it to 2.0, this adds on top (e.g. +0.1 → '
-        + '2.1). The result is clamped to 0.1–3. There is no auto-revert — it stays until '
+        + '2.1). The result is clamped to 0.1–3. There is no auto-revert: it stays until '
         + 'you set or add again.',
+  },
+  {
+    id: 'transform', label: 'turn the player into a creature', category: 'Player',
+    params: [
+      { name: 'creature', type: 'select', values: PLAYER_FORMS, default: 'spider' },
+      { name: 'seconds', type: 'number', default: 30, min: 0, max: 3600, label: 'seconds (0 = until turned back)' },
+    ],
+    lua: (p) => {
+      const ticks = Math.round((Number(p.seconds) || 0) * 50);
+      return `sam_transform(player, ${q(p.creature)}${ticks > 0 ? `, ${ticks}` : ''})`;
+    },
+    note: 'Rat, spider, troll and imp play like that creature and wear no equipment. Every other one changes the body and keeps the equipment.',
+  },
+  {
+    id: 'end_transform', label: 'turn the player back', category: 'Player',
+    params: [],
+    lua: () => 'sam_end_transform(player)',
+  },
+  {
+    id: 'backpack_rows', label: 'set extra backpack rows', category: 'Player',
+    params: [{ name: 'rows', type: 'number', default: 2, min: 0, max: 5, label: 'rows of 5 slots (0-5)' }],
+    lua: (p) => `sam_set_backpack_rows(player, ${Math.min(5, Math.max(0, Math.trunc(Number(p.rows) || 0)))})`,
+    note: 'Kept in the savegame. When rows go away, what lay in them falls to the floor.',
+  },
+  {
+    id: 'extra_rings', label: 'set how many extra rings can be worn', category: 'Player',
+    params: [{ name: 'count', type: 'number', default: 1, min: 0, max: 4, label: 'extra rings (0-4)' }],
+    lua: (p) => `sam_set_extra_rings(player, ${Math.min(4, Math.max(0, Math.trunc(Number(p.count) || 0)))})`,
+    note: 'Kept in the savegame. An extra ring stays in the backpack with the worn mark, and its power counts.',
   },
   {
     id: 'level_up', label: 'level the player up', category: 'Player',
@@ -961,7 +997,7 @@ export const ACTIONS = [
     ],
     lua: (p) => `sam_level_up(player, ${Math.max(1, Math.trunc(Number(p.count) || 1))})`,
     note: 'A REAL level-up: attribute rolls, HP/MP gain, the level-up screen and sound, full '
-        + 'client sync — the actual benefits. (Bumping the LEVEL stat directly just changes the '
+        + 'client sync: the actual benefits. (Bumping the LEVEL stat directly just changes the '
         + 'number and gives nothing.) Fires the "on level up" hook once per level.',
   },
   {
@@ -988,7 +1024,7 @@ export const ACTIONS = [
     onlyOn: ['on_before_damage'],
     params: [{ name: 'to', type: 'number', default: 0, label: 'reduce the hit to' }],
     lua: (p) => `sam_modify_damage(player, ${Number(p.to) || 0})`,
-    note: 'Only on_before_damage can be changed — it is the one cancellable hook.',
+    note: 'Only on_before_damage can be changed: it is the one cancellable hook.',
   },
   {
     id: 'message', label: 'show a message', category: 'Feedback',
@@ -1036,7 +1072,7 @@ export function playSoundVolume(v) {
 /*
  * User-defined bricks ("lego packs") are merged in at runtime. They live in these arrays
  * alongside the built-ins so every lookup, dropdown and the generator treat them
- * identically — a custom brick is a first-class block, not a special case.
+ * identically -- a custom brick is a first-class block, not a special case.
  *
  * Custom blocks carry no `needs`, so they're offered on every trigger. That's the one
  * guarantee they don't get: the builder can't know which event fields a hand-written
@@ -1055,7 +1091,7 @@ export function registerCustom(entries) {
 export const allConditions = () => [...CONDITIONS, ...CUSTOM_CONDITIONS];
 
 /**
- * Conditions that are safe to use as a "lasts: until…" — i.e. safe to POLL on a timer.
+ * Conditions that are safe to use as a "lasts: until…" -- i.e. safe to POLL on a timer.
  *
  * Two exclusions, both by DERIVATION rather than a hand-kept list so they can't rot:
  *   - `pollable: false` marks a condition whose truth is momentary. "until a 25% roll"
@@ -1080,12 +1116,12 @@ function defaultsFor(def) {
 }
 
 /**
- * Stats the engine writes on its own every tick — HP/MP from regen and damage, GOLD and
+ * Stats the engine writes on its own every tick -- HP/MP from regen and damage, GOLD and
  * EXP as you play, HUNGER as it drains. A timer that "reverts" one of these is fighting the
  * engine over the same number: by the time it fires, `read - applied` subtracts against a
  * value that has moved for entirely unrelated reasons. The attributes (STR…CHR) and the
  * MAX/LEVEL ceilings don't drift, so a timed change to them is meaningful. This gates the
- * WARNING, not the feature — someone who knows what they're doing can still ship it.
+ * WARNING, not the feature -- someone who knows what they're doing can still ship it.
  */
 export const ENGINE_WRITTEN_STATS = ['HP', 'MP', 'GOLD', 'EXP', 'HUNGER'];
 

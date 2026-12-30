@@ -1,13 +1,13 @@
 /*
- * Mod Builder — the final assembly bench.
+ * Mod Builder -- the final assembly bench.
  * Edits the mod.json manifest (identity, dependencies, version gating), lists
  * everything saved from the editors (classes/items/monsters/spells/patches +
  * behavior scripts), validates it all, then:
- *   • Export .zip / Import .zip       — round-trippable mod archive
- *   • Test in Barony                  — write straight into Barony/mods/ (Chromium)
- *   • Launch Barony + Read sam_log    — close the test loop
- *   • Edit / Clone / Remove           — manage any saved entry
- *   • Changes                         — JSON diff since the last export/import
+ *   • Export .zip / Import .zip       -- round-trippable mod archive
+ *   • Test in Barony                  -- write straight into Barony/mods/ (Chromium)
+ *   • Launch Barony + Read sam_log    -- close the test loop
+ *   • Edit / Clone / Remove           -- manage any saved entry
+ *   • Changes                         -- JSON diff since the last export/import
  */
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -137,7 +137,7 @@ export default function ModBuilder() {
     try {
       const handle = await getModsDirHandle();
       const n = await writeModToDir(handle, meta.namespace, buildModFiles(mod));
-      setNotice(`Wrote ${n} file(s) to mods/${meta.namespace}/ — launch Barony and enable the mod in the mods menu.`);
+      setNotice(`Wrote ${n} file(s) to mods/${meta.namespace}/: launch Barony and enable the mod in the mods menu.`);
       dispatch({ type: 'setBaseline' });
     } catch (err) {
       if (err?.name === 'AbortError') return;
@@ -146,7 +146,7 @@ export default function ModBuilder() {
   };
 
   const changeFolder = async () => {
-    try { await getModsDirHandle({ forcePick: true }); setNotice('Barony/mods folder updated — Test in Barony will write there.'); }
+    try { await getModsDirHandle({ forcePick: true }); setNotice('Barony/mods folder updated: Test in Barony will write there.'); }
     catch (err) { if (err?.name !== 'AbortError') setErrors([{ path: 'change folder', message: err.message }]); }
   };
 
@@ -200,9 +200,9 @@ export default function ModBuilder() {
       {/* ------------------------------------------------ manifest */}
       <Panel title="Mod Manifest">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Field label="Namespace" hint="Prefix for every id — e.g. darkblade → darkblade:assassin">
+          <Field label="Namespace" hint="Prefix for every id, for example darkblade → darkblade:assassin">
             <TextInput value={meta.namespace} onChange={(v) => setMeta({ namespace: v })} placeholder="darkblade" />
-            {namespaceBad && <div className="sam-error text-sm mt-1">lowercase letters, digits, _ — must start with a letter</div>}
+            {namespaceBad && <div className="sam-error text-sm mt-1">lowercase letters, digits, _: must start with a letter</div>}
           </Field>
           <Field label="Mod Name" hint="Shown to players in the mods menu.">
             <TextInput value={meta.name} onChange={(v) => setMeta({ name: v })} placeholder="Darkblade Pack" />
@@ -212,11 +212,11 @@ export default function ModBuilder() {
           </Field>
           <Field label="Version" hint="MAJOR.MINOR.PATCH">
             <TextInput value={meta.version} onChange={(v) => setMeta({ version: v })} placeholder="1.0.0" />
-            {versionBad && <div className="sam-error text-sm mt-1">must be MAJOR.MINOR.PATCH — e.g. 1.0.0</div>}
+            {versionBad && <div className="sam-error text-sm mt-1">must be MAJOR.MINOR.PATCH, for example 1.0.0</div>}
           </Field>
           <Field label="Framework Min Version" hint="Lowest S.A.M version this mod needs.">
             <TextInput value={meta.framework_min_version} onChange={(v) => setMeta({ framework_min_version: v })} placeholder="0.1.0" />
-            {fwBad && <div className="sam-error text-sm mt-1">must be MAJOR.MINOR.PATCH — e.g. 0.1.0</div>}
+            {fwBad && <div className="sam-error text-sm mt-1">must be MAJOR.MINOR.PATCH, for example 0.1.0</div>}
           </Field>
         </div>
         <div className="sam-divider" />
@@ -375,18 +375,18 @@ export default function ModBuilder() {
           <div className="sam-label mb-2" style={{ color: 'var(--color-gold)' }}>Import notes ({importReport.length} skipped/flagged)</div>
           <ul className="space-y-1">
             {importReport.map((r, i) => (
-              <li key={i} className="text-sm"><span className="sam-mono">{r.path}</span> <span style={{ color: 'var(--color-parchment)' }}>— {r.message}</span></li>
+              <li key={i} className="text-sm"><span className="sam-mono">{r.path}</span> <span style={{ color: 'var(--color-parchment)' }}>- {r.message}</span></li>
             ))}
           </ul>
         </div>
       )}
       {notice && <SavedNote>{notice}</SavedNote>}
-      {savedAs && <SavedNote>Exported <span className="sam-mono">{savedAs}.zip</span> — it holds a <span className="sam-mono">{savedAs}/</span> folder; unzip it straight into <span className="sam-mono">Barony/mods/</span></SavedNote>}
+      {savedAs && <SavedNote>Exported <span className="sam-mono">{savedAs}.zip</span> - it holds a <span className="sam-mono">{savedAs}/</span> folder; unzip it straight into <span className="sam-mono">Barony/mods/</span></SavedNote>}
       {fallbackMsg && (
         <div className="sam-well p-3 text-sm" style={{ color: 'var(--color-parchment)' }}>
           Your browser can't write files directly, so the mod was downloaded as a zip. It already holds a{' '}
-          <span className="sam-mono">{meta.namespace}/</span> folder — unzip it into <span className="sam-mono">Barony/mods/</span> so you get{' '}
-          <span className="sam-mono">Barony/mods/{meta.namespace}/mod.json</span>, then launch Barony. (Direct "Test in Barony" needs Chromium — Chrome, Edge.)
+          <span className="sam-mono">{meta.namespace}/</span> folder: unzip it into <span className="sam-mono">Barony/mods/</span> so you get{' '}
+          <span className="sam-mono">Barony/mods/{meta.namespace}/mod.json</span>, then launch Barony. (Direct "Test in Barony" needs Chromium: Chrome, Edge.)
         </div>
       )}
 
@@ -406,7 +406,7 @@ export default function ModBuilder() {
       )}
 
       {logLines && (
-        <Panel title={`sam_log.txt — ${logLines.shown.length} of ${logLines.total} lines (errors/warnings + this mod)`}>
+        <Panel title={`sam_log.txt: ${logLines.shown.length} of ${logLines.total} lines (errors/warnings + this mod)`}>
           <pre className="sam-mono m-0 p-3 overflow-x-auto text-xs sam-well" style={{ maxHeight: 320 }}>
             {logLines.shown.map((l, i) => (
               <div key={i} style={{ color: /error/i.test(l) ? 'var(--color-ruby-text)' : /warn/i.test(l) ? 'var(--color-gold)' : 'var(--color-ink-dim)' }}>{l || ' '}</div>
@@ -421,7 +421,7 @@ export default function ModBuilder() {
       {/* ------------------------------------------------------- changes */}
       <Panel title="Changes Since Last Export / Import">
         {!baseline ? (
-          <div className="text-sm" style={{ color: 'var(--color-ink-faint)' }}>Export or import once to set a baseline — then this panel shows exactly what you've changed.</div>
+          <div className="text-sm" style={{ color: 'var(--color-ink-faint)' }}>Export or import once to set a baseline, then this panel shows exactly what you've changed.</div>
         ) : (
           <>
             <div className="flex items-center gap-3 mb-2">
@@ -546,7 +546,7 @@ function effectSub(def) {
 function EmptyHint({ where, what }) {
   return (
     <div className="text-sm py-2 text-center" style={{ color: 'var(--color-ink-faint)' }}>
-      No {what} yet — forge one in the{' '}
+      No {what} yet: forge one in the{' '}
       <span className="sam-mono" style={{ color: 'var(--color-parchment)' }}>{where}</span>.
     </div>
   );

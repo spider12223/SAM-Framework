@@ -5,13 +5,13 @@
 	Desc: layered / additive JSON patches.
 
 	The single biggest compatibility win: instead of two mods each shipping their
-	own copy of a vanilla data file (e.g. items/items.json) — where the last one
-	mounted silently wins and the other's changes vanish — mods contribute
+	own copy of a vanilla data file (e.g. items/items.json) -- where the last one
+	mounted silently wins and the other's changes vanish -- mods contribute
 	*patches* that STACK. Each patch declares a target file and a list of
 	operations (edit_field / add_entry / remove_field / multiply_field). S.A.M
 	reads the currently-resolved target, applies every mod's operations in load
 	order, and writes the merged result into a private overlay folder that it
-	mounts at high priority — so Barony's own next read of that file (during
+	mounts at high priority -- so Barony's own next read of that file (during
 	initGameDatafiles) transparently picks up the combined result.
 
 	Why an overlay folder and not the write dir directly: Barony's PhysFS write
@@ -19,8 +19,8 @@
 	dir is mounted at LOWER priority than a prepend-mounted folder. So a naive
 	write wouldn't win (or would clobber the real vanilla file, since on Windows
 	outputdir == datadir == "./"). Instead S.A.M writes (via std::ofstream) to a
-	dedicated `sam_patch_overlay/` folder — deliberately OUTSIDE `./mods/` so
-	Barony's Local Mods browser never lists it as a fake mod — and PHYSFS_mounts
+	dedicated `sam_patch_overlay/` folder -- deliberately OUTSIDE `./mods/` so
+	Barony's Local Mods browser never lists it as a fake mod -- and PHYSFS_mounts
 	it with prepend priority. Nothing vanilla is ever modified; the folder is
 	fully owned by S.A.M and wiped on every load/unload.
 

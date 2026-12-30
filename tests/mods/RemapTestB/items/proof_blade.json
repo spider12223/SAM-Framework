@@ -1,0 +1,16 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "zzremap:proof_blade",
+  "name_identified": "proof blade",
+  "name_unidentified": "odd blade",
+  "description": "Its id moves when the mod list changes.\nIf it is still a proof blade after that, saved items keep their identity.",
+  "category": "WEAPON",
+  "slot": "EQUIPPABLE_IN_SLOT_WEAPON",
+  "model_from_item": "IRON_SWORD",
+  "weight": 4,
+  "gold_value": 60,
+  "level": -1,
+  "attributes": {
+    "ATK": 3
+  }
+}

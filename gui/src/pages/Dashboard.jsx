@@ -1,8 +1,8 @@
 /*
- * Dashboard — the Great Hall of the S.A.M Framework.
+ * Dashboard -- the Great Hall of the S.A.M Framework.
  * Welcomes the modder, shows live session status from the mod being built,
  * and offers quick travel to the editors. Every count shown here is derived
- * from the schemas at runtime (see data/schemas.js) — never hardcoded.
+ * from the schemas at runtime (see data/schemas.js) -- never hardcoded.
  */
 import { useNavigate } from 'react-router-dom';
 import { ITEM_TYPES, SKILLS, CATEGORIES, SLOTS } from '@/data/schemas.js';
@@ -11,16 +11,16 @@ import { Panel, GoldButton } from '@/components/ui.jsx';
 import { NAV_ICONS } from '@/data/navIcons.js';
 
 /** The framework's own version (mods declare their own framework_min_version). */
-const SAM_FRAMEWORK_VERSION = '3.19.0';
+const SAM_FRAMEWORK_VERSION = '3.20.0';
 
 /** Where players get S.A.M itself (the framework is a dependency, not a mod). */
 const WORKSHOP_URL = 'https://steamcommunity.com/sharedfiles/filedetails/?id=3763844472';
 const INSTALLER_URL = 'https://github.com/spider12223/SAM-Framework/releases/latest';
 
 const TRAVELS = [
-  { to: '/class-editor', label: 'Class Editor', desc: 'Forge a playable class — attributes, skills, starting gear.' },
-  { to: '/item-editor', label: 'Item Editor', desc: 'Define a custom item — category, slot, stats and effects.' },
-  { to: '/monster-editor', label: 'Monster Editor', desc: 'Craft a monster variant — stats, gear, followers, world spawns.' },
+  { to: '/class-editor', label: 'Class Editor', desc: 'Forge a playable class: attributes, skills, starting gear.' },
+  { to: '/item-editor', label: 'Item Editor', desc: 'Define a custom item: category, slot, stats and effects.' },
+  { to: '/monster-editor', label: 'Monster Editor', desc: 'Craft a monster variant: stats, gear, followers, world spawns.' },
   { to: '/mod-builder', label: 'Mod Builder', desc: 'Set the manifest, import/export zips, test in Barony, see changes.' },
   { to: '/validator', label: 'Validator', desc: 'Check any class, item, monster or mod against the draft-07 schemas.' },
 ];
@@ -29,20 +29,22 @@ const TRAVELS = [
  * thing a returning modder sees, and the point is 'here is what you can do now that you
  * could not before', not a changelog. */
 const WHATS_NEW = [
+  ["Turn into creatures, throw monsters (3.20.0)",
+   "sam_transform turns a player into a troll, a spider or one of 16 more, and sam_set_player_body gives them a body of your own. sam_carry_creature and sam_throw_creature pick a creature up and throw it."],
+  ["Weapons and items that need no script (3.20.0)",
+   "In the Item Editor, give a weapon the moves of a bow, a whip, a rapier and more, and give an item stats, effects and immunities that count while it is worn. Monsters can wear your items too."],
+  ["More room, and more to say no to (3.20.0)",
+   "Bigger backpacks, extra rings and stashes that share their contents by name. A script can now refuse a door, a purchase, a dropped item, a spell learned from a book or a trap before it goes off."],
+  ["Barony from above (3.20.0)",
+   "sam_set_camera_flat draws the game like a 2D game, with a pointer to aim with. The TopDown example does it in about 50 lines."],
   ["Companions that fight smarter, by RumpleIVSkin (3.19.0)",
    "A companion can parry, hold its shield up, sneak, throw a bomb or a bot, and aim a spell at a creature or a spot. world.on_monster_attack_start tells your script that a swing is coming, in time to answer it. A name tag can have a glint."],
   ["Walls, floors and skies of your own (3.19.0)",
    "Add tiles to mod.json and say with paint_maps where they appear. The game's own places keep theirs. The WaveArena example is a whole mode built on it: two arenas, 40 waves, four bosses, a merchant and armor sets."],
-  ["Steadier on a bad connection (3.19.0)",
-   "Teleports and other important messages could reach a joining player many seconds late while a mod was sending a lot. They come soon now."],
   ["Your own things inside the game's windows (3.18.0)",
    "Put a picture button in the inventory, the shop or any other window, ask a player to choose an item, or take one they drop on your button. sam_customize_item now draws an item's whole box: rows with icons, a border, a label and its own menu entries. The RuneForge example does all of it."],
   ["Shots that do more than fly (3.18.0)",
    "sam_spawn_projectile can make shots that bounce, go through enemies, chase them, come back or circle you, and sam_set_projectile changes one in the air. sam_set_glow makes anything shine and leave sparks."],
-  ["Two whole mods to start from (3.18.0)",
-   "CardChooser deals three cards at every level up, with a mouse or a controller. EndlessMode lets you go on below the last floor. Both work online."],
-  ["Steadier online games (3.18.0)",
-   "On a bad connection, windows, colours, followers and a mod's own messages could get lost. Lost messages are now asked for again. Everybody in a party should run the same version."],
 ];
 
 /** sam-well stat box: big gold number over a small-caps label. */
@@ -69,7 +71,7 @@ export default function Dashboard() {
       <Panel title="Get S.A.M Framework">
         <p className="m-0" style={{ color: 'var(--color-parchment)' }}>
           <strong style={{ color: 'var(--color-gold)' }}>S.A.M is the engine your mods run on.</strong>{' '}
-          Players install it once — then every mod built with S.A.M just works. It's a dependency, not a
+          Players install it once, then every mod built with S.A.M just works. It's a dependency, not a
           playable mod on its own.
         </p>
         <div className="mt-3 flex flex-wrap gap-3">
@@ -134,7 +136,7 @@ export default function Dashboard() {
       {/* ------------------------------------------------------- welcome */}
       <Panel title="Welcome, Modder">
         <p className="m-0" style={{ color: 'var(--color-parchment)' }}>
-          <strong style={{ color: 'var(--color-gold)' }}>S.A.M</strong> — Support All Mods —
+          <strong style={{ color: 'var(--color-gold)' }}>S.A.M</strong> (Support All Mods)
           lets you build Barony classes and items as plain JSON, with no C++ and no compiler
           in sight.
         </p>
@@ -209,8 +211,8 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="mt-3 text-sm" style={{ color: 'var(--color-ink-faint)' }}>
-          Every list the GUI offers is derived from <span className="sam-mono">SAM-Framework/schemas/</span>{' '}
-          — update a schema on the C++ side and the editors follow automatically.
+          Every list the GUI offers is derived from <span className="sam-mono">SAM-Framework/schemas/</span>.{' '}
+          Update a schema and the editors follow.
         </div>
         <div className="mt-3 flex flex-wrap gap-3">
           <a

@@ -11,7 +11,7 @@
 	  numchunks == 0  ->  host runs S.A.M with ZERO mods (empty fingerprint).
 
 	Sent host -> client via sendPacketSafe() (reliable, all transports), right
-	after the join handshake alongside SVFL/CSCN. Game build only — no EDITOR
+	after the join handshake alongside SVFL/CSCN. Game build only -- no EDITOR
 	guards needed because this file is only in GAME_SOURCES.
 
 -------------------------------------------------------------------------------*/
@@ -65,7 +65,7 @@ static bool s_reportedPresence = false;
 	Local helpers
 -------------------------------------------------------------------------------*/
 
-// FNV-1a 32-bit — compact hash for log lines only (comparison is string-level).
+// FNV-1a 32-bit -- compact hash for log lines only (comparison is string-level).
 static unsigned int fnv1a(const std::string& s)
 {
 	unsigned int h = 2166136261u;
@@ -173,7 +173,7 @@ static void compareFingerprints()
 		}
 	}
 
-	// The raw strings differ but the per-namespace maps agree — duplicate
+	// The raw strings differ but the per-namespace maps agree -- duplicate
 	// namespaces or a truncated oversized list. Never warn with empty details.
 	if ( issues.empty() )
 	{
@@ -181,7 +181,7 @@ static void compareFingerprints()
 			+ ", yours " + hashString(local) + "] (duplicate namespaces or oversized mod list)");
 	}
 
-	SAM_WARN(MOD, "S.A.M mod MISMATCH with host — host hash " + hashString(s_hostFingerprint)
+	SAM_WARN(MOD, "S.A.M mod MISMATCH with host -- host hash " + hashString(s_hostFingerprint)
 		+ " (" + std::to_string(hostMods.size()) + " mod(s)), local hash " + hashString(local)
 		+ " (" + std::to_string(localMods.size()) + " mod(s)), " + std::to_string(issues.size())
 		+ " issue(s):");
@@ -260,7 +260,7 @@ void SAMSync::sendFingerprint(int player, bool solicited)
 	if ( numchunks > MAX_CHUNKS )
 	{
 		SAM_WARN(MOD, "Fingerprint too long (" + std::to_string(fp.size()) + " chars, "
-			+ std::to_string(numMods) + " mods) — truncating to " + std::to_string(MAX_CHUNKS)
+			+ std::to_string(numMods) + " mods) -- truncating to " + std::to_string(MAX_CHUNKS)
 			+ " chunks. Clients will report a mismatch.");
 		fp.resize(MAX_CHUNKS * CHUNK_SIZE);
 		numchunks = MAX_CHUNKS;
@@ -329,7 +329,7 @@ bool SAMSync::receiveFingerprint(const char* data, int len)
 		s_expectedChunks = 0;
 		if ( s_haveHostFingerprint && s_hostFingerprint.empty() )
 		{
-			return false; // duplicate transmission, nothing new — don't re-fire the prompt
+			return false; // duplicate transmission, nothing new -- don't re-fire the prompt
 		}
 		s_hostFingerprint.clear();
 		s_haveHostFingerprint = true;
@@ -345,7 +345,7 @@ bool SAMSync::receiveFingerprint(const char* data, int len)
 		return false;
 	}
 
-	// A different chunk count means a NEW transmission — drop stale partials.
+	// A different chunk count means a NEW transmission -- drop stale partials.
 	// Deliberately NOT keyed on sequence==1: Barony safe packets are reliable
 	// but UNORDERED, so chunk 1 can legitimately arrive after later chunks of
 	// the same transmission (resetting there would wedge reassembly forever,
@@ -370,7 +370,7 @@ bool SAMSync::receiveFingerprint(const char* data, int len)
 		return false; // waiting for more chunks
 	}
 
-	// all chunks in — reassemble strictly in order; the range guard + count
+	// all chunks in -- reassemble strictly in order; the range guard + count
 	// reset above ensure keys are exactly [1..numchunks], but never fabricate
 	// an empty chunk if that invariant is somehow violated
 	std::string assembled;
@@ -379,7 +379,7 @@ bool SAMSync::receiveFingerprint(const char* data, int len)
 		auto it = s_chunks.find(i);
 		if ( it == s_chunks.end() )
 		{
-			return false; // missing chunk — keep waiting
+			return false; // missing chunk -- keep waiting
 		}
 		assembled += it->second;
 	}
@@ -388,8 +388,8 @@ bool SAMSync::receiveFingerprint(const char* data, int len)
 
 	if ( s_haveHostFingerprint && assembled == s_hostFingerprint )
 	{
-		SAM_DEBUG(MOD, "Duplicate fingerprint transmission (unchanged) — ignoring.");
-		return false; // nothing new — don't re-fire the prompt
+		SAM_DEBUG(MOD, "Duplicate fingerprint transmission (unchanged) -- ignoring.");
+		return false; // nothing new -- don't re-fire the prompt
 	}
 
 	s_hostFingerprint = assembled;
@@ -401,7 +401,7 @@ bool SAMSync::receiveFingerprint(const char* data, int len)
 	static const int MAX_FP_PROMPTS = 8;
 	if ( s_seenFingerprints.count(assembled) || s_fpPromptCount >= MAX_FP_PROMPTS )
 	{
-		SAM_DEBUG(MOD, "Fingerprint already seen or prompt cap reached — not re-firing.");
+		SAM_DEBUG(MOD, "Fingerprint already seen or prompt cap reached -- not re-firing.");
 		return false;
 	}
 	s_seenFingerprints[assembled] = true;

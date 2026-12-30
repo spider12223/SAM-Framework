@@ -1,0 +1,22 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "tilestest",
+  "name": "Tiles Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.19.0",
+  "description": "A mod's own walls, floors and sky. Run: tools/run_mod_test.sh TilesTest,TilesTestJS --floor 1 --probe tiles",
+  "tiles": [
+    { "id": "tilestest:wall", "file": "tiles/wall.png" },
+    { "id": "tilestest:floor", "file": "tiles/big_floor.png" },
+    { "id": "tilestest:pool", "frames": ["tiles/pool_a.png", "tiles/pool_b.png", "tiles/pool_c.png"], "liquid": "water" },
+    { "id": "tilestest:red", "file": "tiles/not_lava.png", "liquid": "none" },
+    { "id": "tilestest:hot", "file": "tiles/not_lava.png" },
+    { "id": "tilestest:missing", "file": "tiles/no_such_file.png" },
+    { "id": "other:stolen", "file": "tiles/wall.png" }
+  ],
+  "paint_maps": {
+    "tiletest": { "GrayBrick": "tilestest:wall", "dirt": "tilestest:floor", "water1": "tilestest:pool" },
+    "mine": { "CobblestoneMineWall": "tilestest:wall", "Nonsense": "tilestest:wall" }
+  }
+}

@@ -10,6 +10,7 @@
 #define NOMINMAX
 #endif
 
+#include "sam_carry.hpp"
 #include "sam_mp_inventory.hpp"
 #include "sam_net.hpp"
 #include "sam_logger.hpp"
@@ -49,6 +50,7 @@ namespace
 	constexpr std::uint8_t REPORT_VERSION = 1;
 	constexpr std::uint8_t NOT_WORN = 0xFF;
 	constexpr int NUM_SLOTS = 10;
+	constexpr std::uint8_t EXTRA_RING = 10;     // in the "worn" byte: a ring beside the one in the ring slot (sam_carry)
 	constexpr std::size_t MAX_ITEMS = 4096;     // a report bigger than any real backpack is refused
 	constexpr std::size_t MAX_SPELLS = 1024;
 	constexpr Uint32 REPORT_INTERVAL = 10;      // ticks between "did anything change?" checks (5 a second)
@@ -70,8 +72,8 @@ namespace
 		constexpr std::uint16_t All = 0x7F;
 		// The fields an unchanged item is allowed to be identified BY on the host. Appearance
 		// is the one that tells two identical items apart: a generated item takes a random
-		// appearance (maps.cpp:7759) and carries it to every machine, and the host's copy of a
-		// worn item gets it from the equip packet (items.cpp:8073-8100). Identified likewise
+		// appearance (maps.cpp) and carries it to every machine, and the host's copy of a
+		// worn item gets it from the equip packet (items.cpp). Identified likewise
 		// only ever changes on the owner's machine, which echoes it with EQUA.
 		//
 		// Status, beatitude and count are deliberately NOT here even though the equip packets
@@ -84,7 +86,7 @@ namespace
 	}
 
 	// Proxy uids live far above anything the host's item counter reaches (it starts at 1 and
-	// counts up by one per item, items.cpp:222, and is never reset: a very long session makes
+	// counts up by one per item, items.cpp, and is never reset: a very long session makes
 	// a few hundred thousand items), so a proxy is never mistaken for one of the host's own
 	// items; resolveItem and the router also let a real local item win, whatever its uid. The
 	// range stays below 2^31 so a script that squeezes a uid through a signed 32-bit integer
@@ -139,6 +141,7 @@ namespace
 		Uint32 askedTick = 0;                  // when this host last asked that machine to report
 		list_t items{ nullptr, nullptr };      // real Items; engine code never sees this list
 		Item* worn[NUM_SLOTS] = {};            // pointers into `items`, as the owner reported
+		std::vector<Item*> rings;              // the same: the extra rings
 		std::vector<int> spells;               // THIS host's id for each, -1 for one it has no such spell for
 		std::vector<std::string> spellNames;   // the names the owner's machine reported, same order
 	};
@@ -188,6 +191,7 @@ namespace
 		m.items.first = nullptr;
 		m.items.last = nullptr;
 		for ( int k = 0; k < NUM_SLOTS; ++k ) { m.worn[k] = nullptr; }
+		m.rings.clear();
 		m.spells.clear();
 		m.spellNames.clear();
 		m.haveItems = false;
@@ -262,7 +266,7 @@ namespace
 			items.u8(it->identified ? 1 : 0);
 			items.u32((std::uint32_t)it->x);
 			items.u32((std::uint32_t)it->y);
-			items.u8(worn >= 0 ? (std::uint8_t)worn : NOT_WORN);
+			items.u8(worn >= 0 ? (std::uint8_t)worn : SAMCarry::isExtraRing(it, player) ? EXTRA_RING : NOT_WORN);
 			items.u32(it->ownerUid);
 			items.u8(it->isDroppable ? 1 : 0);
 			++n;
@@ -313,6 +317,7 @@ namespace
 		m.items.first = nullptr;
 		m.items.last = nullptr;
 		for ( int k = 0; k < NUM_SLOTS; ++k ) { m.worn[k] = nullptr; }
+		m.rings.clear();
 
 		std::map<std::uint32_t, std::uint32_t> kept;   // owner uid -> proxy, for this report
 		for ( const ReportedItem& ri : reported )
@@ -356,6 +361,7 @@ namespace
 			it->ownerUid = ri.ownerUid;
 			it->isDroppable = ri.droppable;
 			if ( ri.worn < NUM_SLOTS && !m.worn[ri.worn] ) { m.worn[ri.worn] = it; }
+			if ( ri.worn == EXTRA_RING ) { m.rings.push_back(it); }
 		}
 
 		// Items that left the backpack take their proxies with them.
@@ -602,22 +608,22 @@ namespace
 	// The owner changed an item its player is WEARING, because the host carried a script's
 	// call there. The engine's copy of that item on the host (stats[p]'s slot, which combat,
 	// AC and stat bonuses read, and which a thief copies isDroppable from when it steals worn
-	// armour, entity.cpp:15044) has to match. The vanilla client->host echoes cannot do it
+	// armour, entity.cpp) has to match. The vanilla client->host echoes cannot do it
 	// safely, which is why this is a S.A.M op rather than one of them:
-	//   * BEAT (net.cpp:9505) and REPA (9391) have no amulet or ring slot, and REPA does not
+	//   * BEAT (net.cpp) and REPA have no amulet or ring slot, and REPA does not
 	//     even check the item type;
 	//   * EQUA (8965) only applies when every other field already matches, and never
 	//     carries status or count;
-	//   * EQUI/EQUS/EQUM with a new count is how vanilla updates a count (items.cpp:4360),
+	//   * EQUI/EQUS/EQUM with a new count is how vanilla updates a count (items.cpp),
 	//     but when the host's copy already has that count, equipItem takes it as a second
-	//     equip of the same item and UNEQUIPS it on the host (items.cpp:2646-2762).
+	//     equip of the same item and UNEQUIPS it on the host (items.cpp).
 	// This one sets the fields outright, after checking the host's copy is still that item.
 	// Only a S.A.M client sends it, and only when a S.A.M host carried a call to it.
 	//
 	// IDENTITY. The frame says which fields the write changed. The host writes those, and for
 	// the identifying fields the write did NOT change (WornBit::Identity) it requires its own
 	// copy to agree before it writes anything -- the same rule EQUA follows
-	// (net.cpp:9069-9084) and for the same reason: matching on the item TYPE alone let an
+	// (net.cpp) and for the same reason: matching on the item TYPE alone let an
 	// identical twin take the write when the player swapped gear in the window between the
 	// write and the frame arriving (the two travel on different channels, and Barony's
 	// reliable packets are unordered). Two items with the same type AND the same appearance
@@ -1041,6 +1047,8 @@ Item* resolveItem(long long uid, Use use, const char* fn, int* holder)
 	return nullptr;
 }
 
+const std::vector<Item*>& extraRings(int player) { return s_mirror[player].rings; }
+
 bool isEquipped(int player, const Item* item)
 {
 	if ( !item || !validPlayer(player) ) { return false; }
@@ -1048,9 +1056,9 @@ bool isEquipped(int player, const Item* item)
 	{
 		const Mirror& m = s_mirror[player];
 		for ( int k = 0; k < NUM_SLOTS; ++k ) { if ( m.worn[k] == item ) { return true; } }
-		return false;
+		return SAMCarry::isExtraRing(item, player);
 	}
-	return wornSlotOf(player, item) >= 0;
+	return wornSlotOf(player, item) >= 0 || SAMCarry::isExtraRing(item, player);
 }
 
 void afterOwnerWrite(const Item* item)
@@ -1160,9 +1168,9 @@ bool deliverItem(int player, Item* item, const char* fn)
 	}
 	if ( isMirrorable(player) )
 	{
-		// The engine's own remote pickup (items.cpp:4253-4268): it stamps the owner, sends the
+		// The engine's own remote pickup (items.cpp): it stamps the owner, sends the
 		// vanilla ITEM packet to that player's machine, whose handler picks it up there
-		// (net.cpp:4993), and hands `item` straight back without keeping anything on the host.
+		// (net.cpp), and hands `item` straight back without keeping anything on the host.
 		// A stock client takes ITEM too; a mod item it has no slot for arrives as a rock.
 		itemPickup(player, item);
 		free(item);

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "quickwins",
+  "name": "Quick Wins Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.6.0",
+  "description": "Self-verifying test for the quick-wins batch: spell icons (log lines), spell school and learn_requirements (log lines), a weapon's on-hit tooltip line (log lines) a race's recruits list (friendship) and a race's icon path (log lines). Run: tools/run_mod_test.sh QuickWinsTest --race quickwins:ratkin --class rogue --keep-log <file>, then bash QuickWinsTest/check_log.sh <file>. Run it twice: --race quickwins:ratkin and --race quickwins:skelkin (a skeleton body, where only the recruits list lets you recruit a rat).",
+  "effects": [
+    "effects/chill.json"
+  ],
+  "spells": [
+    "spells/icon_good.json",
+    "spells/icon_missing.json",
+    "spells/icon_prefixed.json",
+    "spells/icon_escape.json",
+    "spells/school_myst.json",
+    "spells/school_thaum.json",
+    "spells/school_typo.json",
+    "spells/req_typo.json",
+    "spells/gated.json",
+    "spells/open.json"
+  ],
+  "items": [
+    "items/blade_chance.json",
+    "items/blade_always.json",
+    "items/blade_never.json",
+    "items/blade_plain.json",
+    "items/book_gated.json",
+    "items/book_open.json"
+  ],
+  "races": [
+    "races/ratkin.json",
+    "races/skelkin.json",
+    "races/icon_good.json",
+    "races/icon_missing.json",
+    "races/icon_escape.json"
+  ]
+}

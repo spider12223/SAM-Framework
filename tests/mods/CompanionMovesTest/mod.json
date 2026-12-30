@@ -1,0 +1,8 @@
+{
+  "namespace": "companionmoves",
+  "name": "Companion Moves Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.19.0",
+  "description": "Unattended: every kind that may parry leaves the pose again, a held shield stays down once it is gone, and a broken gadget is not thrown."
+}

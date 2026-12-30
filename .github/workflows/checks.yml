@@ -1,0 +1,44 @@
+# What can be checked without the game, on every push and pull request. The tests that play the game
+# (tests/README.md) need an installed Barony, so they run on a developer's PC before every release.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-and-mod-builder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+      - name: Lua 5.4, so that the block builder's scripts are really run
+        run: |
+          sudo apt-get update && sudo apt-get install -y lua5.4
+          echo "SAM_LUA=$(command -v lua5.4)" >> "$GITHUB_ENV"
+      - name: The docs match the code
+        run: node tools/gen_api_docs.mjs --check && node tools/gen_schema_docs.mjs --check
+      - name: A function that promises an answer gives one
+        run: python3 tests/tools/returns.py
+      - name: The version is the same everywhere
+        run: python3 tools/check_versions.py
+      - name: The Mod Builder's tests
+        working-directory: gui
+        run: npm ci && npm test && npm run build
+
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python installer/backup_test.py
+      - run: python installer/layout_test.py

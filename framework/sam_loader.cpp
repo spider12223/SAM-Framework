@@ -22,6 +22,8 @@
 #include "sam_rooms.hpp"
 #include "sam_tiles.hpp"
 #include "sam_combat.hpp"
+#include "sam_view.hpp"
+#include "sam_world_images.hpp"
 #include "sam_camera.hpp"
 #include "sam_rules.hpp"     // prefab rooms injected into vanilla levelsets
 #ifndef EDITOR
@@ -33,18 +35,18 @@
 #include "sam_lobby.hpp"    // mod slot actions and lobby cards, cleared on (un)load
 #include "sam_mp_input.hpp" // claimed uses (sam_claim_use), cleared on (un)load
 #endif   // the framework's built-in Hunter's Workbench
-#include "sam_monster_patches.hpp" // v0.7.0 F5 monster stat overrides — both builds
+#include "sam_monster_patches.hpp" // v0.7.0 F5 monster stat overrides -- both builds
 #ifndef EDITOR
-#include "sam_sync.hpp"    // multiplayer sync — game build only (not in EDITOR_SOURCES)
-#include "sam_patcher.hpp" // layered data patches — game build only (needs PhysFS + outputdir)
-#include "sam_monsters.hpp"// custom monster overlay — game build only (needs PhysFS + outputdir)
+#include "sam_sync.hpp"    // multiplayer sync -- game build only (not in EDITOR_SOURCES)
+#include "sam_patcher.hpp" // layered data patches -- game build only (needs PhysFS + outputdir)
+#include "sam_monsters.hpp"// custom monster overlay -- game build only (needs PhysFS + outputdir)
 #include "sam_spells.hpp"
-#include "sam_models.hpp"  // custom .vox registry — dropped on unload (stale-index fix)
-#include "sam_bodies.hpp"  // custom creature body tags — game build only (GAME_SOURCES)
-#include "sam_backup.hpp"  // daily save backup — game build only (needs outputdir + fs)
-#include "sam_lua_runtime.hpp" // Lua behavior scripting — game build only
-#include "sam_js_runtime.hpp"  // JavaScript + TypeScript scripting — game build only
-#include "files.hpp"           // outputdir — TS cache / compiler location
+#include "sam_models.hpp"  // custom .vox registry -- dropped on unload (stale-index fix)
+#include "sam_bodies.hpp"  // custom creature body tags -- game build only (GAME_SOURCES)
+#include "sam_backup.hpp"  // daily save backup -- game build only (needs outputdir + fs)
+#include "sam_lua_runtime.hpp" // Lua behavior scripting -- game build only
+#include "sam_js_runtime.hpp"  // JavaScript + TypeScript scripting -- game build only
+#include "files.hpp"           // outputdir -- TS cache / compiler location
 #endif
 #include "sam_logger.hpp"
 
@@ -98,6 +100,8 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 	SAMRooms::clear(); // drop injected rooms -> vanilla room pools
 	SAMCombat::clear(); // drop species damage-resistance overrides -> vanilla damagetables
 	SAMCamera::clear(); // hand every camera back to the engine
+	SAMView::clear(); // and the flat view, big pixels, pointer and hidden HUD parts
+	SAMWorldImages::clear();
 	SAMRules::clear();  // drop stat modifiers, effect immunities and the XP curve
 	SAMSettings::clear(); // drop mod actions and mod settings; the player's keys stay in config.json and the values stay in each mod's file
 	SAMLobby::clear();    // give every lobby slot back and forget the slot actions; the mods re-register theirs
@@ -109,10 +113,10 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 #endif
 	SAMMonsterPatch::clear(); // v0.7.0 F5: drop any prior monster stat overrides
 #ifndef EDITOR
-	SAMSpells::clear(); // custom-spell registry — rebuild fresh each load
+	SAMSpells::clear(); // custom-spell registry -- rebuild fresh each load
 	SAMSync::clear(); // drop any stale fingerprint state from a previous lobby
 
-	// Fresh sandboxed Lua VM for this load cycle — drops any behavior scripts
+	// Fresh sandboxed Lua VM for this load cycle -- drops any behavior scripts
 	// registered on a previous Play, mirroring the class/item registry rebuild.
 	SAMLua::shutdown();
 	SAMLua::init();
@@ -136,7 +140,7 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 	std::error_code samTsEc;
 	std::filesystem::create_directories(tsCacheDir, samTsEc);
 
-	// Apply layered data patches now — after scanning manifests, before we
+	// Apply layered data patches now -- after scanning manifests, before we
 	// register classes/items, and (crucially) before Barony's initGameDatafiles
 	// re-reads the data files. The patcher writes merged copies to a private
 	// prepend-mounted overlay, so that re-read transparently picks them up.
@@ -206,7 +210,7 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 #endif
 
 #ifndef EDITOR
-		// Custom spells (Session 1: metadata registry only — no in-engine spell yet).
+		// Custom spells (Session 1: metadata registry only -- no in-engine spell yet).
 		SAMSpells::loadFromManifest(m);
 		SAMImages::loadFromManifest(m); // pictures the mod ships (validated here, not at draw time)
 
@@ -214,9 +218,9 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 		// on_event(event) and/or on_tick(event); once loaded it receives EVERY dispatched
 		// event (dispatch is global, not scoped to the content it shipped next to). We
 		// look in three places so item-only mods can carry logic too, not just classes:
-		//   1. next to each class JSON  — classes/<name>.{ts,js,lua}
-		//   2. next to each item  JSON  — items/<name>.{ts,js,lua}
-		//   3. a mod-level entry point  — <modroot>/main.{ts,js,lua}   (no JSON required)
+		//   1. next to each class JSON  -- classes/<name>.{ts,js,lua}
+		//   2. next to each item  JSON  -- items/<name>.{ts,js,lua}
+		//   3. a mod-level entry point  -- <modroot>/main.{ts,js,lua}   (no JSON required)
 		// Detection order per base is ts -> js -> lua; all that exist load. A .ts is
 		// transpiled to JS once (cached), then run through the same sandboxed QuickJS.
 		auto samExists = [](const std::string& p) { std::ifstream f(p.c_str()); return f.good(); };
@@ -302,7 +306,7 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 			samScriptBaseId(raceRel, scriptBase, scriptId);
 			loadCompanionScripts(scriptBase, scriptId, "race");
 		}
-		// Mod-level entry point: <modroot>/main.{ts,js,lua} — for mods that want one
+		// Mod-level entry point: <modroot>/main.{ts,js,lua} -- for mods that want one
 		// behavior file regardless of how many classes/items they ship (or none).
 		loadCompanionScripts("main", m.ns + ":main", "mod");
 #endif
@@ -315,9 +319,10 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 	// this is the first point at which a cross-mod "ns:spell" reference is guaranteed present.
 	SAMItems::resolveSpellAttributes();
 	// Same moment, same reason: an item's on_hit_effect may name an effect a later mod declares.
-	SAMItems::resolveOnHitEffects();
+	SAMItems::resolveEffects();
+	SAMMonsters::checkItems();
 
-	// All scripts loaded — free the ~9MB TypeScript compiler + its runtime so it
+	// All scripts loaded -- free the ~9MB TypeScript compiler + its runtime so it
 	// is not resident during gameplay (lazily recreated if a later load needs it).
 	SAMJs::releaseTranspiler();
 #endif
@@ -347,19 +352,19 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 		SAMLogger::logLoadSummary(st);
 
 #ifndef EDITOR
-		// Mods are active — take a once-per-day snapshot of the player's saves
+		// Mods are active -- take a once-per-day snapshot of the player's saves
 		// before the session, so a broken mod can't cost them progress. The mod
 		// fingerprint tags the backup; failure is logged, never blocks loading.
 		SAMBackup::backupIfNeeded(SAMSync::generateFingerprint());
 #endif
 	}
 	// Classes and items are registered above. Plugin (.dll) loading is not
-	// implemented yet — the plugin count is the declared count from each mod.json.
+	// implemented yet -- the plugin count is the declared count from each mod.json.
 }
 
 void SAMLoader::unload()
 {
-	SAM_INFO("CORE", "S.A.M unloading — clearing mod + class + item + sync registries and patch/monster overlays.");
+	SAM_INFO("CORE", "S.A.M unloading -- clearing mod + class + item + sync registries and patch/monster overlays.");
 	SAMWorkshop::clear();
 	SAMClasses::clear();       // also reverts sam_patch_class + class passives (F5)
 	SAMItems::clear();         // also reverts sam_patch_item overrides (F5)
@@ -372,6 +377,8 @@ void SAMLoader::unload()
 	SAMWorkbench::clear();     // drop the built-in bench registration
 	SAMCombat::clear();        // drop species damage-resistance overrides
 	SAMCamera::clear();        // hand every camera back to the engine
+	SAMView::clear();          // and the flat view, big pixels, pointer and hidden HUD parts
+	SAMWorldImages::clear();   // the mods' pictures in the world
 	SAMRules::clear();         // drop stat modifiers, effect immunities and the XP curve
 	SAMSettings::clear();      // drop mod actions and mod settings (files and config.json untouched)
 	SAMLobby::clear();         // give every lobby slot back and forget the slot actions

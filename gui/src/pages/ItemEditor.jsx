@@ -1,5 +1,5 @@
 /*
- * Item Editor — mirrors the S.A.M design reference (see ClassEditor):
+ * Item Editor -- mirrors the S.A.M design reference (see ClassEditor):
  * identified/unidentified name up top; CLASSIFICATION / PROPERTIES /
  * APPEARANCE / ATTRIBUTES panels; SAVE ITEM at the bottom with a live JSON
  * preview. Category + slot lists come from the schemas at runtime.
@@ -11,6 +11,10 @@ import { itemsForSlot } from '@/data/equipment.js';
 /* Melee only. A bow-like weapon is declared with the "ranged" trait instead, and a throwable
  * with category THROWN, which already works. */
 const WEAPON_SKILLS = ['sword', 'axe', 'mace', 'polearm'];
+// "attack_like": the game's weapons whose moves a mod's weapon can have.
+const SHOOTS_LIKE = ['SLING', 'SHORTBOW', 'LONGBOW', 'COMPOUND_BOW', 'CROSSBOW', 'HEAVY_CROSSBOW'];
+const SWINGS_LIKE = ['IRON_SPEAR', 'STEEL_HALBERD', 'RAPIER', 'CLAYMORE_SWORD', 'STEEL_FLAIL', 'TOOL_WHIP'];
+const weaponLabel = (k) => k.replace(/^TOOL_/, '').split('_').map((w) => w[0] + w.slice(1).toLowerCase()).join(' ');
 // The slots "worn_like" works in, and the paperdoll slot whose vanilla items it may name.
 const WORN_SLOTS = {
   EQUIPPABLE_IN_SLOT_HELM: 'helmet',
@@ -49,6 +53,7 @@ import {
   ErrorList, SavedNote, BalanceHints, Gem,
 } from '@/components/ui.jsx';
 import { itemIconUrl, CATEGORY_ICON_FILE } from '@/data/fallbackIcons.js';
+import { WornPowers, wornOrNothing } from '@/components/WornPowers.jsx';
 import { SoundMapEditor, soundMapToRows, rowsToSoundMap } from '@/components/AudioParts.jsx';
 
 function slugify(name) {
@@ -77,7 +82,8 @@ export default function ItemEditor() {
   const [description, setDescription] = useState(editDef?.description ?? '');
   const [category, setCategory] = useState(editDef?.category ?? CATEGORIES[0]);
   const [slot, setSlot] = useState(editDef?.slot ?? 'NO_EQUIP');
-  const [weaponSkill, setWeaponSkill] = useState(editDef?.weapon_skill ?? 'sword');
+  const [weaponSkill, setWeaponSkill] = useState(editDef?.weapon_skill ?? (editDef?.attack_like ? '' : 'sword'));
+  const [attackLike, setAttackLike] = useState(editDef?.attack_like ?? '');
   const [traits, setTraits] = useState(editDef?.traits ?? []);
   const [weight, setWeight] = useState(editDef?.weight ?? 0);
   const [goldValue, setGoldValue] = useState(editDef?.gold_value ?? 0);
@@ -94,6 +100,7 @@ export default function ItemEditor() {
   const [onHitChance, setOnHitChance] = useState(
     editDef?.on_hit_chance != null ? Math.round(editDef.on_hit_chance * 10000) / 100 : '');
   const [onHitDuration, setOnHitDuration] = useState(editDef?.on_hit_duration ?? '');
+  const [worn, setWorn] = useState(editDef?.while_worn ?? {});
   const [icon, setIcon] = useState(editDef?.icon ?? '');
   const [attribs, setAttribs] = useState(() =>
     Object.entries(editDef?.attributes ?? {}).map(([key, value]) => ({ key, value }))
@@ -142,12 +149,14 @@ export default function ItemEditor() {
     };
     // Only meaningful for a wielded weapon. Without it the engine gives a custom weapon no
     // skill at all: no skill increase from use, no damage variance, no durability scaling.
-    if (slot === 'EQUIPPABLE_IN_SLOT_WEAPON') def.weapon_skill = weaponSkill;
+    if (slot === 'EQUIPPABLE_IN_SLOT_WEAPON' && weaponSkill) def.weapon_skill = weaponSkill;
+    if (slot === 'EQUIPPABLE_IN_SLOT_WEAPON' && attackLike) def.attack_like = attackLike;
     if (slot === 'EQUIPPABLE_IN_SLOT_WEAPON' && onHitEffect.trim()) {
       def.on_hit_effect = onHitEffect.trim();
       if (onHitChance !== '' && onHitChance != null) def.on_hit_chance = Math.min(100, Math.max(0, Number(onHitChance))) / 100;
       if (onHitDuration !== '' && onHitDuration != null && Number(onHitDuration) > 0) def.on_hit_duration = Number(onHitDuration);
     }
+    if (slot !== 'NO_EQUIP' && wornOrNothing(worn)) def.while_worn = wornOrNothing(worn);
     if (traits.length) def.traits = traits;
     if (nameUnid.trim()) def.name_unidentified = nameUnid.trim();
     if (description.trim()) def.description = description.trim();
@@ -185,8 +194,8 @@ export default function ItemEditor() {
 
   const def = useMemo(buildDef,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [nameId, nameUnid, description, category, slot, weaponSkill, traits, weight, goldValue, level, stackable,
-      magicLevel, model, modelFp, modelFromItem, wornLike, onHitEffect, onHitChance, onHitDuration, icon, attribs, soundRows, namespace]);
+    [nameId, nameUnid, description, category, slot, weaponSkill, attackLike, traits, weight, goldValue, level, stackable,
+      magicLevel, model, modelFp, modelFromItem, wornLike, onHitEffect, onHitChance, onHitDuration, worn, icon, attribs, soundRows, namespace]);
   const customEffectIds = useMemo(() => effects.map((e) => e.id), [effects]);
   const onHitNote = describeOnHitEffect(checkOnHitEffect(onHitEffect, customEffectIds));
   const ownSoundIds = useMemo(() => sounds.filter((s) => s.id).map((s) => s.id), [sounds]);
@@ -209,7 +218,7 @@ export default function ItemEditor() {
           <TextInput
             value={nameId}
             onChange={setNameId}
-            placeholder="Item name — e.g. Shadowblade"
+            placeholder="Item name, for example Shadowblade"
             style={{ fontSize: '1.5rem', padding: '0.7rem 1rem' }}
             aria-label="Identified item name"
           />
@@ -262,7 +271,7 @@ export default function ItemEditor() {
                     />
                     <span>
                       <span className="sam-mono">{key}</span>
-                      <span style={{ color: 'var(--color-ink-dim)' }}> — {blurb}</span>
+                      <span style={{ color: 'var(--color-ink-dim)' }}> - {blurb}</span>
                     </span>
                   </label>
                 ))}
@@ -270,13 +279,28 @@ export default function ItemEditor() {
             </Field>
             {slot === 'EQUIPPABLE_IN_SLOT_WEAPON' && (
               <Field
+                label="Attacks like"
+                hint="The game's weapon whose moves this one has: drawing a bow, a rapier's thrust, a whip's crack. A bow or whip trains Ranged."
+              >
+                <Select
+                  value={attackLike}
+                  onChange={(v) => { setAttackLike(v); setWeaponSkill(v ? '' : 'sword'); }}
+                  options={[{ value: '', label: 'A plain weapon' }, ...[...SHOOTS_LIKE, ...SWINGS_LIKE].map((k) => ({ value: k, label: weaponLabel(k) }))]}
+                />
+              </Field>
+            )}
+            {slot === 'EQUIPPABLE_IN_SLOT_WEAPON' && !SHOOTS_LIKE.includes(attackLike) && (
+              <Field
                 label="Weapon skill"
                 hint="Which skill this trains and scales off. Without it the game treats a custom weapon as having no skill at all: using it raises nothing, and the tooltip claims Sword whatever it is. For a throwable, set Category to THROWN instead."
               >
                 <Select
                   value={weaponSkill}
                   onChange={setWeaponSkill}
-                  options={WEAPON_SKILLS.map((k) => ({ value: k, label: k[0].toUpperCase() + k.slice(1) }))}
+                  options={[
+                    ...(attackLike ? [{ value: '', label: `The same as a ${weaponLabel(attackLike).toLowerCase()}` }] : []),
+                    ...WEAPON_SKILLS.map((k) => ({ value: k, label: k[0].toUpperCase() + k.slice(1) })),
+                  ]}
                 />
               </Field>
             )}
@@ -329,7 +353,7 @@ export default function ItemEditor() {
             </Field>
             <Field
               label="Dungeon level"
-              hint="Which depth this can start appearing at in chests, shops, floor loot and monster inventories. Set -1 to keep it out of random generation entirely — right for quest items and class starting gear."
+              hint="Which depth this can start appearing at in chests, shops, floor loot and monster inventories. Set -1 to keep it out of random generation entirely: right for quest items and class starting gear."
             >
               <NumberInput value={level} min={-1} onChange={setLevel} />
             </Field>
@@ -338,7 +362,7 @@ export default function ItemEditor() {
             </Field>
           </div>
           <div className="sam-divider" />
-          <Field label="Description" hint="Hover tooltip text — one line per row">
+          <Field label="Description" hint="Hover tooltip text: one line per row">
             <textarea
               className="sam-input"
               rows={2}
@@ -361,12 +385,12 @@ export default function ItemEditor() {
         <Panel title="Appearance">
           <div className="mb-3 text-xs" style={{ color: 'var(--color-emerald-text)' }}>
             <Gem kind="emerald" /> Ship your OWN <span className="sam-mono">.vox</span> model, borrow a vanilla one, or set a custom
-            2D icon — all load in-game (custom models: v1.3.3+).
+            2D icon: all load in-game (custom models: v1.3.3+).
           </div>
           <div className="space-y-3">
             <Field
-              label="Custom 3D Model — your own .vox"
-              hint="A mod-relative path to a .vox you bundle, e.g. models/mymod/blade.vox. Loaded at runtime as the item's world + inventory model (wins over the vanilla model below). Must be Barony SLAB .vox format — MagicaVoxel exports are rejected, so export/convert to slab."
+              label="Custom 3D Model: your own .vox"
+              hint="A mod-relative path to a .vox you bundle, e.g. models/mymod/blade.vox. Loaded at runtime as the item's world + inventory model (wins over the vanilla model below). Must be Barony SLAB .vox format: MagicaVoxel exports are rejected, so export/convert to slab."
             >
               <TextInput value={model} onChange={setModel} placeholder="models/mymod/blade.vox" />
             </Field>
@@ -411,7 +435,7 @@ export default function ItemEditor() {
                 )}
               </Field>
             )}
-            <Field label="Inventory Icon (2D)" hint="Path to a PNG in your mod folder (e.g. items/shadowblade.png). Separate from the 3D model — this is the flat hotbar/inventory icon.">
+            <Field label="Inventory Icon (2D)" hint="Path to a PNG in your mod folder (e.g. items/shadowblade.png). Separate from the 3D model: this is the flat hotbar/inventory icon.">
               <TextInput value={icon} onChange={setIcon} placeholder="items/shadowblade.png" />
             </Field>
           </div>
@@ -426,7 +450,7 @@ export default function ItemEditor() {
             such as <span className="sam-mono">{namespace}:frostbolt</span>. The game reads a few other keys on its own items
             (for example <span className="sam-mono">UNSELLABLE</span>), which S.A.M has not tested on a mod item; a key the game
             never reads does nothing. Careful: a stat key like <span className="sam-mono">CHR</span> on armor or a ring is
-            printed in the tooltip as a stat line but gives no bonus; use a script for that.
+            printed in the tooltip as a stat line but gives no bonus; "While worn" is for that.
           </div>
           <div className="flex flex-wrap gap-2 mb-3 min-h-8">
             {attribs.length === 0 && (
@@ -484,6 +508,8 @@ export default function ItemEditor() {
           </div>
         </Panel>
 
+        {slot !== 'NO_EQUIP' && <WornPowers value={worn} onChange={setWorn} effectIds={customEffectIds} />}
+
         <Panel title="Sounds" className="lg:col-span-2">
           <SoundMapEditor
             rows={soundRows}
@@ -500,7 +526,7 @@ export default function ItemEditor() {
       <div className="flex items-center justify-end gap-3">
         {savedAs && (
           <SavedNote>
-            Saved <span className="sam-mono">{savedAs}</span> to this session's mod — see Mod Builder.
+            Saved <span className="sam-mono">{savedAs}</span> to this session's mod: see Mod Builder.
           </SavedNote>
         )}
         <GoldButton tone="red" onClick={save} disabled={!nameId.trim()}>

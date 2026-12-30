@@ -16,7 +16,7 @@
 	  - GenericGUIMenu::tinkeringGetCraftingCost          (scrap cost)
 	  - GenericGUIMenu::tinkeringPlayerHasSkillLVLToCraft (skill requirement)
 
-	IMPORTANT — LAZY ITEM RESOLUTION. A recipe stores its `item` as the raw STRING and
+	IMPORTANT -- LAZY ITEM RESOLUTION. A recipe stores its `item` as the raw STRING and
 	only resolves it to a runtime ItemType when the craftable list is built (i.e. when
 	the kit is opened). Resolving at manifest-load time would return -1 for any recipe
 	pointing at an item registered by a mod later in the same load loop.
@@ -102,7 +102,7 @@ namespace SAMRecipes
 
 	// Resolve the add-recipe at index 0..count()-1 into a concrete craftable entry.
 	// Returns false if its item cannot be resolved (unknown vanilla name, or a custom
-	// id whose mod is not loaded) — the caller should skip it. `status` is a Status
+	// id whose mod is not loaded) -- the caller should skip it. `status` is a Status
 	// enum value. `hasSlot` is true when the mod pinned an explicit grid cell.
 	bool entryAtIndex(int index, int& itemType, int& status, int& slotX, int& slotY, bool& hasSlot);
 

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "emotetest:purrkin",
+  "name": "Purrkin",
+  "host_body": "human",
+  "description": "A human body that purrs or hisses when its player presses Use on nothing.",
+  "emote_sounds": [
+    "purr",
+    "hiss"
+  ]
+}

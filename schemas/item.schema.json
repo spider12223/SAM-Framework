@@ -72,7 +72,7 @@
     },
     "weapon_skill": {
       "type": "string",
-      "description": "Which weapon skill this trains and scales off. Barony works a weapon's skill out from a hardcoded list of vanilla item types, so a custom weapon matches none of them and gets no skill at all: no skill increase from using it, no damage variance, no durability scaling, and the tooltip claims Sword. Set this and it behaves as the weapon it is. Melee only: for a bow-like weapon use the \"ranged\" trait instead (it fires like a crossbow and trains Ranged, going by the code), and for a throwable set category THROWN, which trains Ranged and already works. Only meaningful on an equippable weapon; defaults to sword.",
+      "description": "Which weapon skill this trains and scales off. Barony works a weapon's skill out from a hardcoded list of vanilla item types, so a custom weapon matches none of them and gets no skill at all: no skill increase from using it, no damage variance, no durability scaling, and the tooltip claims Sword. Set this and it behaves as the weapon it is. Melee only: for a bow-like weapon use \"attack_like\" instead, or the plain \"ranged\" trait (it fires like a crossbow and trains Ranged, going by the code), and for a throwable set category THROWN, which trains Ranged and already works. Only meaningful on an equippable weapon; defaults to sword.",
       "enum": [
         "sword",
         "axe",
@@ -80,6 +80,24 @@
         "polearm"
       ],
       "default": "sword"
+    },
+    "attack_like": {
+      "type": "string",
+      "enum": [
+        "SLING",
+        "SHORTBOW",
+        "LONGBOW",
+        "COMPOUND_BOW",
+        "CROSSBOW",
+        "HEAVY_CROSSBOW",
+        "IRON_SPEAR",
+        "STEEL_HALBERD",
+        "RAPIER",
+        "CLAYMORE_SWORD",
+        "STEEL_FLAIL",
+        "TOOL_WHIP"
+      ],
+      "description": "The weapon this one fights like, for a weapon in the weapon hand (new in 3.20.0): the bow that has to be pulled back, the rapier's thrust and parry, the claymore's heavy swing, the flail's spin, the whip's crack and reach, the spear's stab. Players, allies and monsters who hold it all use the move, and the item's box lists what the move does. It brings its skill with it: a bow or a whip trains Ranged. Give weapon_skill as well to change that, except on a bow. Without attack_like a weapon swings like a plain sword."
     },
     "sounds": {
       "type": "object",
@@ -225,6 +243,99 @@
       "minimum": 0,
       "description": "How long on_hit_effect lasts, in ticks (50 to a second). 0 or left out uses the effect's own duration_ticks, otherwise 250 (5 seconds)."
     },
+    "while_worn": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the item gives whoever wears or holds it, player or monster, for as long as it is on, with no script (new in 3.20.0). Two worn at once count twice. It works whether the item is blessed or cursed, stops while a player is turned into a creature, and the item's box in the game lists it.",
+      "properties": {
+        "stats": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Added while it is worn, except SPEED, which multiplies walking speed (1.1 is 10% faster).",
+          "properties": {
+            "STR": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "DEX": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "CON": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "INT": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "PER": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "CHR": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "AC": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "ATTACK": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "MAXHP": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "MAXMP": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "VISION": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "SNEAK_VISION": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "SPEED": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 3
+            }
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Status effects the wearer has while it is on: vanilla names such as \"LEVITATING\", or your own by their exact id (\"mymod:glow\"). One the wearer already has for longer, from a potion for example, is left alone."
+        },
+        "immune": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Status effects that cannot take hold of the wearer, by the same names. One they already have stays until it runs out."
+        }
+      }
+    },
     "stackable": {
       "type": "boolean",
       "default": false,
@@ -239,6 +350,10 @@
       "additionalProperties": false,
       "description": "A different world model depending on the item's state. Checked most specific first: broken, then cursed, then blessed, then unidentified. Any state you leave out uses the ordinary model.",
       "properties": {
+        "attack": {
+          "type": "string",
+          "description": "The look in the middle of an attack, for an item with attack_like (new in 3.20.0): the bow pulled back, the crossbow that has just been shot, the whip cracking. It wins over the other states."
+        },
         "broken": {
           "type": "string"
         },
@@ -258,6 +373,10 @@
       "additionalProperties": false,
       "description": "The same, for the first-person model you see while holding it.",
       "properties": {
+        "attack": {
+          "type": "string",
+          "description": "The same for an attack: see model_states."
+        },
         "broken": {
           "type": "string"
         },

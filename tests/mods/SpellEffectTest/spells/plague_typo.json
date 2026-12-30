@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "spelleffecttest:plague_typo",
+  "name": "Plague Typo",
+  "mana_cost": 1,
+  "payload": "force",
+  "damage_max": 1,
+  "on_hit_effect": "plague"
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "visiontest",
+  "name": "Vision Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.1.0",
+  "description": "Self-verifying test for a race's vision / sneak_vision and the VISION / SNEAK_VISION stat modifiers. Run unattended: tools/run_mod_test.sh VisionTest --race visiontest:owl. It measures the light around the player through sam_get_light_at while changing the modifiers.",
+  "races": [
+    "races/owl.json"
+  ]
+}

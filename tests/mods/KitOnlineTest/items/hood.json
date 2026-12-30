@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "kitonline:hood",
+  "name_identified": "hood",
+  "name_unidentified": "hood",
+  "description": "A test item.",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_HELM",
+  "model_from_item": "HAT_HOOD",
+  "weight": 2,
+  "gold_value": 30,
+  "level": -1,
+  "stackable": false,
+  "traits": ["hides_identity"]
+}

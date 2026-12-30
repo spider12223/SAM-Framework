@@ -92,6 +92,8 @@ namespace SAMTest
 	//   HANDS over button <panel>/<id> | over item <uid> | over menu <words> | over nothing
 	//   HANDS left | right | hold | release | right hold | right release | escape
 	//   HANDS key G | key hold G | key let go G      any key by its SDL name
+	//   HANDS aim 12.5 8     the pointer of sam_set_controls goes to that place in the world, at once
+	//   HANDS now hold | now release | now key hold W | now key let go W    at once, not in the line
 	//   HANDS mark <words>   notes in the log which frame of a film (-samtestrecord) this is
 	//   HANDS look [uid]     answers with on_packet { tag = "look", payload = "key=value" lines }: the item
 	//                        box, the item menu, the notes on the screen and that item's own slot
@@ -105,9 +107,6 @@ namespace SAMTest
 
 	// Whether -samtest was given. Every other entry point here is a no-op when this is false.
 	bool active();
-	// -samtestcoroutines: Lua gets its coroutine library, which no player's game gives a mod, for a test
-	// that plays a long game in one function. A mod's own code must not use it: it would pass here only.
-	bool coroutines();
 	// -samtestfast: whether it was given; the game time one frame stands for, and the frame limit. Both hand back what they
 	// are given outside a fast test run.
 	bool fast();

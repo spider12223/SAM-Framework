@@ -1,5 +1,5 @@
 /*
- * "Test in Barony" — write the current mod straight into the player's
+ * "Test in Barony" -- write the current mod straight into the player's
  * Barony/mods/ folder via the File System Access API (Chromium only).
  *
  * The user picks their mods folder ONCE; the directory handle is stashed in a

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "polymorphtest:sting",
+  "name": "Test Sting",
+  "mana_cost": 1,
+  "payload": "force",
+  "damage_max": 3,
+  "on_hit_effect": "EFF_SLOW",
+  "on_hit_duration": 1500
+}

@@ -214,7 +214,7 @@
         "steal_weapon",
         "drain_soul"
       ],
-      "description": "The spell's effect payload — maps 1:1 to a real Barony spell element (e.g. 'fire' -> spell_element_fireball, 'force' -> spell_element_forcebolt, 'charm_monster' -> spell_element_charm, 'magic_missile' -> spell_element_magicmissile). Determines the bolt's on-hit behavior."
+      "description": "The spell's effect payload: maps 1:1 to a real Barony spell element (e.g. 'fire' -> spell_element_fireball, 'force' -> spell_element_forcebolt, 'charm_monster' -> spell_element_charm, 'magic_missile' -> spell_element_magicmissile). Determines the bolt's on-hit behavior."
     },
     "damage_min": {
       "type": "integer",

@@ -1,0 +1,8 @@
+{
+  "namespace": "usabletestjs",
+  "name": "Usable Test JS",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "The JavaScript half of UsableTest: it sets the prompt and hears the use."
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "flatviewjs",
+  "name": "Flat View Test JS",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "The flat view and its neighbours from JavaScript. Run: tools/run_mod_test.sh FlatViewTestJS"
+}

@@ -1,9 +1,9 @@
 /*
- * Starting Loadout editor — Barony's own inventory screen, for authoring a class's kit.
+ * Starting Loadout editor -- Barony's own inventory screen, for authoring a class's kit.
  *
  * A captioned paperdoll of the ten equipment slots flanks the character; a backpack grid
  * holds the rest. Clicking a slot opens the item picker FILTERED to that slot (you cannot
- * equip a helmet to the boots slot — the engine routes an equipped item to its natural slot
+ * equip a helmet to the boots slot -- the engine routes an equipped item to its natural slot
  * anyway, so the board only ever offers a slot the items that fit it). Selecting any item
  * opens an inline detail strip whose centerpiece is the blessing dial: the whole point of
  * this redesign is that a modder sets a "+2 blessed" or "cursed" starting item right here,
@@ -43,7 +43,7 @@ export function itemIcon(type) {
 
 /* Group an ItemType into one of the schema's categories for the picker.
  * Barony names items by category prefix (POTION_, SCROLL_, TOOL_, …); the rest
- * (weapons/armor named by material+type) fall to keyword matching. Heuristic —
+ * (weapons/armor named by material+type) fall to keyword matching. Heuristic --
  * only drives grouping in the picker, so the odd edge case is harmless. */
 export function itemCategory(t) {
   if (/^POTION_/.test(t)) return 'POTION';
@@ -125,7 +125,7 @@ function Cell({ entry, ghostIcon, label, selected, onClick, onRemove, removeTitl
     <div
       role="button" tabIndex={0}
       className={`sam-slot ${selected ? 'selected' : ''} ${b > 0 ? 'is-blessed' : b < 0 ? 'is-cursed' : ''}`}
-      title={`${entry.type} — click to edit`}
+      title={`${entry.type}: click to edit`}
       onClick={onClick}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
     >
@@ -212,7 +212,7 @@ function DetailStrip({ entry, patch, onHotbar, iconFor, onRemove, category }) {
   const look = looks > 1 ? (Number(entry.appearance) || 0) % looks : 0;
   const lookWord = looks > 1 ? `, look ${look + 1} of ${looks}` : '';
   const plain = isBook
-    ? `${bWord}${word} ${entry.type} — "${bookTitle(entry.appearance)}"${entry.identified ? '' : ', unidentified'}`
+    ? `${bWord}${word} ${entry.type} - "${bookTitle(entry.appearance)}"${entry.identified ? '' : ', unidentified'}`
     : `${bWord}${word} ${entry.type}${lookWord}${entry.identified ? '' : ', unidentified'}`;
   return (
     <div className="sam-well sam-detailstrip">
@@ -255,7 +255,7 @@ function DetailStrip({ entry, patch, onHotbar, iconFor, onRemove, category }) {
         )}
         {isBook && (
           <div style={{ gridColumn: '1 / -1' }}>
-            <div className="sam-label mb-1" style={{ fontSize: '0.72rem' }} title="Which readable book this is — the engine picks it by the item's appearance index.">Book / Contents</div>
+            <div className="sam-label mb-1" style={{ fontSize: '0.72rem' }} title="Which readable book this is: the engine picks it by the item's appearance index.">Book / Contents</div>
             <Select value={String(entry.appearance || 0)} onChange={(v) => patch({ appearance: Number(v) })}
               options={BOOKS.map((title, i) => ({ value: String(i), label: title }))} />
           </div>
@@ -380,7 +380,7 @@ export default function LoadoutBoard({ items, onChange, allTypes, iconFor, categ
               </button>
             </div>
             {backpack.length === 0 && (
-              <div className="text-xs mt-2" style={{ color: 'var(--color-ink-faint)' }}>Backpack empty — click + to stash starting supplies.</div>
+              <div className="text-xs mt-2" style={{ color: 'var(--color-ink-faint)' }}>Backpack empty: click + to stash starting supplies.</div>
             )}
           </div>
 

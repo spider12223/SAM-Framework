@@ -52,8 +52,7 @@ namespace
 		}
 	}
 
-	// The same depth and size rules samLuaDecode / samJsDecode apply, so a value this
-	// accepts is one either runtime could have produced.
+	// The same depth and size rules samLuaDecode applies.
 	bool read(SAMNet::Reader& r, SamValue& out, int depth)
 	{
 		const std::uint8_t t = r.u8();
@@ -193,6 +192,21 @@ bool SamValue::flag(const std::string& key, bool fallback) const
 	// 0 and 1 are how an event field says it, so a mod that copies one into a spec is not wrong.
 	if ( v->type == Type::Int ) { return v->i != 0; }
 	return fallback;
+}
+
+bool SamValue::onlyKeys(std::initializer_list<const char*> known, std::string& why) const
+{
+	if ( type != Type::Map ) { return true; }
+	for ( const auto& kv : map )
+	{
+		bool found = false;
+		for ( const char* k : known ) { found = found || sameKey(kv.first, k); }
+		if ( found ) { continue; }
+		why = "there is no option \"" + kv.first + "\"; the options are";
+		for ( const char* k : known ) { why += std::string(k == *known.begin() ? " " : ", ") + k; }
+		return false;
+	}
+	return true;
 }
 
 bool SamValue::wrongType(const std::string& key, Type want) const

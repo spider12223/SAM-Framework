@@ -1,5 +1,5 @@
 /*-------------------------------------------------------------------------------
-	S.A.M Framework — a mod's own tiles. See sam_tiles.hpp.
+	S.A.M Framework -- a mod's own tiles. See sam_tiles.hpp.
 -------------------------------------------------------------------------------*/
 
 #include "sam_tiles.hpp"

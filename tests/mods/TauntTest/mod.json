@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "taunttest",
+  "name": "Taunt Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.12.2",
+  "description": "Checks that a human or shopkeeper who turns on a player of a custom race calls it by the race's own name (Whiskerkin), not its body's (human). Run: tools/run_mod_test.sh TauntTest --race taunttest:whiskerkin --class rogue --keep-log /tmp/tt.log, then tests/TauntTest/check_log.sh.",
+  "dependencies": [],
+  "classes": [],
+  "items": [],
+  "races": [
+    "races/whiskerkin.json"
+  ]
+}

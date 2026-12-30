@@ -2,7 +2,7 @@
   "$schema": "https://spider12223.github.io/SAM-Framework/schemas/class.schema.json",
   "id": "vanillaplus:trickster",
   "name": "Trickster",
-  "description": "A cunning rogue who fights dirty — twin daggers, smoke, and a knack for vanishing.",
+  "description": "A cunning rogue who fights dirty: twin daggers, smoke, and a knack for vanishing.",
   "stats": { "STR": -1, "DEX": 2, "CON": -1, "INT": -1, "PER": 2, "CHR": -1, "HP": -5, "MP": 5 },
   "skills": { "PRO_STEALTH": 55, "PRO_SWORD": 40, "PRO_LOCKPICKING": 30, "PRO_RANGED": 15 },
   "starting_items": [

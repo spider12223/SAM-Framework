@@ -1,0 +1,14 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "worntest:hat",
+  "name_identified": "hat",
+  "name_unidentified": "hat",
+  "description": "A test item.",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_HELM",
+  "model_from_item": "LEATHER_HELM",
+  "weight": 1,
+  "gold_value": 30,
+  "level": -1,
+  "while_worn": { "stats": { "STR": 1, "AC": 4 }, "immune": ["EFF_POISONED", "BLIND"] }
+}

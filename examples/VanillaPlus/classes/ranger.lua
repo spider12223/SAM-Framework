@@ -1,4 +1,4 @@
--- Ranger — the hunt rewards momentum.
+-- Ranger: the hunt rewards momentum.
 --
 -- Kill streak tracked per player; every 5 kills grants a fresh quiver. The streak resets
 -- each floor (announced) with a resupply.
@@ -37,13 +37,13 @@ function on_event(event)
     sam_set_player_data(p, "streak", streak)
     if streak % 5 == 0 then
       sam_grant_item(p, "QUIVER_HUNTING")
-      sam_message(p, "Hunter's momentum (" .. streak .. " kills) — a fresh quiver!")
+      sam_message(p, "Hunter's momentum (" .. streak .. " kills): a fresh quiver!")
     end
 
   elseif event.name == "player.on_floor_change" then
     if not mine(event.player) then return end
     sam_set_player_data(event.player, "streak", 0)
     sam_grant_item(event.player, "QUIVER_HUNTING")
-    sam_message(event.player, "A new floor — you scavenge arrows. The hunt begins anew.")
+    sam_message(event.player, "A new floor: you scavenge arrows. The hunt begins anew.")
   end
 end

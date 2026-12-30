@@ -1,0 +1,11 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "resttest",
+  "name": "Rest Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.18.0",
+  "description": "Every function and event no other test used (tests/tools/coverage.py lists them): each is called for what it promises, and the result is read back another way. Run as a warrior.",
+  "monsters": ["monsters/brute.json"],
+  "models": [{ "id": "resttest:probe", "file": "models/probe.vox" }]
+}

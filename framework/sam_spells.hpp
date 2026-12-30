@@ -2,7 +2,7 @@
 
 	S.A.M Framework (Support All Mods)
 	File: sam_spells.hpp
-	Desc: runtime custom-spell registry (Session 1 — loader/metadata only).
+	Desc: runtime custom-spell registry (Session 1 -- loader/metadata only).
 
 	Custom spells are registered into S.A.M's own registry under integer ids
 	starting at SAM_SPELL_ID_BASE (2000), chosen to clear the vanilla SPELL_* enum
@@ -13,7 +13,7 @@
 	stable runtime id + namespaced-name lookup, so mods and scripts can REFERENCE a
 	custom spell (e.g. a class's starting_spells, or sam_grant_spell). It does NOT
 	yet build the in-engine spell_t / element tree, so a custom spell cannot be cast
-	or granted for real yet — that (the casting behavior) is a later session. The
+	or granted for real yet -- that (the casting behavior) is a later session. The
 	registry itself is engine-decoupled: it touches no Barony types.
 
 -------------------------------------------------------------------------------*/

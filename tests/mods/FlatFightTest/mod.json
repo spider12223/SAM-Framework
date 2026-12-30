@@ -1,0 +1,8 @@
+{
+  "namespace": "flatfight",
+  "name": "FlatFightTest",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "Attack moves that hurt nobody, creatures that hold back, iron doors, and whether a place can be walked to."
+}

@@ -95,7 +95,7 @@ static void backupImpl(const std::string& modFingerprint)
 	}
 	if ( saves.empty() )
 	{
-		SAM_DEBUG(MOD, "No .baronysave files to back up — skipping.");
+		SAM_DEBUG(MOD, "No .baronysave files to back up -- skipping.");
 		return;
 	}
 
@@ -113,7 +113,7 @@ static void backupImpl(const std::string& modFingerprint)
 				const std::string name = entry.path().filename().string();
 				if ( name.rfind(today, 0) == 0 ) // starts with "YYYY-MM-DD"
 				{
-					SAM_DEBUG(MOD, "Saves already backed up today (" + name + ") — skipping.");
+					SAM_DEBUG(MOD, "Saves already backed up today (" + name + ") -- skipping.");
 					return;
 				}
 			}
@@ -127,7 +127,7 @@ static void backupImpl(const std::string& modFingerprint)
 	if ( ec )
 	{
 		SAM_WARN(MOD, "Could not create backup folder " + dest + " (" + ec.message()
-			+ ") — skipping backup (mod loading continues normally).");
+			+ ") -- skipping backup (mod loading continues normally).");
 		return;
 	}
 
@@ -154,11 +154,11 @@ static void backupImpl(const std::string& modFingerprint)
 		// suppress every backup attempt for the rest of the day.
 		std::error_code rmec;
 		fs::remove_all(dest, rmec);
-		SAM_WARN(MOD, "Backup folder created but no saves copied — removed the empty folder.");
+		SAM_WARN(MOD, "Backup folder created but no saves copied -- removed the empty folder.");
 		return;
 	}
 	SAM_INFO(MOD, "Save backed up to sam_backups/" + folderName + "/ (" + std::to_string(copied)
-		+ " file(s)) — mods are active.");
+		+ " file(s)) -- mods are active.");
 
 	// Prune: keep the MAX_BACKUPS most-recent folders (names sort chronologically).
 	std::vector<std::string> folders;
@@ -188,7 +188,7 @@ static void backupImpl(const std::string& modFingerprint)
 
 void SAMBackup::backupIfNeeded(const std::string& modFingerprint)
 {
-	// Never throw and never block mod loading — a failed/aborted backup is logged
+	// Never throw and never block mod loading -- a failed/aborted backup is logged
 	// and ignored (a directory_iterator operator++ can throw on a mid-scan OS error).
 	try
 	{
@@ -197,10 +197,10 @@ void SAMBackup::backupIfNeeded(const std::string& modFingerprint)
 	catch ( const std::exception& e )
 	{
 		SAM_WARN(MOD, std::string("Backup aborted by an unexpected error (") + e.what()
-			+ ") — mod loading continues normally.");
+			+ ") -- mod loading continues normally.");
 	}
 	catch ( ... )
 	{
-		SAM_WARN(MOD, "Backup aborted by an unknown error — mod loading continues normally.");
+		SAM_WARN(MOD, "Backup aborted by an unknown error -- mod loading continues normally.");
 	}
 }

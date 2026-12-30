@@ -1,0 +1,13 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:bad_unknown",
+  "name_identified": "bad hat 1",
+  "name_unidentified": "bad hat 1",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_HELM",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "model": "models/helmtwin/hat_a.vox",
+  "worn_like": "HAT_DOES_NOT_EXIST"
+}

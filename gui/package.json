@@ -1,8 +1,8 @@
 {
   "name": "sam-framework-gui",
   "private": true,
-  "version": "0.1.0",
-  "description": "S.A.M Framework (Support All Mods) — class/item editor, mod builder and validator for Barony JSON mods.",
+  "version": "3.20.0",
+  "description": "The S.A.M Mod Builder: make Barony mods in the browser, without writing code.",
   "type": "module",
   "scripts": {
     "dev": "vite",

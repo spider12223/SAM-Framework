@@ -1,18 +1,18 @@
 /*
- * Custom blocks — solidius's "lego pack edition".
+ * Custom blocks -- solidius's "lego pack edition".
  *
  * A custom block is a named brick you define once and reuse: a label, some params, and a
  * Lua template with {placeholders}. They live in localStorage and export/import as a JSON
  * "pack" so you can hand a friend a set of bricks and let them build without writing code.
  *
- * THE IMPORTANT PART — a pack must not smuggle the bugs back in. The whole reason the
+ * THE IMPORTANT PART -- a pack must not smuggle the bugs back in. The whole reason the
  * builder is safe is that it only emits real functions; a custom template is free-text
  * Lua, so it could easily call sam_bogus() and silently do nothing forever. So every
  * template is linted against the real API manifest before it can be saved or imported,
  * with the same linter the Advanced editor uses.
  *
  * Templates are substituted, never evaluated. Nothing here runs the pack's code in the
- * browser — it only ever becomes text in the generated script.
+ * browser -- it only ever becomes text in the generated script.
  */
 import { lintScript } from '@/lib/lintScript.js';
 
@@ -88,7 +88,7 @@ export function validateBlock(b) {
     if (d.severity === 'warn') errors.push(d.message);
   }
   if (b.kind === 'condition' && /\bsam_set_|\bsam_grant_|\bsam_deal_/.test(filled)) {
-    errors.push('A condition should only TEST something — this one changes game state. Make it an action.');
+    errors.push('A condition should only TEST something: this one changes game state. Make it an action.');
   }
   return { ok: errors.length === 0, errors };
 }
@@ -130,7 +130,7 @@ export function toCatalogEntry(b) {
     warn: (vals) => {
       const missing = unresolvedParams(b.lua, vals);
       if (!missing.length) return '';
-      return `Fill in ${missingList(missing)} — ${missing.length === 1 ? 'an empty box' : 'empty boxes'} `
+      return `Fill in ${missingList(missing)}: ${missing.length === 1 ? 'an empty box' : 'empty boxes'} `
         + `cannot be written as Lua, so this block generates nothing. `
         + `(A blank there used to become {${missing[0]}}, which Lua reads as an empty table: `
         + `a true value, so a yes/no argument would have turned itself ON.)`;
@@ -155,7 +155,7 @@ export function exportPack(list, name = 'My Lego Pack') {
 }
 
 /**
- * Import a pack. Every block is validated — an invalid one is REPORTED, not silently
+ * Import a pack. Every block is validated -- an invalid one is REPORTED, not silently
  * dropped and not silently accepted, because a pack you can't see the code of is exactly
  * where a broken brick would hide.
  */

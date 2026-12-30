@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "helmtwin:bad_nomodel",
+  "name_identified": "bad hat 3",
+  "name_unidentified": "bad hat 3",
+  "category": "ARMOR",
+  "slot": "EQUIPPABLE_IN_SLOT_HELM",
+  "weight": 10,
+  "gold_value": 10,
+  "level": -1,
+  "worn_like": "HAT_BOUNTYHUNTER"
+}

@@ -1,0 +1,8 @@
+{
+  "namespace": "waveonline",
+  "name": "Wave Online Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.19.0",
+  "description": "Unattended two-player test of examples/WaveArena: the joiner stands in the same arena, with the same new walls."
+}

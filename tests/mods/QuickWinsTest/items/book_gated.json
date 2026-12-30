@@ -1,0 +1,14 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/item.schema.json",
+  "id": "quickwins:book_gated",
+  "name_identified": "spellbook of gated",
+  "name_unidentified": "cold spellbook",
+  "category": "SPELLBOOK",
+  "model_from_item": "SPELLBOOK_COLD",
+  "weight": 3,
+  "gold_value": 80,
+  "level": -1,
+  "attributes": {
+    "spellbook_spell": "quickwins:gated"
+  }
+}

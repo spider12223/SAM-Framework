@@ -1,5 +1,5 @@
 /*
- * Music Editor — add a music track, or replace one of the game's.
+ * Music Editor -- add a music track, or replace one of the game's.
  *
  * Each track becomes one object in mod.json "music" (the "music" item of mod.schema.json):
  *   add:      { "id": "mymod:boss", "file": "music/boss.ogg" }            -> sam_play_music / a monster's theme
@@ -21,7 +21,7 @@ import {
 } from '@/lib/audio.js';
 
 const LOOP_OPTIONS = [
-  { value: 'auto', label: 'Automatic — one file loops, several take turns' },
+  { value: 'auto', label: 'Automatic: one file loops, several take turns' },
   { value: 'yes', label: 'Always loop' },
   { value: 'no', label: 'Play once, then hand the music back (a sting)' },
 ];
@@ -121,10 +121,10 @@ export default function MusicEditor() {
   const save = () => {
     setSavedAs('');
     const errs = [];
-    if (isAdd && !form.name.trim()) errs.push({ path: 'name', message: 'Give the track a name — scripts and monsters play it by that name.' });
+    if (isAdd && !form.name.trim()) errs.push({ path: 'name', message: 'Give the track a name: scripts and monsters play it by that name.' });
     if (!isAdd && !replaceValue) errs.push({ path: 'replace', message: 'Pick the game track to replace.' });
     if (!form.rows.length) errs.push({ path: 'file', message: 'Upload at least one audio file.' });
-    if (isAdd && floors.bad.length) errs.push({ path: 'floors', message: `Floors are whole numbers separated by commas — "${floors.bad.join('", "')}" is not one.` });
+    if (isAdd && floors.bad.length) errs.push({ path: 'floors', message: `Floors are whole numbers separated by commas - "${floors.bad.join('", "')}" is not one.` });
     const clash = music.find((m) => audioKey(m) === audioKey(def) && audioKey(m) !== origKey);
     if (clash) {
       errs.push(isAdd
@@ -166,7 +166,7 @@ export default function MusicEditor() {
           options={[{ value: 'add', label: 'Add a track' }, { value: 'replace', label: 'Replace a game track' }]} />
         {origKey && (
           <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--color-parchment)' }}>
-            <span>Editing <span className="sam-mono">{editingLabel || '(saved track)'}</span> — Save updates it.</span>
+            <span>Editing <span className="sam-mono">{editingLabel || '(saved track)'}</span> - Save updates it.</span>
             <GoldButton onClick={startNew}>＋ New track</GoldButton>
           </div>
         )}
@@ -174,7 +174,7 @@ export default function MusicEditor() {
 
       {isAdd ? (
         <div>
-          <TextInput value={form.name} onChange={(name) => set({ name })} placeholder="Track name — e.g. Boss Fight"
+          <TextInput value={form.name} onChange={(name) => set({ name })} placeholder="Track name, for example Boss Fight"
             style={{ fontSize: '1.5rem', padding: '0.7rem 1rem' }} aria-label="Track name" />
           <div className="mt-1 text-xs" style={{ color: 'var(--color-ink-faint)' }}>
             id: <span className="sam-mono">{trackId}</span> · play it from a script with{' '}
@@ -208,7 +208,7 @@ export default function MusicEditor() {
           maxLabel="30 MB"
           onErrors={setErrors}
           uploadLabel={form.rows.length ? 'Add another file' : 'Upload audio'}
-          emptyText="No audio yet. Upload a track — several files take turns, the way the game rotates an area's tracks."
+          emptyText="No audio yet. Upload a track: several files take turns, the way the game rotates an area's tracks."
         />
         <div className="text-xs mt-2" style={{ color: 'var(--color-ink-faint)' }}>
           .ogg keeps a long track small. Tracks this big are not kept if you reload the page, so export or
@@ -223,11 +223,11 @@ export default function MusicEditor() {
         {isAdd ? (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
-              <Field label="Plays on floors" hint="Floor numbers, e.g. 7, 8 — the same numbers sam_get_floor() gives. Replaces the game's music there.">
+              <Field label="Plays on floors" hint="Floor numbers, e.g. 7, 8: the same numbers sam_get_floor() gives. Replaces the game's music there.">
                 <TextInput value={form.floors} onChange={(floors) => set({ floors })} placeholder="7, 8" />
                 {floors.bad.length > 0 && <div className="sam-error text-xs mt-1">not a whole number: {floors.bad.join(', ')}</div>}
               </Field>
-              <Field label="Plays on maps" hint="Map names separated by commas — a vanilla one (Minetown) or your own level's.">
+              <Field label="Plays on maps" hint="Map names separated by commas: a vanilla one (Minetown) or your own level's.">
                 <TextInput value={form.maps} onChange={(maps) => set({ maps })} placeholder="Minetown, My Hub" />
               </Field>
             </div>
@@ -247,7 +247,7 @@ export default function MusicEditor() {
                 maxLabel="30 MB"
                 onErrors={setErrors}
                 uploadLabel={form.combat.length ? 'Replace fight track' : 'Upload fight track'}
-                emptyText="None — fights keep the game's own fight music."
+                emptyText="None: fights keep the game's own fight music."
               />
             </div>
           </>
@@ -262,11 +262,11 @@ export default function MusicEditor() {
 
       <ErrorList errors={errors} />
       <div className="flex items-center justify-end gap-3">
-        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> — see Mod Builder.</SavedNote>}
+        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> - see Mod Builder.</SavedNote>}
         <GoldButton tone="green" onClick={save}>{origKey ? 'Save changes' : 'Save track'}</GoldButton>
       </div>
 
-      <Panel title='Live preview — this entry goes into mod.json "music"' bodyClassName="p-0">
+      <Panel title='Live preview: this entry goes into mod.json "music"' bodyClassName="p-0">
         <pre className="sam-mono m-0 p-4 overflow-x-auto text-xs" style={{ color: 'var(--color-ink-dim)' }}>{JSON.stringify(def, null, 2)}</pre>
       </Panel>
     </div>

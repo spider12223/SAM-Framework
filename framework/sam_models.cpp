@@ -1,5 +1,5 @@
 /*
- * sam_models — append mod-supplied .vox models to Barony's model table.
+ * sam_models -- append mod-supplied .vox models to Barony's model table.
  * See sam_models.hpp for why this works and where it must run.
  */
 #include "sam_models.hpp"
@@ -11,13 +11,10 @@
 #include <cstdlib>
 #include <cstring>
 
-#if !defined(SAM_MODELS_NO_BARONY) && (defined(BARONY_SUPER_META) || __has_include("main.hpp"))
-#	define SAM_MODELS_HAVE_BARONY 1
-#	include "main.hpp"   // models, polymodels, nummodels, voxel_t, polymodel_t
-#	include "files.hpp"  // loadVoxel
-#	include "init.hpp"   // generatePolyModels, generateVBOs
-#	include "draw.hpp"   // GL_CHECK_ERR + glDelete*: we free the buffers we asked for
-#endif
+#include "main.hpp"   // models, polymodels, nummodels, voxel_t, polymodel_t
+#include "files.hpp"  // loadVoxel
+#include "init.hpp"   // generatePolyModels, generateVBOs
+#include "draw.hpp"   // GL_CHECK_ERR + glDelete*: we free the buffers we asked for
 
 namespace
 {
@@ -28,9 +25,9 @@ namespace
 	// This is what makes a mod model's index the same on two different machines. It is not
 	// "nummodels right now", which depends on what this session has already loaded and
 	// unloaded; it is the fixed size of the base game's table, which is the line count of
-	// models/models.txt (init.cpp:717). Nothing in the mod system moves it: Barony's own mod
+	// models/models.txt (init.cpp). Nothing in the mod system moves it: Barony's own mod
 	// models REPLACE entries inside [1, nummodels) through physfsModelIndexUpdate, and
-	// files.cpp:4038 warns if a model index ever lands outside that range.
+	// files.cpp warns if a model index ever lands outside that range.
 	//
 	// -1 until a mod actually ships a model, so a vanilla session never touches any of this.
 	int s_baseIndex = -1;
@@ -90,7 +87,6 @@ namespace
 
 namespace
 {
-#ifdef SAM_MODELS_HAVE_BARONY
 	// Barony's .vox is a "slab": three little-endian int32 dimensions, then w*h*d palette
 	// index bytes, then a 768-byte RGB palette, so the file is exactly 12 + w*h*d + 768 bytes.
 	//
@@ -99,7 +95,7 @@ namespace
 	// and carries no data at all -- and it is not listed in models.txt, so the engine never
 	// loads it either. Rejecting it costs nothing.
 	//
-	// WHY WE CHECK BEFORE CALLING loadVoxel. loadVoxel (files.cpp:2280) reads the first int32
+	// WHY WE CHECK BEFORE CALLING loadVoxel. loadVoxel (files.cpp) reads the first int32
 	// straight into sizex and then does
 	//     malloc(sizeof(Uint8) * sizex * sizey * sizez);
 	//     memset(model->data, 0, ...);
@@ -370,7 +366,7 @@ namespace
 	// path like models/creatures/goatman/goatman_named/gharbad_head.vox loads perfectly and
 	// the framework happily registers a SECOND COPY of a stock model as if the mod shipped it.
 	// The modder gets a clean log and a floating limb on screen, which is exactly the report
-	// that prompted this check. The engine already does the same test in files.cpp:3957 --
+	// that prompted this check. The engine already does the same test in files.cpp --
 	// PHYSFS_getRealDir returns "./" for base-game content.
 	bool samIsBaseGameFile(const std::string& physfsPath)
 	{
@@ -390,17 +386,15 @@ namespace
 	{
 		return ( physfsPath.find("models/creatures/") != std::string::npos );
 	}
-#endif
 }
 
-#ifdef SAM_MODELS_HAVE_BARONY
 namespace
 {
 	// Give back everything S.A.M appended, so the next load can rebuild the range from a
 	// known base instead of stacking on top of it.
 	//
 	// The geometry and GPU half mirrors what the engine does for its own model reloads
-	// (mod_tools.cpp:11900-11917). The voxel itself is freed here as well, which that loop
+	// (mod_tools.cpp). The voxel itself is freed here as well, which that loop
 	// does NOT do -- physfsModelIndexUpdate replaces vanilla voxels in place, whereas these
 	// are ours: loadVoxel (or the MagicaVoxel converter) allocated them for us.
 	void samReleaseAppendedRange()
@@ -413,7 +407,7 @@ namespace
 			{
 					// numfaces goes with faces. faces==nullptr while numfaces>0 is the one
 				// combination generateVBOs cannot survive: it allocates 9*numfaces floats and
-				// then dereferences faces[i] with no null check (files.cpp:5273-5281).
+				// then dereferences faces[i] with no null check (files.cpp).
 				if ( polymodels[c].faces ) { free(polymodels[c].faces); polymodels[c].faces = nullptr; }
 				polymodels[c].numfaces = 0;
 				if ( polymodels[c].vao )
@@ -456,17 +450,12 @@ namespace
 		nummodels = (Uint32)s_baseIndex;
 	}
 }
-#endif
 
 int SAMModels::appendModels(const std::vector<Request>& requests)
 {
-#ifndef SAM_MODELS_HAVE_BARONY
-	(void)requests;
-	return 0;
-#else
 	if ( (int)nummodels <= 0 || !models )
 	{
-		SAM_ERROR(MOD, "Model table not initialised yet — refusing to append "
+		SAM_ERROR(MOD, "Model table not initialised yet -- refusing to append "
 			+ std::to_string(requests.size()) + " model(s). This must run after the engine has loaded models.txt.");
 		return 0;
 	}
@@ -492,10 +481,10 @@ int SAMModels::appendModels(const std::vector<Request>& requests)
 	// Skipping such a request would compact the list, and then an id's index would depend on
 	// how many earlier files happened to load HERE -- which is the same divergence this whole
 	// rebuild exists to remove, just relocated from session history to machine state. So the
-	// slot is reserved instead, exactly as the engine does for a missing model at init.cpp:755
+	// slot is reserved instead, exactly as the engine does for a missing model at init.cpp
 	// (which allocates a fresh voxel rather than renumbering).
 	//
-	// 1x1x1 with the single cell set to 255, which is the empty value (files.cpp:4312), so it
+	// 1x1x1 with the single cell set to 255, which is the empty value (files.cpp), so it
 	// builds zero faces and draws nothing. Owned like any other voxel, so the release frees it
 	// without a special case.
 	auto samMakeReservedVoxel = []() -> voxel_t*
@@ -576,7 +565,7 @@ int SAMModels::appendModels(const std::vector<Request>& requests)
 			if ( samLooksLikeCreatureLimb(r.physfsPath) )
 			{
 				extra = " Note that vanilla creature models are single LIMBS (a head, an arm),"
-					" not whole bodies — using one as a body model draws a floating limb.";
+					" not whole bodies -- using one as a body model draws a floating limb.";
 			}
 			SAM_WARN(MOD, "Model '" + r.physfsPath + "' for " + who + " is a BASE GAME file,"
 				" not one your mod ships. It will load, but you are registering a second copy"
@@ -626,7 +615,7 @@ int SAMModels::appendModels(const std::vector<Request>& requests)
 	const int addCount = (int)staged.size();
 	const int newCount = oldCount + addCount;
 
-	// Grow the model table. realloc can MOVE these — safe here only because Barony
+	// Grow the model table. realloc can MOVE these -- safe here only because Barony
 	// itself frees and rebuilds polymodels at this same point for its own mods, so
 	// nothing is holding a pointer across the call.
 	voxel_t** grownModels = (voxel_t**)realloc(models, sizeof(voxel_t*) * (size_t)newCount);
@@ -635,7 +624,7 @@ int SAMModels::appendModels(const std::vector<Request>& requests)
 		// NOT "leaving the table untouched": the release above already freed the previous set,
 		// so this returns with no custom models at all rather than with the old ones.
 		SAM_ERROR(MOD, "Out of memory growing the model table to " + std::to_string(newCount)
-			+ " — no custom models are registered this load.");
+			+ " -- no custom models are registered this load.");
 		for ( Staged& s : staged ) { if ( s.vox ) { if (s.vox->data) { free(s.vox->data); } free(s.vox); } }
 		return 0;
 	}
@@ -654,7 +643,7 @@ int SAMModels::appendModels(const std::vector<Request>& requests)
 	{
 		// Same as above: the previous set is already gone, so this is not a no-op.
 		SAM_ERROR(MOD, "Out of memory growing the polymodel table to " + std::to_string(newCount)
-			+ " — no custom models are registered this load.");
+			+ " -- no custom models are registered this load.");
 		// models[] is already grown and already points at the staged voxels, so clear those
 		// slots as well as freeing them -- nummodels is still oldCount so nothing reads them
 		// now, but the next release walks [base, nummodels) and must not find stale pointers.
@@ -665,7 +654,7 @@ int SAMModels::appendModels(const std::vector<Request>& requests)
 	polymodels = grownPoly;
 	memset(&polymodels[oldCount], 0, sizeof(polymodel_t) * (size_t)addCount);
 
-	// Publish the new size only once BOTH tables are grown — generatePolyModels and
+	// Publish the new size only once BOTH tables are grown -- generatePolyModels and
 	// generateVBOs both read nummodels, and an inconsistent pair here reads off the end.
 	nummodels = (Uint32)newCount;
 
@@ -691,7 +680,6 @@ int SAMModels::appendModels(const std::vector<Request>& requests)
 	SAM_INFO(MOD, "Registered " + std::to_string(addCount) + " custom model(s); model table "
 		+ std::to_string(oldCount) + " -> " + std::to_string(newCount) + ".");
 	return addCount;
-#endif
 }
 
 void SAMModels::noteVanillaModelPath(int index, const std::string& path)

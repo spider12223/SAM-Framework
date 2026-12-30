@@ -74,6 +74,7 @@ namespace SAMCamera
 	}
 
 	bool any() { return s_any; }
+	bool fixed(int player) { return player >= 0 && player < MAXPLAYERS && s_rig[player].pos == POS_ABSOLUTE; }
 
 	// A camera belongs to the machine that draws it. Another player's view lives on their
 	// own computer and nothing written here could ever reach it, so a call naming one is a

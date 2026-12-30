@@ -5,13 +5,13 @@
  * cost people hours:
  *
  *   1. S.A.M calls exactly TWO functions: on_event(event) and on_tick(event). Every
- *      other hook name — on_action_pressed, on_hit — is an event.name INSIDE on_event.
+ *      other hook name -- on_action_pressed, on_hit -- is an event.name INSIDE on_event.
  *      Writing `function on_action_pressed(event)` registers nothing and the script
  *      does nothing, with no error. The builder can't emit that.
  *   2. on_tick is the mirror image: it IS its own function and is never an event.name.
  *      Handling ticks inside on_event silently never fires.
  *   3. A script may define on_event ONCE. Two abilities are two BRANCHES of one handler,
- *      not two handlers — so the builder takes a list of rules and emits a single
+ *      not two handlers -- so the builder takes a list of rules and emits a single
  *      on_event / on_tick pair covering all of them. Concatenating two generated scripts
  *      by hand is a syntax error ("<eof> expected near 'end'"), and a syntax error means
  *      the whole file fails to load, so even the ability that worked alone stops working.
@@ -21,7 +21,7 @@
  */
 import { findTrigger, findCondition, findAction, triggerHasPlayer, triggerPlayerMayBeMissing, playerAbsentReason, EVERY_SECONDS, TICKS_PER_SECOND } from '@/data/blocks.js';
 
-const HEADER = '-- Built with the S.A.M block builder. Edit freely — this is just Lua.';
+const HEADER = '-- Built with the S.A.M block builder. Edit freely: this is just Lua.';
 
 /** Wrap prose into `-- ` comment lines. Some manifest gotchas are a paragraph long, and
  *  one 600-character comment line is worse than no comment at all. */
@@ -39,14 +39,14 @@ function comment(text, width = 78, indent = '') {
 /**
  * Render one condition as a POSITIVE Lua expression.
  *
- * This used to emit early-return guards — `if not (sam_has_effect(...)) then return end`.
+ * This used to emit early-return guards -- `if not (sam_has_effect(...)) then return end`.
  * Correct, but a double negative: the block said "is under an effect" and the code said
  * "if NOT under the effect, leave". The first person to read their own generated script
  * asked "if not is if it has or it has not?", which is the question this tab exists to
  * prevent. Conditions now read the same direction as the block that made them.
  *
  * `not (...)` keeps its parentheses on purpose: several conditions are comparisons
- * (`a == b`), and `not a == b` parses as `(not a) == b` in Lua — silently wrong.
+ * (`a == b`), and `not a == b` parses as `(not a) == b` in Lua -- silently wrong.
  */
 function condExpr(row) {
   const def = findCondition(row.id);
@@ -55,7 +55,7 @@ function condExpr(row) {
   return row.negate ? `not (${expr})` : expr;
 }
 
-/** An action is one or more lines — "for a while" needs an apply plus a revert timer.
+/** An action is one or more lines -- "for a while" needs an apply plus a revert timer.
  *  `gen` is the generation counter that hands each "one at a time" change a unique lock. */
 function actionLines(row, gen) {
   const def = findAction(row.id);
@@ -89,7 +89,7 @@ function ruleBody(rule, indent, gen) {
 
 const SEQ_PREAMBLE = [
   '-- Counter for one-off timer ids. Each temporary change reverts on its own timer, so',
-  '-- two of them overlapping both undo themselves — a shared id would replace the first',
+  '-- two of them overlapping both undo themselves: a shared id would replace the first',
   '-- revert and quietly leak the change.',
   '--',
   '-- Move speed is the deliberate exception: it is one slider per player rather than a',
@@ -114,7 +114,7 @@ function preamble(rules) {
 /**
  * spec = { rules: [{ trigger:{id,params}, conditions:[...], actions:[...] }, ...] }
  *
- * Rules sharing a trigger become one branch containing both — NOT two `elseif`s on the
+ * Rules sharing a trigger become one branch containing both -- NOT two `elseif`s on the
  * same event name, where the second could never run.
  */
 export function generateLua(spec) {
@@ -174,7 +174,7 @@ export function generateLua(spec) {
   if (tickRules.length) {
     if (eventRules.length) out.push('');
     out.push(
-      '-- Ticks arrive on their own on_tick(event) handler — never as an event through',
+      '-- Ticks arrive on their own on_tick(event) handler, never as an event through',
       '-- on_event. A tick carries no player of its own, so we run the body for every',
       '-- player who is actually in the game AND alive: sam_get_stat reads 0 for an empty',
       '-- slot or a corpse, so the loop skips both. That is what makes a timer work in',
@@ -198,7 +198,7 @@ export function generateLua(spec) {
 }
 
 /**
- * How long an action lasts, in words — appended to the read-back.
+ * How long an action lasts, in words -- appended to the read-back.
  *
  * The read-back is the only part of this tab a non-programmer actually reads, so it has to
  * carry the duration. "set move speed" and "set move speed for 3 seconds" are different
@@ -221,7 +221,7 @@ function durationPhrase(row) {
  * A condition as an English clause, for the read-back.
  *
  * A block's `label` is dropdown-speak ("stat compares to a value") and does not survive
- * being dropped into a sentence — "until the player stat compares to a value" is not a
+ * being dropped into a sentence -- "until the player stat compares to a value" is not a
  * thing anyone says. So conditions carry a `phrase` that reads as a clause, with the params
  * filled in ("until HP < 20"). Custom bricks have no phrase, so they fall back to the label.
  */
@@ -232,7 +232,7 @@ function conditionPhrase(row) {
   try {
     if (row.negate && d.phraseNeg) return d.phraseNeg(p);
     if (!row.negate && d.phrase) return d.phrase(p);
-  } catch { /* a half-filled param — fall through to the label */ }
+  } catch { /* a half-filled param: fall through to the label */ }
   const bare = d.label.replace(/^is /, '');
   return `the player is ${row.negate ? 'NOT ' : ''}${bare}`;
 }

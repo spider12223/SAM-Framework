@@ -1,9 +1,9 @@
--- Berserker — the closer to death, the deadlier. No armor, pure aggression.
+-- Berserker: the closer to death, the deadlier. No armor, pure aggression.
 --   below 50% HP  -> battle-frenzy (haste)
 --   below 25% HP  -> RAGE: +3 STR (live) and last-stand toughness (halve damage)
 --   after a kill  -> adrenaline rush: ~0.8s of damage immunity
 --
--- Uses sam_set_stat("STR",...) for the live buff — sam_patch_class only edits the
+-- Uses sam_set_stat("STR",...) for the live buff: sam_patch_class only edits the
 -- class DEFINITION at character creation and would NOT touch a running player.
 -- "Invincibility" is emulated in on_before_damage (no EFF_INVINCIBLE exists).
 
@@ -57,7 +57,7 @@ function on_tick(event)
             base_str[p] = sam_get_stat(p, "STR")
             if base_str[p] then sam_set_stat(p, "STR", base_str[p] + 3) end
             raging[p] = true
-            sam_message(p, "RAGE! Blood pounds — your blows land like thunder.")
+            sam_message(p, "RAGE! Blood pounds: your blows land like thunder.")
           end
           sam_apply_effect(p, "FAST", 120)
         else

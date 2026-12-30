@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "helmtwinjs",
+  "name": "Helm Twin JS",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.3.0",
+  "description": "Companion to HelmTwinTest: answers its \"helmtwin:ask_js\" hook by reading the same body part with the JavaScript sam_get_limb, so the two runtimes are compared on one entity in one tick. Run together: tools/run_mod_test.sh HelmTwinTest,HelmTwinJS."
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "speedtest",
+  "name": "Speed Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.0.0",
+  "description": "Self-verifying test for sam_set_game_speed. Start a singleplayer game and read sam_log.txt: over about twenty-five real seconds it measures how many game ticks a real second buys at 1x, 4x, 0.5x and 0.1x, checks game.on_speed_changed, a temporary window that ends by itself, and the refusals, then ends in a pass and fail total. No input needed; the world will visibly speed up and slow down while it runs."
+}

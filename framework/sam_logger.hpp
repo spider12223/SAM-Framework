@@ -3,11 +3,11 @@
 	S.A.M Framework (Support All Mods)
 	File: sam_logger.hpp
 	Desc: console + file logger for the S.A.M Barony modding framework.
-	      This is the first system built — every other S.A.M system depends
+	      This is the first system built -- every other S.A.M system depends
 	      on it, so it has no dependency on any other S.A.M file and only a
 	      minimal dependency on the C++ standard library.
 
-	v0.7.0 — structured session logs: a boxed session header, phase sections
+	v0.7.0 -- structured session logs: a boxed session header, phase sections
 	(INIT / MOD LOAD / GAMEPLAY), a load-summary and session-summary block,
 	5-session rotation, a persistent session counter, ERROR "!!!" highlighting,
 	and session-relative timestamps during gameplay.
@@ -30,10 +30,10 @@
 #include <mutex>
 #include <chrono>
 
-// S.A.M framework version — stamped into the session banner in the log file.
-#define SAM_FRAMEWORK_VERSION "3.19.0"
+// S.A.M framework version -- stamped into the session banner in the log file.
+#define SAM_FRAMEWORK_VERSION "3.20.0"
 
-// Barony release this build is patched against — shown in the session banner.
+// Barony release this build is patched against -- shown in the session banner.
 #define SAM_BARONY_TARGET "5.0.2"
 
 // NOTE: members are CamelCase on purpose. Barony's src/game.hpp does
@@ -73,7 +73,7 @@ public:
 	// opened, logging still proceeds to stdout.
 	static void init(const std::string& outputDir, bool debugModeEnabled = false);
 
-	// Closes the log file. Optional — mainly for a clean standalone test run.
+	// Closes the log file. Optional -- mainly for a clean standalone test run.
 	static void shutdown();
 
 	// Core logging entry point. DEBUG messages are suppressed unless debug
@@ -125,7 +125,7 @@ public:
 	static bool isInitialized() { return initialized; }
 
 private:
-	// Which phase we are in — controls the relative-time suffix on gameplay lines.
+	// Which phase we are in -- controls the relative-time suffix on gameplay lines.
 	enum class Phase { Init, ModLoad, Gameplay };
 
 	// Consecutive-duplicate collapsing: a per-frame hook would otherwise emit the same
@@ -196,7 +196,7 @@ private:
 };
 
 /*-------------------------------------------------------------------------------
-	Convenience macros — the intended way to call the logger everywhere in SAM.
+	Convenience macros -- the intended way to call the logger everywhere in SAM.
 -------------------------------------------------------------------------------*/
 #define SAM_INFO(module, msg)  SAMLogger::info((module), (msg))
 #define SAM_WARN(module, msg)  SAMLogger::warn((module), (msg))

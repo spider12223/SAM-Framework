@@ -1,0 +1,7 @@
+{
+  "id": "neutraltest:grubber",
+  "name": "Grubber",
+  "description": "Goblin-bodied, so shops refuse it, except that it lists shopkeepers as neutral. Needs a tin opener like anyone.",
+  "host_body": "goblin",
+  "neutral": ["shopkeeper"]
+}

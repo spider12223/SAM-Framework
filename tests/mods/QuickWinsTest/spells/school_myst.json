@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/spell.schema.json",
+  "id": "quickwins:school_myst",
+  "name": "Mystic Bolt",
+  "payload": "force",
+  "mana_cost": 1,
+  "school": "mysticism",
+  "difficulty": 40,
+  "learn_requirements": {
+    "stats": {
+      "CHR": 10
+    },
+    "skills": {
+      "PRO_LEADERSHIP": 20
+    }
+  }
+}

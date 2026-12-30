@@ -1,0 +1,9 @@
+{
+  "name": "BadArgsTest",
+  "namespace": "badargstest",
+  "version": "1.0.0",
+  "author": "S.A.M",
+  "description": "Calls every sam_* function with arguments that make no sense. A script may get an error or a refusal, but the game has to keep running.",
+  "framework_min_version": "3.19.0",
+  "scripts": ["main.lua"]
+}

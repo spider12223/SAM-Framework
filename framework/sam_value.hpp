@@ -2,39 +2,24 @@
 
 	S.A.M Framework (Support All Mods)
 	File: sam_value.hpp
-	Desc: a script value (a Lua table or a JavaScript object) read ONCE, in C++,
-	      the same way for both runtimes.
+	Desc: a script value (a number, a text, a table) as plain C++, so that a function taking a
+	      table can be written away from the script runtime.
 
-	WHY THIS EXISTS
+	A function that takes a table reads it with samLuaToValue and hands it on:
 
-	A function that takes a table needs a reader per runtime: a lua_next walk in
-	sam_lua_runtime.cpp and a samJsGetPropCI walk in sam_js_runtime.cpp. They are
-	written twice, by hand, and the second one is where a key gets spelled differently,
-	a default gets forgotten, or a type is checked in one language and not the other.
-	sam_event.hpp names Lua/JS divergence as this project's most repeated bug.
+	    SamValue spec; std::string err;
+	    if ( samLuaToValue(Ls, 2, spec, err) ) { module.doTheThing(spec); }   // spec.str("name", ""), ...
 
-	Both runtimes can already turn any plain script value into SAMNet's tagged bytes
-	(samLuaEncode / samJsEncode, the multiplayer trampoline's encoders) and back
-	(samLuaDecode / samJsDecode). So a binding that takes a table does this:
-
-	    SAMNet::Writer w;
-	    samLuaEncode(Ls, 2, w, 0, err);          // or samJsEncode(ctx, argv[1], w, 0, err)
-	    SamValue spec;
-	    SamValue::decode(w.buf, spec);           // one parser, here
-	    module.doTheThing(spec);                 // reads spec.str("name", ""), ...
-
-	and a function that answers with a table builds a SamValue and hands back
-	`value.encode()` to samLuaDecode / samJsDecode. The Lua and JS twins become a few lines
-	each, and they cannot disagree about a key, a default or a type, because neither of
-	them reads one.
+	and one that answers with a table builds a SamValue and gives it to samLuaPushValue. In
+	between it is SAMNet's tagged bytes, the form in which arguments also cross the network.
 
 	THE RULES (the wire's, so nothing here is a new limit)
 
 	  * nil, false/true, a whole number, a real, a string, an array, a keyed map.
 	  * Nested at most SAMNet::MAX_DEPTH (4) deep, at most 4096 entries a level.
 	  * Map keys are text. An integer key (Lua `{ [3] = "x" }`) reads back as "3",
-	    the way samJsDecode already turns it into a property name.
-	  * Lookups by key ignore case, like samJsGetPropCI and every spec reader in the
+	    as a property name does in JavaScript.
+	  * Lookups by key ignore case, like every spec reader in the
 	    project: `Name` and `name` are the same key.
 	  * A Lua table that is a sequence 1..n arrives as an array, anything else as a
 	    map, so `{}` is an empty ARRAY. Readers that want a map accept an empty array as
@@ -46,6 +31,7 @@
 
 #pragma once
 
+#include <initializer_list>
 #include <string>
 #include <utility>
 #include <vector>
@@ -101,6 +87,10 @@ public:
 	// True when `key` holds a non-nil value that is not `want` (Int and Num both count as a
 	// number). Lets a module say "name must be a string" instead of silently using its default.
 	bool wrongType(const std::string& key, Type want) const;
+
+	// True when every key is one of `known`. Otherwise `why` names the odd one and lists them, so a
+	// misspelt option is said out loud instead of doing nothing.
+	bool onlyKeys(std::initializer_list<const char*> known, std::string& why) const;
 
 	// "string", "number", "table", ... as a modder would call it, for messages.
 	static const char* typeName(Type t);

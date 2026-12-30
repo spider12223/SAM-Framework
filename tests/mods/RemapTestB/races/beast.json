@@ -1,0 +1,7 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "zzremap:beast",
+  "name": "Beast of zzremap",
+  "host_body": "goblin",
+  "description": "For RemapTest."
+}

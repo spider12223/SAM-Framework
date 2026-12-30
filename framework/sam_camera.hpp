@@ -98,6 +98,10 @@ namespace SAMCamera
 	bool any();
 	bool apply(int player, double* x, double* y, double* z, double* ang, double* vang);
 
+	// Whether a script pinned this camera to a place (sam_set_camera_position). The flat view is then
+	// centred there instead of on the player.
+	bool fixed(int player);
+
 	// Drop every override. Both loader paths, like every other registry.
 	void clear();
 }

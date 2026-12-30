@@ -1,6 +1,6 @@
 /*-------------------------------------------------------------------------------
 
-	S.A.M Framework — Custom status effects (real mechanics)
+	S.A.M Framework -- Custom status effects (real mechanics)
 
 	Vanilla effects occupy EFF_ASLEEP(0)..EFF_DUCKED(134) in the fixed Uint8
 	EFFECTS[NUMEFFECTS=160] array; slots 135..159 are allocated, ticked, saved and
@@ -9,7 +9,7 @@
 	into the existing engine getters through a single guarded arm each.
 
 	IRON RULE: with no mod loaded the registry is empty, SAMEffects::any() is false, and
-	every engine hook is dead — vanilla is byte-identical. Do NOT widen NUMEFFECTS (it is
+	every engine hook is dead -- vanilla is byte-identical. Do NOT widen NUMEFFECTS (it is
 	baked into the wire + save format); reuse the reserved 135..159 range only.
 
 -------------------------------------------------------------------------------*/
@@ -77,13 +77,13 @@ namespace SAMEffects
 	int    sumAttrMod(const Stat* s, int attrIndex);
 	// Product of move_speed_mult over active custom slots. 1.0 when none active.
 	double speedMult(const Stat* s);
-	// v1.5.0 — flat AC (armor) modifier summed over active custom slots. 0 when none. Hooked into AC().
+	// v1.5.0 -- flat AC (armor) modifier summed over active custom slots. 0 when none. Hooked into AC().
 	int    sumACMod(const Stat* s);
-	// v1.5.0 — product of damage_mult over active custom slots. 1.0 when none. Hooked into the melee
+	// v1.5.0 -- product of damage_mult over active custom slots. 1.0 when none. Hooked into the melee
 	// attack-damage calc, so an effect can scale the wearer's outgoing melee damage.
 	double attackMult(const Stat* s);
 
-	// v1.9.0 — does this engine slot belong to a registered custom effect that opted into
+	// v1.9.0 -- does this engine slot belong to a registered custom effect that opted into
 	// "curable"? false for every vanilla slot (never in the registry), every unregistered
 	// custom slot, and every custom effect that did not set it. Read by the cure-ailment
 	// predicate so a mod effect can be strippable by a potion / spell / Foci of Purity.

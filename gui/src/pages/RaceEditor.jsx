@@ -1,5 +1,5 @@
 /*
- * Race Editor — build a custom playable race (race.schema.json). S.A.M registers it
+ * Race Editor -- build a custom playable race (race.schema.json). S.A.M registers it
  * into a reserved race id (200-255) so it appears in the character-select race picker,
  * renders as an existing monster body in BOTH third- and first-person, and applies flat
  * attribute/HP/MP bonuses at character creation. Only the 18 host bodies below have a
@@ -31,7 +31,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // The six limbs a race can supply its own model for. Order is head-down, so the panel
 // reads like a body rather than like the engine's limb enum.
 const LIMB_SLOTS = [
-  ['head', 'Head', 'Always visible — no armour ever replaces it.'],
+  ['head', 'Head', 'Always visible: no armour ever replaces it.'],
   ['torso', 'Torso', 'Covered by a breastplate.'],
   ['arm_right', 'Right arm', 'Covered by sleeves and gloves.'],
   ['arm_left', 'Left arm', 'Covered by sleeves and gloves.'],
@@ -110,7 +110,7 @@ export default function RaceEditor() {
   // Sound ids this race says on a Use that hits nothing, in place of its host body's noise.
   const [emoteSounds, setEmoteSounds] = useState(editDef?.emote_sounds ?? []);
   const [emoteError, setEmoteError] = useState('');
-  // Declared allegiance. Empty is not "no allies" — it means "inherit the host body's
+  // Declared allegiance. Empty is not "no allies" -- it means "inherit the host body's
   // relations", which is why neither list is written to the JSON when it is empty.
   const [allies, setAllies] = useState(editDef?.allies ?? []);
   // A limb is either a bare model reference or an object carrying a transform and, for the two
@@ -260,7 +260,7 @@ export default function RaceEditor() {
   return (
     <div className="space-y-4 max-w-5xl">
       <div>
-        <TextInput value={name} onChange={setName} placeholder="Race name — e.g. Frostborn"
+        <TextInput value={name} onChange={setName} placeholder="Race name, for example Frostborn"
           style={{ fontSize: '1.5rem', padding: '0.7rem 1rem' }} aria-label="Race name" />
         <div className="mt-1 text-xs" style={{ color: 'var(--color-ink-faint)' }}>
           id: <span className="sam-mono">{raceId}</span> · assigned a race id 200-255 · appears in the
@@ -270,7 +270,7 @@ export default function RaceEditor() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <Panel title="Body & flavour">
-          <Field label="Host body" hint="The existing monster whose model this race wears — in both third- and first-person. These 18 are the fully-supported bodies.">
+          <Field label="Host body" hint="The existing monster whose model this race wears: in both third- and first-person. These 18 are the fully-supported bodies.">
             <Select value={hostBody} onChange={setHostBody}
               options={HOST_BODIES.map((b) => ({ value: b, label: cap(b) }))} />
           </Field>
@@ -345,7 +345,7 @@ export default function RaceEditor() {
           Leave these blank and you wear the host body's own models, which is what most
           races want. Fill one in to replace just that limb, or all six for a body of your
           own. The host body still decides the skeleton: the animation, the limb positions,
-          and which slots exist — these only change what is drawn in each slot.
+          and which slots exist: these only change what is drawn in each slot.
           <br />
           The simplest thing that works is the model's own filename:{' '}
           <span className="sam-mono">gharbad_head.vox</span>. If several creatures ship a file
@@ -378,7 +378,7 @@ export default function RaceEditor() {
           ))}
         </div>
         <div className="text-xs mt-3" style={{ color: 'var(--color-ink-faint)' }}>
-          First-person view keeps the host body's arm — the game has no first-person model
+          First-person view keeps the host body's arm: the game has no first-person model
           for most creatures, so there is nothing to swap it for.
         </div>
       </Panel>
@@ -395,7 +395,7 @@ export default function RaceEditor() {
           <div className="sam-label mb-1" style={{ color: 'var(--color-gold-dim)' }}>Won't attack you</div>
           <Chips items={allies} label={prettyMonster}
             onRemove={(m) => setAllies((p) => p.filter((x) => x !== m))}
-            empty="Nothing added — the host body decides." />
+            empty="Nothing added: the host body decides." />
           <SearchSelect
             options={MONSTERS.filter((m) => !allies.includes(m))}
             onPick={(m) => setAllies((p) => (p.includes(m) ? p : [...p, m]))}
@@ -404,7 +404,7 @@ export default function RaceEditor() {
           <div className="sam-label mb-1 mt-4" style={{ color: 'var(--color-gold-dim)' }}>Always hostile</div>
           <Chips items={enemies} label={prettyMonster}
             onRemove={(m) => setEnemies((p) => p.filter((x) => x !== m))}
-            empty="Nothing added — the host body decides." />
+            empty="Nothing added: the host body decides." />
           <SearchSelect
             options={MONSTERS.filter((m) => !enemies.includes(m))}
             onPick={(m) => setEnemies((p) => (p.includes(m) ? p : [...p, m]))}
@@ -413,7 +413,7 @@ export default function RaceEditor() {
           <div className="sam-label mb-1 mt-4" style={{ color: 'var(--color-gold-dim)' }}>Neutral: leaves you alone, not your ally</div>
           <Chips items={neutral} label={prettyMonster}
             onRemove={(m) => setNeutral((p) => p.filter((x) => x !== m))}
-            empty="Nothing added — the host body decides." />
+            empty="Nothing added: the host body decides." />
           <SearchSelect
             options={MONSTERS.filter((m) => !neutral.includes(m))}
             onPick={(m) => setNeutral((p) => (p.includes(m) ? p : [...p, m]))}
@@ -428,7 +428,7 @@ export default function RaceEditor() {
           <div className="sam-label mb-1 mt-4" style={{ color: 'var(--color-gold-dim)' }}>Can recruit: press Use to make a follower</div>
           <Chips items={recruits} label={prettyMonster}
             onRemove={(m) => setRecruits((p) => p.filter((x) => x !== m))}
-            empty="Nothing added — your body's own recruiting rules apply." />
+            empty="Nothing added: your body's own recruiting rules apply." />
           <SearchSelect
             options={RECRUITABLE.filter((m) => !recruits.includes(m))}
             onPick={(m) => setRecruits((p) => (p.includes(m) ? p : [...p, m]))}
@@ -443,7 +443,7 @@ export default function RaceEditor() {
           {recruitConflicts.length > 0 && (
             <div className="sam-error text-sm mt-3">
               {recruitConflicts.map(prettyMonster).join(', ')} {recruitConflicts.length === 1 ? 'is' : 'are'} also
-              hostile or neutral. In game that wins and the creature is dropped from this list — remove it from
+              hostile or neutral. In game that wins and the creature is dropped from this list: remove it from
               the other list to recruit it.
             </div>
           )}
@@ -452,14 +452,14 @@ export default function RaceEditor() {
             <div className="sam-error text-sm mt-3">
               {conflicts.map(prettyMonster).join(', ')} {conflicts.length === 1 ? 'is' : 'are'} in
               more than one list. In game the least friendly wins (hostile, then neutral, then
-              ally) — remove it from the others to be sure.
+              ally): remove it from the others to be sure.
             </div>
           )}
         </Panel>
 
         <Panel title="Innate Spells">
           <div className="text-xs mb-3" style={{ color: 'var(--color-ink-dim)' }}>
-            Known from character creation, whatever class you pick — the racial half of a
+            Known from character creation, whatever class you pick: the racial half of a
             spellbook. Vanilla races use this for things like a vampire's Bleed.
           </div>
           <Chips items={startingSpells} icon="sparkle"
@@ -535,7 +535,7 @@ export default function RaceEditor() {
 
       <ErrorList errors={errors} />
       <div className="flex items-center justify-end gap-3">
-        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> — see Mod Builder.</SavedNote>}
+        {savedAs && <SavedNote>Saved <span className="sam-mono">{savedAs}</span> - see Mod Builder.</SavedNote>}
         <GoldButton tone="green" onClick={save} disabled={!name.trim()}>Save Race</GoldButton>
       </div>
 

@@ -1,0 +1,10 @@
+{
+  "id": "neutraltest:wanderer",
+  "name": "Wanderer",
+  "description": "Human-bodied. Humans leave it alone but are not its allies. Opens tins by hand.",
+  "host_body": "human",
+  "neutral": ["human", "goblin", "gnome"],
+  "allies": ["goblin"],
+  "enemies": ["gnome"],
+  "can_open_tins": true
+}

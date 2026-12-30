@@ -1,0 +1,8 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/class.schema.json",
+  "id": "scriptrules:new_mage",
+  "name": "New Mage",
+  "description": "For ScriptRulesTest.",
+  "stats": { "STR": 1 },
+  "starting_items": [ { "type": "IRON_MACE", "equip": true } ]
+}

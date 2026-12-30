@@ -1,0 +1,17 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "rootsway:rooted",
+  "name": "Rooted",
+  "host_body": "human",
+  "description": "Six sticks (hanging, standing, sticking out behind, a nudged root, a misspelled root, a 3.9.1-style side sway) and two salamander tails whose top and front layers are off-centre.",
+  "extra_limbs": [
+    { "model": "models/items/QuarterStaff.vox", "scale": 0.5, "root": "top", "sway": "side" },
+    { "model": "models/items/QuarterStaff.vox", "scale": 0.5, "root": "bottom", "sway": "side" },
+    { "model": "models/items/arrow_crossbow_FP.vox", "scale": 0.5, "root": "front", "sway": "side" },
+    { "model": "models/items/QuarterStaff.vox", "scale": 0.5, "root": "top", "focal": { "x": 1 } },
+    { "model": "models/items/QuarterStaff.vox", "scale": 0.5, "root": "middle" },
+    { "model": "models/items/arrow_crossbow_FP.vox", "scale": 0.5, "sway": "side" },
+    { "model": "models/creatures/salamander/SalamanderMTail.vox", "root": "top" },
+    { "model": "models/creatures/salamander/SalamanderMTail.vox", "root": "front" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "namespace": "mapscript",
+  "name": "Map Script Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.16.0",
+  "description": "Unattended test of @sam= in a map's Text Source. maps/samscripts.lmp is written by make_map.py."
+}

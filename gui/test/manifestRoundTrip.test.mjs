@@ -70,15 +70,15 @@ eq('no images key when the mod had none', 'images' in plainOut, false);
 eq('no rooms key when the mod had none', 'rooms' in plainOut, false);
 eq('no tiles or paint_maps key when the mod had none', 'tiles' in plainOut || 'paint_maps' in plainOut, false);
 
-// Every example, in and out again. Nothing may go missing: main.lua, item scripts and files the builder
+// Every example and test mod, in and out again (but the ones with mistakes in their files on purpose). Nothing may go missing: main.lua, item scripts and files the builder
 // cannot edit used to be dropped without a word.
-const examples = path.resolve(import.meta.dirname, '../../examples');
+const examples = ['../../examples', '../../tests/mods'].map(d => path.resolve(import.meta.dirname, d));
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 const bare = (json) => { const { $schema, ...rest } = JSON.parse(json); return rest; };
 let mods = 0;
-for (const name of fs.readdirSync(examples)) {
-  const root = path.join(examples, name);
-  if (!fs.existsSync(path.join(root, 'mod.json'))) continue;
+for (const root of examples.flatMap(d => fs.readdirSync(d).map(name => path.join(d, name)))) {
+  const name = path.basename(root);
+  if (!fs.existsSync(path.join(root, 'mod.json')) || ['AttackLikeTest', 'ProblemsTest', 'QuickWinsTest', 'RootSwayTest', 'SwayTest', 'WornTest'].includes(name)) continue;
   mods++;
   const z = new JSZip();
   const was = new Map(walk(root).map((f) => [path.relative(root, f).replaceAll('\\', '/'), fs.readFileSync(f)]));
@@ -105,7 +105,7 @@ for (const name of fs.readdirSync(examples)) {
     eq(`${name}: ${p} is kept`, now.get(p)?.equals(data) ?? 'missing', true);
   }
 }
-eq('the examples were found', mods > 20, true);
+eq('the mods were found', mods > 100, true);
 
 // A JSON the builder cannot read stays in the mod and stays listed; a script moves with a renamed JSON.
 const odd = await parseModZip(await (() => {

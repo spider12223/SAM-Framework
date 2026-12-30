@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "raceitemstest",
+  "name": "Race Items Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.15.0",
+  "description": "Checks a race's starting_items: given on top of a vanilla class's kit, an equipped one taking its slot, a hotbar pin kept; and none for a human. Run twice: tools/run_mod_test.sh RaceItemsTest --class wizard --race raceitemstest:packrat, then with --class wizard alone (a human)",
+  "dependencies": [],
+  "classes": [],
+  "items": [],
+  "races": [
+    "races/packrat.json"
+  ]
+}

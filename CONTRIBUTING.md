@@ -21,7 +21,7 @@ workspace/
 ```
 
 - **SAM-Framework** holds everything that is S.A.M's own: the C++ in `framework/`, the JSON
-  schemas, the docs, the Mod Builder GUI and the example mods. MIT licensed.
+  schemas, the docs, the Mod Builder GUI, the example mods and the tests. MIT licensed.
 - **[Barony-SAM](https://github.com/spider12223/Barony-SAM)** is Barony 5.0.2 with S.A.M's changes
   to the engine: mostly short calls into the framework ("hooks"), most of them marked with an
   `S.A.M` comment, plus some larger blocks such as the S.A.M console commands. Its
@@ -32,10 +32,8 @@ Barony-SAM's CMake adds `../SAM-Framework/framework` to the game, so the two fol
 by side and the framework folder must be named `SAM-Framework`. Then build Barony as upstream does
 (see `INSTALL.md` in Barony-SAM), using a Barony-SAM checkout that matches the framework release
 you are on. If you have the engine, name its folder `Barony` (`git clone` calls it `Barony-SAM`, so
-rename it) and keep it next to `SAM-Framework`: `node tools/gen_api_docs.mjs --check` reads
-`../Barony/src` to find where events fire, and without that folder it wrongly reports dozens of
-events as never fired. If you have no engine checkout, expect those lines and say so in your pull
-request. The Mod Builder is a separate, pure front end: see the README.
+rename it) and keep it next to `SAM-Framework`: `node tools/gen_api_docs.mjs --check` also reads
+`../Barony/src`, to find events that nothing fires. The Mod Builder is a separate, pure front end: see the README.
 
 ---
 
@@ -45,7 +43,7 @@ request. The Mod Builder is a separate, pure front end: see the README.
 |---|---|
 | what a `mod.json`, class, item, monster, race, spell... file may contain | `schemas/*.schema.json` (the source of truth), then the registry that reads it (`sam_classes`, `sam_items`, `sam_monsters`, `sam_races`, `sam_spells`, `sam_effects`, `sam_recipes`, `sam_sounds`, `sam_music`, `sam_models`, `sam_rooms`) |
 | how mods are found and loaded | `sam_workshop` (finds manifests), `sam_loader` (the entry point), `sam_patcher` (layered JSON patches) |
-| a script function (`sam_*`) | `gui/src/data/samApi.js` (its description), `sam_lua_runtime.cpp` and `sam_js_runtime.cpp` (its two bodies), `sam_mp_contracts.inc` (who may call it in multiplayer) |
+| a script function (`sam_*`) | `gui/src/data/samApi.js` (its description), `sam_lua_runtime.cpp` (its code, for Lua and JavaScript alike), `sam_mp_contracts.inc` (who may call it in multiplayer) |
 | an event (`player.on_*`, `world.on_*`...) | `samApi.js` (its payload) and a `SamEvent` at the point in the engine or framework where it happens (`sam_event.hpp`) |
 | multiplayer | `sam_net` (the channels and op blocks), `sam_mp_input`, `sam_mp_inventory`, `sam_mp_entities`, `sam_sync` (the mod-list check) |
 | the numbers the engine uses (stats, XP curve, speed, loot) | `sam_rules`, `sam_speed`, `sam_loot`, `sam_combat` |
@@ -60,6 +58,7 @@ request. The Mod Builder is a separate, pure front end: see the README.
 | the once-a-day save backup taken when mods are on | `sam_backup` |
 | messages a modder sees when something is wrong | `sam_errors`, `sam_logger` (`sam_log.txt`) |
 | running a mod's own tests | `sam_test` (`-samtest=Mod`, see [docs/testing-mods.md](docs/testing-mods.md)) |
+| the tests of S.A.M itself | [tests/](tests/README.md) |
 
 Every header starts with a comment saying what the module is for and how it is used; read that
 first. In Barony-SAM, search for `S.A.M` to find the hooks: most call sites carry a comment saying
@@ -81,11 +80,12 @@ catch those.
 2. **Decide its multiplayer kind** and add a `SAM_MP(...)` line to `framework/sam_mp_contracts.inc`
    (the comment at the top of that file explains the kinds and how to pick a refusal value). Most
    functions that change the world are `Host`; ones about one player's screen are `Screen`.
-3. **Write both bodies**: `lua_sam_x` in `sam_lua_runtime.cpp` and `js_sam_x` in
-   `sam_js_runtime.cpp`, registered with `samLuaRegister` / `samJsRegister` (never directly: the
-   register call is what applies the contract), with the same argument count and the same
-   behaviour. Lua and JS parity is not optional. Put the real work in one C++ function both bodies
-   call, so the two languages cannot disagree.
+3. **Write it**: `lua_sam_x` in `sam_lua_runtime.cpp`, registered with `samLuaRegister` (never
+   directly: the register call is what applies the contract). JavaScript and TypeScript get it from
+   there, so there is nothing to write twice. Read arguments with `samCheckInteger`,
+   `samCheckNumber`, `samCheckString`, their `samOpt...` forms and `samBoolArg` instead of Lua's
+   own: they take a JavaScript value the way a JavaScript author expects. Work that is more than a
+   few lines belongs in the module it is about, with a call here.
 4. **Refuse helpfully.** A bad call returns the refusal value and logs one line that says what was
    wrong and what to do. Never fail silently.
 5. **Regenerate the docs:** `node tools/gen_api_docs.mjs`. It writes `docs/function-reference.md`
@@ -95,8 +95,7 @@ catch those.
 ### Add an event
 
 Declare it in `samApi.js` (payload, `cancellable`, `writable`, where it fires and on which
-machine), then fire it where the thing happens, in both runtimes (a `SamEvent` does both from one
-call). Fire on the host for anything that changes the game, once per thing that happened.
+machine), then fire it where the thing happens with a `SamEvent`, which reaches Lua and JavaScript. Fire on the host for anything that changes the game, once per thing that happened.
 
 ### Add a field to a JSON file
 
@@ -120,6 +119,9 @@ turns a ten-line change into a whole-file diff.
 
 ## Checks before you open a pull request
 
+`python tests/run_all_tests.py` runs all of these and every game test in about six minutes ([tests/README.md](tests/README.md)).
+GitHub runs the ones that need no game on every push.
+
 | Check | Command |
 |---|---|
 | the Mod Builder's tests (the block builder's generated Lua is run through a real Lua 5.4 only if one is found: set `SAM_LUA`, put `lua` on your PATH, or build one from `framework/lua54`; with none, those checks print SKIP and `npm test` still exits 0, so look for a line ending "(lua: ...)" in the output) | `cd gui && npm test` |
@@ -133,7 +135,8 @@ machine). An honest "not tried online" is worth more than a silent one.
 
 When you write a test, check something that would be **different if the code were broken**, not
 merely that a value has the right type. "The speed is still 2 after a refused call" can fail; "the
-speed is a number" cannot. [examples/HelloTest](examples/HelloTest) is a small model.
+speed is a number" cannot. [examples/HelloTest](examples/HelloTest) is a small model. Add the test to
+[tests/all_tests.txt](tests/all_tests.txt).
 
 ## Style
 
@@ -147,11 +150,7 @@ speed is a number" cannot. [examples/HelloTest](examples/HelloTest) is a small m
 ## Versions and releases
 
 Do not bump the version in a pull request. The version stays at the last shipped release while work
-is in progress, and the maintainer bumps it when shipping. (`python tools/check_versions.py` is the
-maintainer's pre-release check: it compares the number in `framework/sam_logger.hpp` with
-`workshop_upload/framework_version.json` and `gui/src/pages/Dashboard.jsx`, and it looks for the
-release notes in a release folder that only the maintainer has, so in a plain clone it always ends
-with that one file reported as missing, which is expected.) If your change adds behaviour, say so in the pull request
+is in progress, and the maintainer bumps it when shipping. If your change adds behaviour, say so in the pull request
 and mark new text in the docs "(unreleased)"; the release notes are written at ship time.
 
 ## Reporting a bug

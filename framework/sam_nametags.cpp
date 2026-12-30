@@ -87,8 +87,8 @@ namespace
 	// "path", "path#size" or "path#size#outline", as sam_ui_font takes it. Checked before
 	// Font::get, whose std::stoi throws on anything else after a '#'. The size is kept to what
 	// fits over a creature (Barony's own tag is 32), the outline to a few pixels.
-	constexpr int FONT_SIZE_MIN = 8, FONT_SIZE_MAX = 128, FONT_OUTLINE_MAX = 16;
-	bool fontNameValid(const std::string& f)
+	constexpr int FONT_OUTLINE_MAX = 16;
+	bool fontNameValid(const std::string& f, int smallest = 8, int largest = 128)
 	{
 		const std::size_t h = f.find('#');
 		if ( f.empty() || h == 0 ) { return false; }
@@ -102,7 +102,7 @@ namespace
 			while ( j < f.size() && std::isdigit((unsigned char)f[j]) ) { ++j; }
 			if ( j == i + 1 || j - i > 4 ) { return false; }
 			const int v = std::atoi(f.c_str() + i + 1);
-			if ( parts == 1 ? (v < FONT_SIZE_MIN || v > FONT_SIZE_MAX) : v > FONT_OUTLINE_MAX ) { return false; }
+			if ( parts == 1 ? (v < smallest || v > largest) : v > FONT_OUTLINE_MAX ) { return false; }
 			i = j;
 		}
 		return true;
@@ -346,9 +346,9 @@ namespace
 	SAMNet::ForgetHook s_forgetHook([]() { while ( !s_styles.empty() ) { clearLocal(s_styles.begin()->first); } });
 }
 
-bool SAMNametags::fontLoads(const std::string& f)
+bool SAMNametags::fontLoads(const std::string& f, int smallest, int largest)
 {
-	if ( !fontNameValid(f) ) { return false; }
+	if ( !fontNameValid(f, smallest, largest) ) { return false; }
 	Font* font = Font::get(f.c_str());
 	int w = 0, h = 0;
 	return font && font->sizeText("A", &w, &h) == 0;

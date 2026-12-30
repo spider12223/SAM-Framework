@@ -9,7 +9,7 @@
 	S.A.M does NOT scan Steam Workshop folders itself. Barony's own mod system
 	(Mods::mountedFilepaths in mod_tools.hpp) already resolves and mounts every
 	subscribed Workshop item and every local mod. SAMWorkshop just consumes that
-	list — one <path, displayName> pair per mounted mod folder.
+	list -- one <path, displayName> pair per mounted mod folder.
 
 	Note: nlohmann/json is intentionally kept OUT of this header so translation
 	units that only need the manifest data (sam_loader.cpp, the mod_tools.cpp
@@ -57,7 +57,7 @@ struct SAMTileDecl
 // `namespace` is a C++ keyword).
 struct SAMModManifest
 {
-	std::string ns;                   // "namespace" — unique lowercase mod id prefix
+	std::string ns;                   // "namespace" -- unique lowercase mod id prefix
 	std::string name;                 // human-readable name
 	std::string author;               // author/handle
 	std::string version;              // MAJOR.MINOR.PATCH
@@ -81,7 +81,7 @@ struct SAMModManifest
 	std::vector<SAMAudioDecl> musicDecls;  // "music" objects + music/ and music/replace/ files
 	std::vector<std::string> recipes;      // relative paths to tinkering recipe JSON defs
 	std::vector<std::string> plugins;      // relative paths to plugin .dll files
-	// Standalone .vox models NOT tied to an item or class — for sam_spawn_companion and
+	// Standalone .vox models NOT tied to an item or class -- for sam_spawn_companion and
 	// other decorative entities. Each is { id, file }: id = "ns:name" scripts refer to,
 	// file = the mod-relative .vox path (Barony slab format). v1.4.0.
 	std::vector<std::pair<std::string, std::string>> models;
@@ -120,8 +120,8 @@ public:
 	// one (they are plain asset-overlay mods, not S.A.M mods), validates
 	// framework_min_version, and returns the manifests in dependency-safe order.
 	//
-	// This FULLY CLEARS and rebuilds the registry on every call — it never
-	// appends — because Barony calls Mods::loadMods() every time the player
+	// This FULLY CLEARS and rebuilds the registry on every call -- it never
+	// appends -- because Barony calls Mods::loadMods() every time the player
 	// starts a modded game, not once per session.
 	// `baronyVersion` is the running Barony version string (e.g. "v5.0.2", passed
 	// from the game hook); used to warn on barony_min/max_version mismatches. Pass

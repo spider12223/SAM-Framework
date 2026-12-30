@@ -1,0 +1,12 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/race.schema.json",
+  "id": "comptest:catlike",
+  "name": "Catlike Test",
+  "host_body": "human",
+  "description": "A human body with its own arms, the way a catfolk race is built. The human pose holds both arms bent; these hang about a straight arm's turning point.",
+  "limb_models": {
+    "arm_right": "models/creatures/human/MaleArmRight.vox",
+    "arm_left": "models/creatures/human/MaleArmLeft.vox"
+  },
+  "lore": "Territorial and aloof by nature, catfolk live in small clans that do not welcome outsiders.\nHuman kings and guilds pay them well to clear dangerous dungeons."
+}

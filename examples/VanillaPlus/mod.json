@@ -5,7 +5,7 @@
   "author": "SAM Example",
   "version": "1.0.0",
   "framework_min_version": "1.6.0",
-  "description": "Five new classes that feel at home in vanilla Barony — Ranger, Necromancer, Paladin, Berserker, and Trickster. Each has balanced starting stats/gear plus a small scripted signature ability.",
+  "description": "Five new classes that feel at home in vanilla Barony: Ranger, Necromancer, Paladin, Berserker, and Trickster. Each has balanced starting stats/gear plus a small scripted signature ability.",
   "classes": [
     "classes/ranger.json",
     "classes/necromancer.json",

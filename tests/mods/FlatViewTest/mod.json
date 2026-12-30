@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "flatviewtest",
+  "name": "Flat View Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.20.0",
+  "description": "The flat view, the pointer, big pixels, hidden HUD parts, pictures in the world and rooms. Run: tools/run_mod_test.sh FlatViewTest --probe hands --floor 3"
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "mptest",
+  "name": "Multiplayer Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "2.8.0",
+  "description": "Self-verifying test for co-op. Install it on BOTH copies of the game, host a LAN game (port 57165) in one and join 127.0.0.1 from a second copy started with -windowed -size=1280x720, then read sam_log.txt on the host: it runs a singleplayer sanity pass, then a two-machine pass against connected player 1, and ends in a pass, fail and skip total. Every two-machine check is proved by what the JOINER's own script reports back over sam_send_packet, not by what the host asked for. The joiner writes its own sam_log_2.txt. Two checks need a human in the second window: click the panel button and press the K key when the log asks. With no second player connected only the singleplayer section runs, and the rest is reported as skipped -- so if the joiner arrives after the run, take one staircase and the whole two-machine section runs again against them. It changes the joiner's character (one item and one spell granted then removed, STR raised and restored, and one level up that cannot be undone), so give the joiner a throwaway character. It also moves two tables every machine keeps its own copy of -- that race's unarmed damage resist and the torch's gold value -- and puts both back a few seconds later, including after a run abandoned halfway.",
+  "models": [
+    {
+      "id": "mptest:marker",
+      "file": "models/marker.vox"
+    }
+  ]
+}

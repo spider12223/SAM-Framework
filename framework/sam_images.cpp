@@ -11,16 +11,13 @@
 #include <map>
 #include <string>
 
-#ifndef EDITOR
-#	include "main.hpp"
-#	include "game.hpp"
-#	include "net.hpp"
-#	include "player.hpp"
-#	include "sam_net.hpp"   // peerMayHaveSam: do not send 'SAMI' to a machine declared stock
-#	include "ui/Frame.hpp"   // Frame::virtualScreenX/Y -- the HUD coordinate space
-#	include "ui/Image.hpp"
-#	define SAM_IMAGES_HAVE_BARONY 1
-#endif
+#include "main.hpp"
+#include "game.hpp"
+#include "net.hpp"
+#include "player.hpp"
+#include "sam_net.hpp"   // peerMayHaveSam: do not send 'SAMI' to a machine declared stock
+#include "ui/Frame.hpp"   // Frame::virtualScreenX/Y -- the HUD coordinate space
+#include "ui/Image.hpp"
 
 namespace
 {
@@ -63,7 +60,6 @@ namespace
 		return "";
 	}
 
-#ifdef SAM_IMAGES_HAVE_BARONY
 	// One overlay per player. `path` empty means nothing is showing -- that is the state
 	// every player is in until a mod calls sam_show_image, and it is what makes
 	// drawOverlay() free in vanilla.
@@ -126,7 +122,6 @@ namespace
 		net_packet->len = 20 + o.ns.size() + o.name.size();
 		sendPacketSafe(net_sock, -1, net_packet, player - 1);
 	}
-#endif
 }
 
 // ---- registry ------------------------------------------------------------------------
@@ -188,11 +183,7 @@ std::string SAMImages::resolve(const std::string& ns, const std::string& nameOrP
 			SAM_WARN(MOD, "Image '" + nameOrPath + "' is not a path inside the game folder -- refused.");
 			return "";
 		}
-#ifdef SAM_IMAGES_HAVE_BARONY
 		if ( PHYSFS_getRealDir(rel.c_str()) ) { return rel; }
-#else
-		if ( fileExists(rel) ) { return rel; }
-#endif
 		SAM_WARN(MOD, "Barony has no picture at '" + rel + "' (from '" + nameOrPath + "').");
 		return "";
 	}
@@ -239,10 +230,6 @@ std::string SAMImages::resolve(const std::string& ns, const std::string& nameOrP
 bool SAMImages::size(const std::string& ns, const std::string& nameOrPath, int& w, int& h)
 {
 	w = 0; h = 0;
-#ifndef SAM_IMAGES_HAVE_BARONY
-	(void)ns; (void)nameOrPath;
-	return false;
-#else
 	const std::string path = resolve(ns, nameOrPath);
 	if ( path.empty() ) { return false; }
 	Image* img = Image::get(path.c_str());
@@ -250,7 +237,6 @@ bool SAMImages::size(const std::string& ns, const std::string& nameOrPath, int& 
 	w = (int)img->getWidth();
 	h = (int)img->getHeight();
 	return true;
-#endif
 }
 
 // ---- overlay -------------------------------------------------------------------------
@@ -258,11 +244,6 @@ bool SAMImages::size(const std::string& ns, const std::string& nameOrPath, int& 
 bool SAMImages::show(int player, const std::string& ns, const std::string& nameOrPath,
 	int durationMs, int alpha, int fit, int x, int y, int w, int h)
 {
-#ifndef SAM_IMAGES_HAVE_BARONY
-	(void)player; (void)ns; (void)nameOrPath; (void)durationMs; (void)alpha;
-	(void)fit; (void)x; (void)y; (void)w; (void)h;
-	return false;
-#else
 	if ( player < 0 || player >= MAXPLAYERS ) { return false; }
 	if ( nameOrPath.size() > SAM_IMAGE_MAX_NAME || ns.size() > SAM_IMAGE_MAX_NS )
 	{
@@ -290,15 +271,10 @@ bool SAMImages::show(int player, const std::string& ns, const std::string& nameO
 
 	sendOverlay(player, true, o);
 	return true;
-#endif
 }
 
 bool SAMImages::hide(int player)
 {
-#ifndef SAM_IMAGES_HAVE_BARONY
-	(void)player;
-	return false;
-#else
 	if ( player < 0 || player >= MAXPLAYERS ) { return false; }
 	Overlay& o = s_overlay[player];
 	const bool had = !o.path.empty();
@@ -309,16 +285,11 @@ bool SAMImages::hide(int player)
 	o.name.clear();
 	o.durMs = 0;
 	return had;
-#endif
 }
 
 void SAMImages::applyRemote(int player, bool showIt, const std::string& ns, const std::string& name,
 	int durationMs, int alpha, int fit, int x, int y, int w, int h)
 {
-#ifndef SAM_IMAGES_HAVE_BARONY
-	(void)player; (void)showIt; (void)ns; (void)name; (void)durationMs; (void)alpha;
-	(void)fit; (void)x; (void)y; (void)w; (void)h;
-#else
 	if ( player < 0 || player >= MAXPLAYERS ) { return; }
 	if ( !showIt )
 	{
@@ -341,14 +312,10 @@ void SAMImages::applyRemote(int player, bool showIt, const std::string& ns, cons
 	o.fit     = (Uint8)(fit == FIT_CONTAIN ? FIT_CONTAIN : (fit == FIT_RECT ? FIT_RECT : FIT_STRETCH));
 	o.x = x; o.y = y; o.w = w; o.h = h;
 	if ( o.alpha == 0 ) { o.path.clear(); }
-#endif
 }
 
 void SAMImages::drawOverlay(int player, int viewX, int viewY, int viewW, int viewH)
 {
-#ifndef SAM_IMAGES_HAVE_BARONY
-	(void)player; (void)viewX; (void)viewY; (void)viewW; (void)viewH;
-#else
 	if ( player < 0 || player >= MAXPLAYERS ) { return; }
 	Overlay& o = s_overlay[player];
 	if ( o.path.empty() ) { return; }   // the vanilla path: one branch, then out
@@ -396,12 +363,10 @@ void SAMImages::drawOverlay(int player, int viewX, int viewY, int viewW, int vie
 	// the colour in, so anything other than white would tint the art.
 	img->drawColor(nullptr, dest, SDL_Rect{ 0, 0, xres, yres },
 		makeColor(255, 255, 255, o.alpha));
-#endif
 }
 
 void SAMImages::resetAll()
 {
-#ifdef SAM_IMAGES_HAVE_BARONY
 	for ( int c = 0; c < MAXPLAYERS; ++c )
 	{
 		s_overlay[c].path.clear();
@@ -409,5 +374,4 @@ void SAMImages::resetAll()
 		s_overlay[c].name.clear();
 		s_overlay[c].durMs = 0;
 	}
-#endif
 }

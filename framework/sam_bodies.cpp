@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------------
 
 	S.A.M Framework (Support All Mods)
-	sam_bodies.cpp — see sam_bodies.hpp for why the override lives at the draw site.
+	sam_bodies.cpp -- see sam_bodies.hpp for why the override lives at the draw site.
 
 -------------------------------------------------------------------------------*/
 
@@ -18,6 +18,7 @@
 #include "sam_models.hpp"   // modelIndexForId
 #include "sam_logger.hpp"  // SAM_WARN: a truncated body name must never be silent
 #include "sam_net.hpp"     // the ordered BODY op, for a client that said HELLO
+#include "sam_tuning.hpp"  // a scaled player still stands on the floor
 
 #include <unordered_map>
 #include <unordered_set>
@@ -187,6 +188,70 @@ namespace
 		p.kind = kind;
 		s_bodyPending.push_back(p);
 	}
+
+	constexpr double FLOOR_Z = 7.5;   // where feet stand; z grows downwards (sam_tuning.cpp)
+
+	// ---- players drawn as one whole model, by player number ----
+	struct PlayerLook
+	{
+		std::string body, hands;    // as the script named them; "" = none
+		double lift = 0.0;          // off the floor
+		bool resolved = false;      // the two below are this machine's
+		Anim anim;
+		int handsModel = 0;
+	};
+	PlayerLook s_players[MAXPLAYERS];
+	bool s_anyPlayer = false;
+
+	constexpr std::uint8_t OP_PLAYER_BODY = SAMNet::Op::EntityFirst + 10;   // [u8 player][str8 body][str8 hands][f64 lift]
+
+	std::string playerLookBody(int player)
+	{
+		SAMNet::Writer w;
+		w.u8((std::uint8_t)player);
+		w.str8(s_players[player].body);
+		w.str8(s_players[player].hands);
+		w.f64(s_players[player].lift);
+		return w.buf;
+	}
+
+	void storePlayerLook(int player, const std::string& body, const std::string& hands, double lift)
+	{
+		PlayerLook look;
+		look.body = body; look.hands = hands; look.lift = lift;
+		s_players[player] = look;
+		s_anyPlayer = false;
+		for ( const PlayerLook& p : s_players ) { s_anyPlayer = s_anyPlayer || !p.body.empty(); }
+	}
+
+	void onPlayerLook(const std::string& b)
+	{
+		SAMNet::Reader r(b);
+		const int player = r.u8();
+		const std::string body = r.str8(), hands = r.str8();
+		const double lift = r.f64();
+		if ( r.ok && multiplayer == CLIENT && player < MAXPLAYERS && lift >= -64.0 && lift <= 64.0 ) { storePlayerLook(player, body, hands, lift); }
+	}
+
+	void helloPlayerLooks(int player)
+	{
+		for ( int p = 0; p < MAXPLAYERS; ++p )
+		{
+			if ( !s_players[p].body.empty() ) { SAMNet::sendToClient(player, OP_PLAYER_BODY, playerLookBody(p)); }
+		}
+	}
+
+	void clearPlayerLooks()
+	{
+		for ( PlayerLook& p : s_players ) { p = PlayerLook(); }
+		s_anyPlayer = false;
+	}
+
+	struct PlayerLookRegistrar { PlayerLookRegistrar() { SAMNet::onClientOp(OP_PLAYER_BODY, &onPlayerLook); } };
+	PlayerLookRegistrar s_playerLookRegistrar;
+	SAMNet::ClearHook s_playerLookClear(&clearPlayerLooks);
+	SAMNet::ForgetHook s_playerLookForget(&clearPlayerLooks);
+	SAMNet::HelloHook s_playerLookHello(&helloPlayerLooks);
 
 	// Every game tick, on every machine, while scripts are loaded (SAMNet runs the hooks). Only a
 	// script fills the list, so this is one empty() test in every other game.
@@ -412,6 +477,7 @@ void SAMBodies::clear()
 	s_bodies.clear();
 	// Anything still waiting for the tick names uids of a game that has ended.
 	s_bodyPending.clear();
+	clearPlayerLooks();
 }
 
 int SAMBodies::count()
@@ -443,6 +509,42 @@ int SAMBodies::remoteCount()
 	return static_cast<int>(s_remoteNames.size());
 }
 
+// A model id or the name of a mod's monster, as model indices of THIS machine.
+static Anim samResolve(const std::string& bodyName)
+{
+	Anim resolved;
+	// Resolve, do not guess. The first draft decided by looking for a ':' in the payload,
+	// which is wrong in both directions: a mod.json model id is whatever the author typed
+	// and need not contain one, and a monster's display name may. Try the model registry
+	// first (an exact lookup, so a miss is free) and fall back to a body name.
+	const int samDirect = SAMModels::modelIndexForId(bodyName);
+	if ( samDirect >= 0 )
+	{
+		resolved.base = samDirect;
+	}
+	else if ( const SAMMonsters::BodyDef* def = SAMMonsters::bodyForName(bodyName.c_str()) )
+	{
+		resolved.limbs = def->anyLimb();
+		for ( int i = 0; i < 5; ++i ) { if ( !def->limb[i].empty() ) { resolved.limb[i] = SAMModels::modelIndexForId(def->limb[i]); } }
+		for ( int i = 0; i < 2; ++i ) { if ( !def->bent[i].empty() ) { resolved.bent[i] = SAMModels::modelIndexForId(def->bent[i]); } }
+		resolved.base = SAMModels::modelIndexForId(resolved.limbs ? def->head : def->model);
+		resolved.frameTicks = (def->frameTicks < 1) ? 1 : def->frameTicks;
+		resolved.yawOffsetDeg = def->yawOffsetDeg;
+		resolved.offFwd = def->offsetForward;
+		resolved.offSide = def->offsetSide;
+		resolved.offUp = def->offsetUp;
+		if ( !def->attack.empty() ) { resolved.attack = SAMModels::modelIndexForId(def->attack); }
+		if ( !def->cast.empty() )   { resolved.castFrame = SAMModels::modelIndexForId(def->cast); }
+		if ( !def->death.empty() )  { resolved.deathFrame = SAMModels::modelIndexForId(def->death); }
+		for ( const std::string& f : def->fly )
+		{
+			const int fi = SAMModels::modelIndexForId(f);
+			if ( fi >= 0 ) { resolved.fly.push_back(fi); }
+		}
+	}
+	return resolved;
+}
+
 // Pick the frame to draw for an already-resolved body.
 //
 // Barony has no skeletal animation. Vanilla creatures animate by swapping whole models --
@@ -450,21 +552,22 @@ int SAMBodies::remoteCount()
 // the entity's own tick counter so every creature is on its own beat.
 static int samPickFrame(const Anim& a, const Entity* entity)
 {
+	const int pose = entity->skill[entity->behavior == &actPlayer ? 9 : 8];   // PLAYER_ATTACK, MONSTER_ATTACK
 	// MONSTER_ATTACK is skill[8] and is non-zero for the duration of a swing. It also carries
 	// the magic wind-up and release poses, so a `cast` frame comes off the same value -- and
 	// because skill[8] is already pushed to clients, every player sees a cast without a new
 	// packet. Tested before attack: a spell is the more specific statement of the two.
 	if ( a.castFrame >= 0
-		&& (entity->skill[8] == MONSTER_POSE_MAGIC_WINDUP1
-			|| entity->skill[8] == MONSTER_POSE_MAGIC_WINDUP2
-			|| entity->skill[8] == MONSTER_POSE_MAGIC_WINDUP3
-			|| entity->skill[8] == MONSTER_POSE_MAGIC_CAST1
-			|| entity->skill[8] == MONSTER_POSE_MAGIC_CAST2
-			|| entity->skill[8] == MONSTER_POSE_MAGIC_CAST3) )
+		&& (pose == MONSTER_POSE_MAGIC_WINDUP1
+			|| pose == MONSTER_POSE_MAGIC_WINDUP2
+			|| pose == MONSTER_POSE_MAGIC_WINDUP3
+			|| pose == MONSTER_POSE_MAGIC_CAST1
+			|| pose == MONSTER_POSE_MAGIC_CAST2
+			|| pose == MONSTER_POSE_MAGIC_CAST3) )
 	{
 		return a.castFrame;
 	}
-	if ( a.attack >= 0 && entity->skill[8] != 0 ) { return a.attack; }
+	if ( a.attack >= 0 && pose != 0 ) { return a.attack; }
 
 	if ( !a.fly.empty() )
 	{
@@ -504,8 +607,88 @@ static int samLimbModel(const Anim& a, const Entity* limb)
 	return -1;
 }
 
+// The look of the player this entity is (or is a limb of), or nullptr.
+static const PlayerLook* samPlayerLook(const Entity* entity)
+{
+	if ( !s_anyPlayer || !entity || (entity->behavior != &actPlayer && entity->behavior != &actPlayerLimb) ) { return nullptr; }
+	const int p = entity->skill[2];
+	if ( p < 0 || p >= MAXPLAYERS || s_players[p].body.empty() ) { return nullptr; }
+	PlayerLook& look = s_players[p];
+	if ( !look.resolved )
+	{
+		look.anim = samResolve(look.body);
+		look.handsModel = look.hands.empty() ? 0 : std::max(0, SAMModels::modelIndexForId(look.hands));
+		look.resolved = true;
+	}
+	return look.anim.base >= 0 ? &look : nullptr;   // a machine without the mod draws the player as they are
+}
+
+bool SAMBodies::isPlayerBody(const Entity* entity)
+{
+	return s_anyPlayer && entity && entity->behavior == &actPlayer && samPlayerLook(entity);
+}
+
+// What a first-person part of such a player is drawn as: the look's hands for an arm or a casting
+// hand, 0 (nothing) for what they hold, -1 for everything else. Only drawn: what the hands hold
+// still works, and the engine still hides an arm it does not need.
+static int samHudModel(const Entity* entity)
+{
+	const auto what = entity->behavior;
+	const bool hand = what == &actHudArm || what == &actLeftHandMagic || what == &actRightHandMagic;
+	if ( !hand && what != &actHudWeapon && what != &actHudShield && what != &actHudAdditional
+		&& what != &actHudAdditional2 && what != &actHudArrowModel ) { return -1; }
+	const int p = entity->skill[(what == &actHudArm || what == &actHudWeapon) ? 11 : 2];
+	if ( p < 0 || p >= MAXPLAYERS || !players[p] ) { return -1; }
+	const PlayerLook* look = samPlayerLook(players[p]->entity);
+	return !look ? -1 : hand ? look->handsModel : 0;
+}
+
+bool SAMBodies::setPlayerBody(int player, const std::string& look, const std::string& hands, double lift, std::string& why)
+{
+	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
+	if ( player < 0 || player >= MAXPLAYERS || client_disconnected[player] ) { why = "there is no player " + std::to_string(player) + "."; return false; }
+	std::string body = look;
+	if ( !look.empty() )
+	{
+		// The monster before a model of the same name: only the monster has walking and attack frames.
+		const SAMMonsters::VariantRef* monster = SAMMonsters::variantForId(look);
+		const SAMMonsters::BodyDef* shape = monster ? SAMMonsters::bodyForName(monster->displayName.c_str()) : nullptr;
+		if ( shape && !shape->anyLimb() ) { body = monster->displayName; }   // what a body is registered under
+		const Anim a = samResolve(body);
+		if ( a.limbs || (a.base < 0 && shape && shape->anyLimb()) )
+		{
+			why = "the body of '" + look + "' is made of parts (\"limb_models\"); it must be one model.";
+			return false;
+		}
+		if ( a.base < 0 )
+		{
+			why = "'" + look + "' is neither a model (mod.json \"models\") nor a mod's monster with a \"body\".";
+			return false;
+		}
+	}
+	if ( !hands.empty() && SAMModels::modelIndexForId(hands) < 0 ) { why = "no model is registered as '" + hands + "' for the hands."; return false; }
+	if ( !(lift >= -64.0 && lift <= 64.0) ) { why = "lift must be -64 to 64."; return false; }
+	if ( body.size() > SAM_BODY_MAX_NAME || hands.size() > SAM_BODY_MAX_NAME ) { why = "that name is too long to send to the other players."; return false; }
+	const PlayerLook& now = s_players[player];
+	if ( now.body == body && now.hands == hands && now.lift == lift ) { return true; }
+	storePlayerLook(player, body, hands, lift);
+	for ( int c = 1; c < MAXPLAYERS; ++c )
+	{
+		if ( client_disconnected[c] || !players[c] || players[c]->isLocalPlayer() || !SAMNet::peerHasSam(c) ) { continue; }
+		SAMNet::sendToClient(c, OP_PLAYER_BODY, playerLookBody(player));
+	}
+	return true;
+}
+
 int SAMBodies::modelForEntity(const Entity* entity)
 {
+	if ( s_anyPlayer )
+	{
+		// 0 draws nothing: the one model is the whole player.
+		if ( const PlayerLook* look = samPlayerLook(entity) ) { return entity->behavior == &actPlayer ? samPickFrame(look->anim, entity) : 0; }
+		const int hud = entity ? samHudModel(entity) : -1;
+		if ( hud >= 0 ) { return hud; }
+	}
 	// Ordered cheapest-first. With no mod loaded (and no mod declaring a body) the map is
 	// empty and this is one bool + one integer compare per voxel draw -- the renderer never
 	// dereferences the entity, never touches a Stat.
@@ -606,35 +789,7 @@ int SAMBodies::modelForEntity(const Entity* entity)
 	Anim resolved;
 	if ( haveName )
 	{
-		// Resolve, do not guess. The first draft decided by looking for a ':' in the payload,
-		// which is wrong in both directions: a mod.json model id is whatever the author typed
-		// and need not contain one, and a monster's display name may. Try the model registry
-		// first (an exact lookup, so a miss is free) and fall back to a body name.
-		const int samDirect = SAMModels::modelIndexForId(bodyName);
-		if ( samDirect >= 0 )
-		{
-			resolved.base = samDirect;
-		}
-		else if ( const SAMMonsters::BodyDef* def = SAMMonsters::bodyForName(bodyName.c_str()) )
-		{
-			resolved.limbs = def->anyLimb();
-			for ( int i = 0; i < 5; ++i ) { if ( !def->limb[i].empty() ) { resolved.limb[i] = SAMModels::modelIndexForId(def->limb[i]); } }
-			for ( int i = 0; i < 2; ++i ) { if ( !def->bent[i].empty() ) { resolved.bent[i] = SAMModels::modelIndexForId(def->bent[i]); } }
-			resolved.base = SAMModels::modelIndexForId(resolved.limbs ? def->head : def->model);
-			resolved.frameTicks = (def->frameTicks < 1) ? 1 : def->frameTicks;
-			resolved.yawOffsetDeg = def->yawOffsetDeg;
-			resolved.offFwd = def->offsetForward;
-			resolved.offSide = def->offsetSide;
-			resolved.offUp = def->offsetUp;
-			if ( !def->attack.empty() ) { resolved.attack = SAMModels::modelIndexForId(def->attack); }
-			if ( !def->cast.empty() )   { resolved.castFrame = SAMModels::modelIndexForId(def->cast); }
-			if ( !def->death.empty() )  { resolved.deathFrame = SAMModels::modelIndexForId(def->death); }
-			for ( const std::string& f : def->fly )
-			{
-				const int fi = SAMModels::modelIndexForId(f);
-				if ( fi >= 0 ) { resolved.fly.push_back(fi); }
-			}
-		}
+		resolved = samResolve(bodyName);
 	}
 	// Do not negative-cache an entity that has no name YET. On a client the Stat arrives as a
 	// placeholder and the name follows later; caching "no body" on the first frame would pin
@@ -673,6 +828,7 @@ bool SAMBodies::hiddenByEffect(const Entity* entity)
 	// this test was added -- a spawned entity or companion with a mod model can still be hidden --
 	// without guessing about a flag the engine owns.
 	if ( !s_scriptHidden.empty() && s_scriptHidden.count(entity->getUID()) > 0 ) { return true; }
+	if ( entity->behavior == &actPlayer || (s_anyPlayer && samHudModel(entity) >= 0) ) { return true; }   // hidden means hidden: no slot to be empty
 	if ( entity->behavior != &actMonster )
 	{
 		// A "limb_models" arm or leg is a real part of the creature: the engine hides it only when
@@ -696,6 +852,7 @@ double SAMBodies::yawOffsetForEntity(const Entity* entity)
 		const int samYawPacked = (entity->skill[57] >> 16) & 0xFFFF;
 		if ( samYawPacked != 0 ) { return (double)(samYawPacked - 3600) / 10.0; }
 	}
+	if ( const PlayerLook* look = samPlayerLook(entity) ) { return look->anim.yawOffsetDeg; }
 	if ( s_bodies.empty() ) { return 0.0; }
 	auto it = s_bodies.find(entity->getUID());
 	return ( it != s_bodies.end() && it->second.base >= 0 ) ? it->second.yawOffsetDeg : 0.0;
@@ -703,6 +860,22 @@ double SAMBodies::yawOffsetForEntity(const Entity* entity)
 
 bool SAMBodies::offsetForEntity(const Entity* entity, double& fwd, double& side, double& up)
 {
+	if ( isPlayerBody(entity) )
+	{
+		// A player's own height changes with their race, their form, crouching and swimming, and none
+		// of it is about this model: put its lowest voxel on the floor and its middle on the player.
+		const PlayerLook& look = *samPlayerLook(entity);
+		const int model = samPickFrame(look.anim, entity);
+		const double half = ( model > 0 && model < nummodels && models[model] ) ? models[model]->sizez / 2.0 : 0.0;
+		double x = entity->x, y = entity->y, z = entity->z, scale = 1.0;
+		SAMTuning::scaleModel(entity, x, y, z, scale);
+		// The drawing turns fwd and side by the body's yaw_offset, but not the focal point.
+		const double turn = look.anim.yawOffsetDeg * PI / 180.0;
+		fwd = look.anim.offFwd - scale * (entity->focalx * cos(turn) + entity->focaly * sin(turn));
+		side = look.anim.offSide - scale * (entity->focaly * cos(turn) - entity->focalx * sin(turn));
+		up = look.anim.offUp - look.lift + FLOOR_Z - z - scale * (entity->focalz + half * entity->scalez / 2.0);
+		return true;
+	}
 	if ( s_bodies.empty() || !entity ) { return false; }
 	auto it = s_bodies.find(entity->getUID());
 	if ( it == s_bodies.end() || it->second.base < 0 ) { return false; }

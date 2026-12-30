@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "onlinetest",
+  "name": "Online Allies Test",
+  "author": "SAMBOSA",
+  "version": "1.0.0",
+  "framework_min_version": "3.15.0",
+  "description": "Unattended two-player test of the companion tools (colours, nametags, speech bubbles, item moves, item buttons, claimed use, lobby cards), with the JOINER as the companions' owner. Run it with tests/tools/run_mp_test.sh."
+}

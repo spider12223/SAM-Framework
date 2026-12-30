@@ -1,0 +1,11 @@
+{
+  "id": "wavetest:knight",
+  "name": "Test Knight",
+  "description": "Wears three pieces of the Ironclad set and carries the fourth.",
+  "stats": { "STR": 5, "CON": 5, "HP": 50 },
+  "starting_items": [
+    { "type": "IRON_SWORD", "equip": true, "hotbar_slot": 0 },
+    { "type": "IRON_HELM" }, { "type": "IRON_BREASTPIECE", "equip": true },
+    { "type": "IRON_BOOTS", "equip": true }, { "type": "IRON_SHIELD", "equip": true }
+  ]
+}

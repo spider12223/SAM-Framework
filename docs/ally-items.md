@@ -257,12 +257,12 @@ game that uses it.
 Run: the engine-level checks (real framework code against the real game code, a check for each
 feature) for the reasons, the identity rule, curses, species rules, the veto, both directions of
 a transfer on the host's own player, and every ticket outcome including the remote-player
-protocol against a faked channel. On a Windows build, `examples/ItemMoveTest` passes in a running
+protocol against a faked channel. On a Windows build, `tests/mods/ItemMoveTest` passes in a running
 game (56 checks), and fails on the shipped 3.12.1 exe, which has none of these calls. The player's
 half of a remote give (the item off the player at once, whole or in part) is played on player 0 by
 a test probe in the framework's own test suite, whose log check fails on the build that queued the
 destroy.
-The no-answer timeout and the matching answer are read in the code, not run. `examples/GearLockTest` (36
+The no-answer timeout and the matching answer are read in the code, not run. `tests/mods/GearLockTest` (36
 checks) also passes on a Windows build: the lock, a locked slot refusing a swap that an unlocked one allows, and the
 lock after a floor change.
 

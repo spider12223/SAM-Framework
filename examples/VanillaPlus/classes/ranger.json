@@ -2,7 +2,7 @@
   "$schema": "https://spider12223.github.io/SAM-Framework/schemas/class.schema.json",
   "id": "vanillaplus:ranger",
   "name": "Ranger",
-  "description": "A wilderness survivor and master archer — deadly at range, resourceful on the hunt.",
+  "description": "A wilderness survivor and master archer: deadly at range, resourceful on the hunt.",
   "stats": { "STR": -1, "DEX": 2, "CON": 1, "INT": -2, "PER": 2, "CHR": -1, "HP": 5, "MP": -10 },
   "skills": { "PRO_RANGED": 50, "PRO_STEALTH": 35, "PRO_SWORD": 20 },
   "starting_items": [

@@ -2,11 +2,11 @@
 
 	S.A.M Framework (Support All Mods)
 	File: sam_spells.cpp
-	Desc: implementation of the custom-spell registry (Session 1 — loader only).
+	Desc: implementation of the custom-spell registry (Session 1 -- loader only).
 
 	Parses + validates spell JSON (spell.schema.json) and assigns each a stable
 	runtime id (>= SAM_SPELL_ID_BASE = 2000) + a "namespace:spell" lookup. This half
-	is engine-decoupled — it touches no Barony types — but is compiled into the game
+	is engine-decoupled -- it touches no Barony types -- but is compiled into the game
 	build only (a later session adds the in-engine spell_t construction that needs
 	magic.hpp). Nothing here builds a castable spell yet.
 
@@ -77,7 +77,7 @@ static std::string joinPath(const std::string& dir, const std::string& file)
 	return ( back == '/' || back == '\\' ) ? (dir + file) : (dir + "/" + file);
 }
 
-// The spell.schema.json "payload" enum — used only to warn on an unknown value
+// The spell.schema.json "payload" enum -- used only to warn on an unknown value
 // (Session 1 still registers it; the payload isn't consumed until casting lands).
 static const std::vector<std::string>& payloadNames()
 {
@@ -381,7 +381,7 @@ void SAMSpells::buildEngineSpell(const SAMSpellDef& def)
 	if ( !payloadGlobal )
 	{
 		SAM_WARN(MOD, "buildEngineSpell: unknown payload '" + def.payload + "' for " + def.id
-			+ " — falling back to 'force' so the bolt still casts.");
+			+ " -- falling back to 'force' so the bolt still casts.");
 		payloadGlobal = samPayloadElement("force");
 	}
 	if ( payloadGlobal )
@@ -399,7 +399,7 @@ void SAMSpells::buildEngineSpell(const SAMSpellDef& def)
 	else
 	{
 		SAM_ERROR(MOD, "buildEngineSpell: no payload element available for " + def.id
-			+ " — leaving it inert (won't cast a working bolt) rather than crash on hit.");
+			+ " -- leaving it inert (won't cast a working bolt) rather than crash on hit.");
 	}
 	(void)selfCast;
 
@@ -416,7 +416,7 @@ void SAMSpells::buildEngineSpell(const SAMSpellDef& def)
 		def.onHitEffectSlot = slot;
 		if ( slot < 0 )
 		{
-			SAM_WARN(MOD, "spell '" + def.id + "' on_hit_effect '" + def.onHitEffect + "' is unknown — ignored. "
+			SAM_WARN(MOD, "spell '" + def.id + "' on_hit_effect '" + def.onHitEffect + "' is unknown -- ignored. "
 				"Use the effect's exact id (lowercase, with its namespace, e.g. \"mymod:plague\") or a vanilla name like EFF_POISONED.");
 		}
 		else
@@ -443,7 +443,7 @@ void SAMSpells::buildEngineSpell(const SAMSpellDef& def)
 	if ( def.onHitEffectSlot >= 0 ) { si.spellTags.insert(ItemTooltips_t::SPELL_TAG_STATUS_EFFECT); }
 	ItemTooltips.spellNameStringToSpellID[internalName] = id;
 
-	// 3) Hover description. ItemTooltips_t::getSpellDescriptionText (mod_tools.cpp:2459)
+	// 3) Hover description. ItemTooltips_t::getSpellDescriptionText (mod_tools.cpp)
 	//    looks the text up as templates["template_desc_" + internalName], a vector of
 	//    lines it joins with '\n', and falls back to the "no description" default when the
 	//    key is absent. The `description` schema field was parsed but never reached that
@@ -484,7 +484,6 @@ void SAMSpells::buildAllEngineSpells()
 {
 	for ( const auto& kv : s_registry ) { buildEngineSpell(kv.second); }
 
-#ifndef EDITOR
 	// Roadmap #21 -- the REVERSE map. getSpellbookFromSpellID answers "which book teaches this
 	// spell?" from ItemTooltips.spellItems[spellID].spellbookId, whose only vanilla writer is a
 	// `for (i < NUMITEMS)` loop -- so it can never name a custom book. Derive it from the
@@ -508,7 +507,6 @@ void SAMSpells::buildAllEngineSpells()
 		SAM_INFO(MOD, "Reverse-mapped spell " + std::to_string(spellId)
 			+ " -> custom spellbook item " + std::to_string(itemId) + ".");
 	}
-#endif
 }
 
 bool SAMSpells::grantCustomSpell(int player, const std::string& namespacedId)
@@ -522,7 +520,7 @@ bool SAMSpells::grantCustomSpell(int player, const std::string& namespacedId)
 	if ( allGameSpells.find(def->numericId) == allGameSpells.end() )
 	{
 		SAM_ERROR(MOD, "grant: engine spell not built for '" + namespacedId + "' (id "
-			+ std::to_string(def->numericId) + ") — cannot grant.");
+			+ std::to_string(def->numericId) + ") -- cannot grant.");
 		return false;
 	}
 	const bool ok = addSpell(def->numericId, player, true);
@@ -539,9 +537,7 @@ bool SAMSpells::grantCustomSpell(int player, const std::string& namespacedId)
 }
 
 /*-------------------------------------------------------------------------------
-	The script API's spell operations. One copy for both runtimes: the Lua and JS twins of
-	these used to drift (the numeric id path existed in the casters but not in the grant,
-	custom spells came back under two different names).
+	The script API's spell operations.
 -------------------------------------------------------------------------------*/
 int SAMSpells::resolveSpellRef(const std::string& spell)
 {
@@ -667,7 +663,7 @@ bool SAMSpells::grantSpell(int player, int spellId)
 		return false;
 	}
 	const std::string name = scriptName(spellId);
-	// addSpell only ever teaches a player who plays on this machine (spell.cpp:155-159): the
+	// addSpell only ever teaches a player who plays on this machine (spell.cpp): the
 	// spell list and its spell item live there and nowhere else.
 	if ( !players[player]->isLocalPlayer() )
 	{
@@ -705,7 +701,7 @@ namespace
 {
 	// A hotbar slot keeps an item uid plus a copy of the last item it held, which it uses to
 	// re-bind a lookalike later. Clearing both is what the engine does when it takes a spell
-	// off the bar (charclass.cpp:3882-3886).
+	// off the bar (charclass.cpp).
 	void samClearHotbarUid(int player, Uint32 uid)
 	{
 		auto& hotbar = players[player]->hotbar;
@@ -770,11 +766,11 @@ void SAMSpells::drainRemoveQueue()
 		if ( !found ) { continue; }   // ordinary play got there first
 		spell_t* const sp = (spell_t*)found->element;
 
-		// list_RemoveNode runs spellDeconstructor, which frees the spell_t (spell.cpp:612-650).
+		// list_RemoveNode runs spellDeconstructor, which frees the spell_t (spell.cpp).
 		// The player keeps three kinds of raw pointer to it outside the list: the selected
-		// spell, the per-hotbar alternates and the quick-cast spell (player.hpp:1767-1771).
+		// spell, the per-hotbar alternates and the quick-cast spell (player.hpp).
 		// Casting through any of them after the free is a use-after-free, so they go first,
-		// the way the engine itself drops a spell it takes away (charclass.cpp:4019-4027).
+		// the way the engine itself drops a spell it takes away (charclass.cpp).
 		if ( magic.selectedSpell() == sp )
 		{
 			magic.equipSpell(nullptr);
@@ -786,8 +782,8 @@ void SAMSpells::drainRemoveQueue()
 		}
 		if ( magic.quickCastSpell() == sp ) { magic.resetQuickCastSpell(); }
 
-		// The spell item addSpell put in the backpack (spell.cpp:458), and its shapeshift twin,
-		// whose appearance is 1000 + id for a vanilla spell (spell.cpp:375-377). Left behind,
+		// The spell item addSpell put in the backpack (spell.cpp), and its shapeshift twin,
+		// whose appearance is 1000 + id for a vanilla spell (spell.cpp). Left behind,
 		// either one sits in the bag and on the hotbar and casts nothing.
 		std::vector<Uint32> itemUids;
 		for ( node_t* node = stats[p]->inventory.first; node; node = node->next )

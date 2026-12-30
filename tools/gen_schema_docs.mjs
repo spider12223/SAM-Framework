@@ -48,10 +48,8 @@ const OUTPUTS = [
   [join(ROOT, 'gui', 'dist', 'docs', 'schema-reference.html'), 'the built copy'],
 ]
 
-// The page is CRLF and has been since it was first written; keep it that way so a regeneration
-// is a content diff and not a whole-file one.
-const NL = '\r\n'
-const toCRLF = s => s.replace(/\r\n/g, '\n').replace(/\n/g, NL)
+// LF, as .gitattributes stores it: --check compares the bytes, on Windows and on GitHub.
+const NL = '\n'
 
 const esc = s => String(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -169,7 +167,7 @@ for (const [base, label] of ORDER) {
   if (!existsSync(p)) { missing.push(`${base}.schema.json`); continue }
   const schema = JSON.parse(readFileSync(p, 'utf8'))
   const req = (schema.required || []).map(r => `<code>${esc(r)}</code>`).join(', ')
-  let s = `<section id='${base}'><h2>${base}.json &mdash; ${esc(label)}</h2>`
+  let s = `<section id='${base}'><h2>${base}.json: ${esc(label)}</h2>`
   if (schema.description) s += `<p class='blurb'>${prose(schema.description)}</p>`
   s += `<p class='req-line'>Required: ${req || 'nothing'}`
   if (schema.additionalProperties === false) {
@@ -195,16 +193,14 @@ const nav = `<nav>${navLinks.join(' &middot; ')} &middot; `
   + `<a href="https://spider12223.github.io/SAM-Framework/">Mod Builder</a> &middot; `
   + `<a href="https://github.com/spider12223/SAM-Framework">GitHub</a></nav>`
 
-const css = readFileSync(join(HERE, 'schema_docs.css'), 'utf8').trim()
+const css = readFileSync(join(HERE, 'schema_docs.css'), 'utf8').replace(/\r\n/g, NL).trim()
 
-// The stylesheet beside this file is LF like every other source file here, so normalise the
-// whole page at the end rather than leaving a block of bare LFs inside a CRLF document.
-const html = toCRLF(
+const html = (
   `<!doctype html>${NL}` +
   `<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${NL}` +
-  `<title>S.A.M Framework &mdash; Schema Reference</title><style>${NL}${css}${NL}</style>${NL}` +
+  `<title>S.A.M Framework: Schema Reference</title><style>${NL}${css}${NL}</style>${NL}` +
   `<body>${NL}` +
-  `<header><h1>S.A.M Framework</h1><div class="tagline">&mdash; Schema Reference &mdash;</div>${NL}` +
+  `<header><h1>S.A.M Framework</h1><div class="tagline">Schema Reference</div>${NL}` +
   `<p class="sub">Every field of every JSON file a mod can ship, taken straight from the schemas the game validates against.</p></header>${NL}` +
   nav + NL +
   `<main>${sections.join('')}</main>${NL}` +
