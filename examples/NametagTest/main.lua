@@ -6,7 +6,7 @@
 -- has none, and neither does Pip, a goblin made a follower (a nameless follower gets no tag), so
 -- a tag over Pip on the next floor can only be the style the host carried there. No call reads a tag's text or style, so the checks count the tag sprites riding on a
 -- creature (an "other" entity at its x, y, 6 above it, drawn as a sprite). What the tag LOOKS
--- like (colour, font, glow, range, walls, the setting, a second machine) is checked by hand.
+-- like (colour, font, glow, glint, range, walls, the setting, a second machine) is checked by hand.
 
 local pass, fail = 0, 0
 local function check(name, ok, saw)
@@ -74,6 +74,7 @@ local steps = {
 		check("setting it again keeps one tag", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
 		check("bigger sparkles: glow_size 2", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true, glow_size = 2 }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
 		check("star sparkles: glow_image", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true, glow_image = "images/spark.png" }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
+		check("a golden glint", sam_set_monster_nametag(ash, { color = 0x66CCFFFF, glow = true, glint = 0xFFD700FF }) == true and #tagsOver(ash) == 1, #tagsOver(ash))
 		check("the rename goes through", sam_set_monster_name(ash, "Ash the Kind") == true)
 		return 10
 	end,
@@ -107,6 +108,7 @@ local steps = {
 		check("refused: glow_size 0.4", sam_set_monster_nametag(ash, { glow_size = 0.4 }) == false)
 		check("refused: glow_size 5", sam_set_monster_nametag(ash, { glow_size = 5 }) == false)
 		check("refused: glow_size not a number", sam_set_monster_nametag(ash, { glow_size = "big" }) == false)
+		check("refused: glint not a number", sam_set_monster_nametag(ash, { glint = "gold" }) == false)
 		check("refused: height not a number", sam_set_monster_nametag(ash, { height = "high" }) == false)
 		check("refused: a font that does not resolve", sam_set_monster_nametag(ash, { font = "fonts/nope.ttf" }) == false)
 		check("refused: a glow_image that does not load", sam_set_monster_nametag(ash, { glow = true, glow_image = "images/nope.png" }) == false)

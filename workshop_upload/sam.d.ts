@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 406 functions, 110 events. Each function's "Multiplayer:" line starts with
+// 410 functions, 111 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -1556,11 +1556,11 @@ declare global {
   function sam_monster_can_wield(uid: number, item_type: number): boolean | undefined;
 
   /**
-   * Make a monster (or a companion) cast a spell along its own facing. Free cast, host-only.
+   * Make a monster (or a companion) cast a spell along its own facing. Free cast, host-only. With at (unreleased) it casts at a creature ({ uid }) or a tile ({ x, y }), as a player aims, without turning its body. Spells that need a target or a place (a touch spell, a wall, an area, a summon) need it: without it they do little or nothing.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript).
    */
-  function sam_monster_cast_spell(uid: number, spell: string): number | undefined;
+  function sam_monster_cast_spell(uid: number, spell: string, at?: any): number | undefined;
 
   /**
    * Send a monster into a straight-line charge for N ticks (50 = 1 second, default 50, max 500). Aims at its target if it has line of sight, otherwise charges along its current facing.
@@ -1568,6 +1568,13 @@ declare global {
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
   function sam_monster_charge(uid: number, ticks?: number): boolean;
+
+  /**
+   * Make a creature hold its shield up for that many ticks (50 to a second), in a fight or before one, with all a raised shield does for it. 0 lowers it. A new call replaces the time that is left. (unreleased)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+   */
+  function sam_monster_defend(uid: number, ticks: number): boolean;
 
   /**
    * Put an item into a monster's equipment slot. Resolves a custom "ns:item" first and falls back to a vanilla item name. An unknown slot is refused and the valid list is logged. The last three arguments are the same three sam_grant_item takes, so a monster can be given a cursed, a broken or a stacked item.
@@ -1626,11 +1633,25 @@ declare global {
   function sam_monster_lock_slot(uid: number, slot: string, locked: boolean): any;
 
   /**
+   * Make a creature parry with the weapon in its hand, as a player does with a rapier or a claymore: for 35 ticks (0.7 seconds) the weapon counts as armour in place of its shield, and a rapier strikes back at whoever hits it. (unreleased)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+   */
+  function sam_monster_parry(uid: number): boolean;
+
+  /**
    * Path a monster to a tile using the engine's real pathfinder, then put it in the hunt state so it walks there. Tile coordinates, matching sam_get_position. Returns false when the destination is unreachable.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
   function sam_monster_path_to(uid: number, tileX: number, tileY: number): boolean;
+
+  /**
+   * A monster throws one tinkering gadget from its pockets: a bomb, a decoy, a bot, or a mod item with the trait tinker_throwable. With at it throws just hard enough to land there; without, straight ahead. What an ally throws belongs to the player it follows, as if they had thrown it: a bot joins that player and counts against the number of bots they can control (those that have landed). A bomb stays the monster's own, so its friends do not set it off. (unreleased)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
+   */
+  function sam_monster_throw_item(uid: number, item_uid: number, at?: any): any;
 
   /**
    * Empty one of a monster's equipment slots. Pairs with sam_monster_equip for disarm effects and for swapping a creature's loadout mid-fight.
@@ -2312,11 +2333,18 @@ declare global {
   function sam_set_monster_name(uid: number, name: string): boolean;
 
   /**
-   * Give one creature a styled nametag: its own colour, font, glow and range, shown to every player. The tag shows the creature's current name, so a rename (sam_set_monster_name) shows at once. It replaces Barony's own tag for that creature (one is made when it has none), so there is never a second name over it, and it keeps that tag's hide rules: a wall between hides it, and so does each player's "show player nametags" setting. Calling it again restyles the same tag. (new in 3.16.0)
+   * Give one creature a styled nametag: its own colour, font, glow, glint and range, shown to every player. The tag shows the creature's current name, so a rename (sam_set_monster_name) shows at once. It replaces Barony's own tag for that creature (one is made when it has none), so there is never a second name over it, and it keeps that tag's hide rules: a wall between hides it, and so does each player's "show player nametags" setting. Calling it again restyles the same tag. (new in 3.16.0)
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Every player whose game runs S.A.M sees the styled tag; a stock game keeps Barony's own tag on its own followers.
    */
   function sam_set_monster_nametag(uid: number, opts?: any): boolean;
+
+  /**
+   * Make a creature sneak, or stop: other creatures notice it as late as they notice a sneaking player, at about half the distance. (unreleased)
+   *
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
+   */
+  function sam_set_monster_sneaking(uid: number, on: boolean): boolean;
 
   /**
    * Set a monster's stat by UID (bounded). MAXHP is capped at 32767, the enemy HP bar's wire size.
@@ -3050,6 +3078,8 @@ declare global {
     | "world.on_loot_rolled"
     /** Fires a map's Text Source runs a script with @sam=namespace:name in it (new in 3.17.0). Multiplayer: Fires on the host. */
     | "world.on_map_script"
+    /** Fires a creature that is not a player begins a melee swing, before the blow lands (unreleased). Multiplayer: Fires on the host. */
+    | "world.on_monster_attack_start"
     /** Fires a creature that is not a player gets HP back from a healing spell or a thrown healing potion (new in 3.16.0). Multiplayer: Fires on the host. */
     | "world.on_monster_healed"
     /** Fires a creature's species init has finished making its starting gear (worn slots and pockets alike), on its first tick. Multiplayer: Fires on the host, for every creature on its first tick. */

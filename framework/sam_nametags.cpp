@@ -236,6 +236,7 @@ namespace
 		w.str8(st ? name : "");
 		w.str8(st ? st->glowImage : "");   // appended: an older client stops reading before it
 		w.u16((std::uint16_t)std::lround(((st ? st->height : 0.0) + HEIGHT_MAX) * 100.0));   // appended too
+		w.u32(st ? st->glint : 0);   // and so is this
 		return w.buf;
 	}
 
@@ -280,6 +281,7 @@ namespace
 		st.name = r.str8();
 		if ( r.ok && !r.atEnd() ) { st.glowImage = r.str8(); }   // an older host sends none
 		if ( r.ok && !r.atEnd() ) { st.height = clampHeight(r.u16() / 100.0 - HEIGHT_MAX); }
+		if ( r.ok && !r.atEnd() ) { st.glint = r.u32(); }
 		if ( !r.ok || multiplayer != CLIENT || uid == 0 || uid > 0x7FFFFFFFu ) { return; }
 		if ( !(flags & F_SET) ) { clearLocal(uid); return; }
 		st.glow = (flags & F_GLOW) != 0;
@@ -371,8 +373,9 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	if ( multiplayer == CLIENT ) { why = "host only."; return false; }
 	Entity* monster = livingMonster(uid);
 	if ( !monster ) { why = "uid " + std::to_string(uid) + " is not a living monster."; return false; }
-	if ( !opts.isNil() && !opts.isMap() ) { why = "the options must be a table { color, font, glow, glow_size, glow_image, range, height, everyone }."; return false; }
+	if ( !opts.isNil() && !opts.isMap() ) { why = "the options must be a table { color, font, glow, glow_size, glow_image, glint, range, height, everyone }."; return false; }
 	if ( opts.wrongType("color", SamValue::Type::Int) && opts.wrongType("color", SamValue::Type::Num) ) { why = "color must be a number (0xRRGGBBAA)."; return false; }
+	if ( opts.wrongType("glint", SamValue::Type::Int) && opts.wrongType("glint", SamValue::Type::Num) ) { why = "glint must be a number (0xRRGGBBAA)."; return false; }
 	if ( opts.wrongType("font", SamValue::Type::Str) ) { why = "font must be a string."; return false; }
 	if ( opts.wrongType("glow", SamValue::Type::Bool) ) { why = "glow must be true or false."; return false; }
 	if ( opts.wrongType("glow_size", SamValue::Type::Int) && opts.wrongType("glow_size", SamValue::Type::Num) ) { why = "glow_size must be a number."; return false; }
@@ -382,6 +385,7 @@ bool SAMNametags::set(std::uint32_t uid, const SamValue& opts, std::string& why)
 	if ( opts.wrongType("height", SamValue::Type::Int) && opts.wrongType("height", SamValue::Type::Num) ) { why = "height must be a number."; return false; }
 	Style st;
 	st.color = (std::uint32_t)(opts.whole("color", 0) & 0xFFFFFFFFLL);
+	st.glint = (std::uint32_t)(opts.whole("glint", 0) & 0xFFFFFFFFLL);
 	st.font = opts.str("font", "");
 	st.glow = opts.flag("glow", false);
 	st.everyone = opts.flag("everyone", true);

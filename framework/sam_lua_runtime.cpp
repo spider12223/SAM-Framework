@@ -2740,7 +2740,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
-	// sam_set_monster_nametag(uid [, opts]) -> boolean. opts: { color, font, glow, glow_size, glow_image, range, height, everyone }.
+	// sam_set_monster_nametag(uid [, opts]) -> boolean. opts: { color, font, glow, glow_size, glow_image, glint, range, height, everyone }.
 	// The real work, refusals included, is SAMNametags::set, which the JS twin calls too.
 	int lua_sam_set_monster_nametag(lua_State* Ls)
 	{
@@ -2881,6 +2881,26 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::equipItem(id, slot, item)));
 #else
 		(void)uid; (void)slot; (void)itemUid;
+		lua_pushnil(Ls); return 1;
+#endif
+	}
+
+	// sam_monster_throw_item(uid, item_uid, [at]) -> { ok, reason, text }.
+	int lua_sam_monster_throw_item(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const lua_Integer uid = samCheckInteger(Ls, 1);
+		const lua_Integer itemUid = samCheckInteger(Ls, 2);
+#ifdef SAM_LUA_HAVE_BARONY
+		if ( multiplayer == CLIENT ) { SAM_WARN("LUA", "sam_monster_throw_item refused: host only."); lua_pushnil(Ls); return 1; }
+		SamValue at;
+		std::string why;
+		if ( !lua_isnoneornil(Ls, 3) && !samLuaToValue(Ls, 3, at, why) ) { SAM_WARN("LUA", "sam_monster_throw_item: the third argument holds " + why + "."); lua_pushnil(Ls); return 1; }
+		const std::uint32_t id = (uid > 0 && uid <= 0xFFFFFFFFLL) ? (std::uint32_t)uid : 0;
+		const std::uint32_t item = (itemUid > 0 && itemUid <= 0xFFFFFFFFLL) ? (std::uint32_t)itemUid : 0;
+		return samLuaPushValue(Ls, SAMAllyItems::toValue(SAMAllyItems::throwItem(id, item, at)));
+#else
+		(void)uid; (void)itemUid;
 		lua_pushnil(Ls); return 1;
 #endif
 	}
@@ -7991,6 +8011,57 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
+	// sam_monster_parry(uid) -> boolean. The work is SAMCombat::monsterParry, shared with JavaScript.
+	int lua_sam_monster_parry(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const long long uid = (long long)samCheckInteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		if ( multiplayer == CLIENT ) { SAM_WARN("LUA", "sam_monster_parry refused: host only."); lua_pushboolean(Ls, 0); return 1; }
+		std::string why;
+		const bool ok = SAMCombat::monsterParry(samResolveMonster(uid), why);
+		if ( !why.empty() ) { SAM_WARN("LUA", "sam_monster_parry: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+		return 1;
+#else
+		(void)uid; lua_pushboolean(Ls, 0); return 1;
+#endif
+	}
+
+	// sam_monster_defend(uid, ticks) -> boolean. The work is SAMMonsters::raiseShield, shared with JavaScript.
+	int lua_sam_monster_defend(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const long long uid = (long long)samCheckInteger(Ls, 1);
+		const long long ticks = (long long)samCheckInteger(Ls, 2);
+#ifdef SAM_LUA_HAVE_BARONY
+		if ( multiplayer == CLIENT ) { SAM_WARN("LUA", "sam_monster_defend refused: host only."); lua_pushboolean(Ls, 0); return 1; }
+		std::string why;
+		const bool ok = SAMMonsters::raiseShield(samResolveMonster(uid), ticks, why);
+		if ( !why.empty() ) { SAM_WARN("LUA", "sam_monster_defend: " + why); }
+		lua_pushboolean(Ls, ok ? 1 : 0);
+		return 1;
+#else
+		(void)uid; (void)ticks; lua_pushboolean(Ls, 0); return 1;
+#endif
+	}
+
+	// sam_set_monster_sneaking(uid, on) -> boolean
+	int lua_sam_set_monster_sneaking(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const long long uid = (long long)samCheckInteger(Ls, 1);
+#ifdef SAM_LUA_HAVE_BARONY
+		bool on = false;
+		if ( !samBoolReq(Ls, 2, "sam_set_monster_sneaking", &on) ) { lua_pushboolean(Ls, 0); return 1; }
+		if ( multiplayer == CLIENT ) { SAM_WARN("LUA", "sam_set_monster_sneaking refused: host only."); lua_pushboolean(Ls, 0); return 1; }
+		lua_pushboolean(Ls, SAMMonsters::setSneaking(samResolveMonster(uid), on) ? 1 : 0);
+		return 1;
+#else
+		(void)uid; lua_pushboolean(Ls, 0); return 1;
+#endif
+	}
+
 	// sam_monster_charge(uid, ticks) -> boolean
 	//
 	// Send a monster into a straight-line charge for `ticks`. This drives
@@ -9659,8 +9730,9 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
-	// sam_monster_cast_spell(uid, spell) -> missile uid | nil. Make a monster cast a spell along
-	// its own facing. Host-only, free cast.
+	// sam_monster_cast_spell(uid, spell, [at]) -> missile uid | nil. Make a monster cast a spell along
+	// its own facing. Host-only, free cast. With `at` it is aimed (SAMSpells::castFromMonster, shared
+	// with JavaScript) and answers the missile's uid, true for a cast without a missile, or false.
 	int lua_sam_monster_cast_spell(lua_State* Ls)
 	{
 		SAMLogger::noteApiCall();
@@ -9673,6 +9745,17 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		if ( !e ) { SAM_WARN("LUA", "sam_monster_cast_spell: no monster uid " + std::to_string(uid)); lua_pushnil(Ls); return 1; }
 		const int id = samResolveSpellId(spell);
 		if ( id < 0 ) { SAM_ERROR("LUA", "sam_monster_cast_spell: unknown spell '" + spell + "'."); lua_pushnil(Ls); return 1; }
+		if ( !lua_isnoneornil(Ls, 3) )
+		{
+			SamValue at;
+			std::string why;
+			Entity* aimed = nullptr;
+			if ( !samLuaToValue(Ls, 3, at, why) ) { SAM_WARN("LUA", "sam_monster_cast_spell: the third argument holds " + why + "."); lua_pushboolean(Ls, 0); return 1; }
+			const bool ok = SAMSpells::castFromMonster(e, id, at, why, aimed);
+			if ( !why.empty() ) { SAM_WARN("LUA", "sam_monster_cast_spell: " + why); }
+			if ( aimed ) { lua_pushinteger(Ls, (lua_Integer)aimed->getUID()); } else { lua_pushboolean(Ls, ok ? 1 : 0); }
+			return 1;
+		}
 		Entity* missile = samCastAimed(e, id, false, 0, 0);
 		if ( !missile ) { lua_pushnil(Ls); return 1; }
 		lua_pushinteger(Ls, (lua_Integer)missile->getUID());
@@ -11792,6 +11875,9 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_monster_path_to", lua_sam_monster_path_to);
 		samLuaRegister(L, "sam_monster_face", lua_sam_monster_face);
 		samLuaRegister(L, "sam_monster_attack", lua_sam_monster_attack);
+		samLuaRegister(L, "sam_monster_parry", lua_sam_monster_parry);
+		samLuaRegister(L, "sam_monster_defend", lua_sam_monster_defend);
+		samLuaRegister(L, "sam_set_monster_sneaking", lua_sam_set_monster_sneaking);
 		samLuaRegister(L, "sam_monster_charge", lua_sam_monster_charge);
 		samLuaRegister(L, "sam_get_monster_type", lua_sam_get_monster_type);
 		samLuaRegister(L, "sam_get_monster_name", lua_sam_get_monster_name);
@@ -11914,6 +12000,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_monster_can_equip", lua_sam_monster_can_equip);
 		samLuaRegister(L, "sam_monster_equip_item", lua_sam_monster_equip_item);
 		samLuaRegister(L, "sam_monster_use_item", lua_sam_monster_use_item);
+		samLuaRegister(L, "sam_monster_throw_item", lua_sam_monster_throw_item);
 		samLuaRegister(L, "sam_monster_unequip_to_inventory", lua_sam_monster_unequip_to_inventory);
 		samLuaRegister(L, "sam_monster_lock_slot", lua_sam_monster_lock_slot);
 		samLuaRegister(L, "sam_monster_keep_item", lua_sam_monster_keep_item);

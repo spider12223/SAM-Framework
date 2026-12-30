@@ -27,6 +27,7 @@
 #include "items.hpp"
 #include "mod_tools.hpp"   // ItemTooltips: the vanilla item names
 #include "player.hpp"
+#include "engine/audio/sound.hpp"
 #include "interface/interface.hpp"   // GenericGUIMenu: what each scroll works on
 
 #include <algorithm>
@@ -763,6 +764,116 @@ namespace SAMAllyItems
 			default: return refuse("unsupported", "It cannot use that.");
 		}
 		if ( !drank ) { return refuse("refused", "It could not drink that."); }
+		Result ok;
+		ok.ok = true;
+		return ok;
+	}
+
+	// Where a throw goes. False, with the reason in `bad`, when the table names no place.
+	static bool throwTarget(Entity* monster, const SamValue& at, double& x, double& y, bool& aimed, Result& bad)
+	{
+		aimed = false;
+		if ( at.isNil() ) { return true; }
+		if ( !at.isMap() ) { bad = refuse("bad_target", "The target must be a table { uid } or { x, y }."); return false; }
+		for ( const auto& kv : at.map )
+		{
+			if ( kv.first != "uid" && kv.first != "x" && kv.first != "y" ) { bad = refuse("bad_target", "The target knows only uid, x and y."); return false; }
+			if ( !kv.second.isNil() && !kv.second.isNumber() ) { bad = refuse("bad_target", "uid, x and y must be numbers."); return false; }
+		}
+		const auto has = [&at](const char* key) { const SamValue* v = at.get(key); return v && !v->isNil(); };
+		if ( has("x") != has("y") || (has("uid") && has("x")) ) { bad = refuse("bad_target", "Give either uid, or both x and y."); return false; }
+		if ( has("uid") )
+		{
+			const long long uid = at.whole("uid", 0);
+			Entity* target = (uid > 0 && uid <= 0x7FFFFFFFLL) ? uidToEntity((Sint32)uid) : nullptr;
+			if ( !target || target == monster ) { bad = refuse("bad_target", "There is nothing to throw it at."); return false; }
+			x = target->x;
+			y = target->y;
+			aimed = true;
+		}
+		else if ( has("x") )
+		{
+			x = at.whole("x", 0) * 16 + 8;
+			y = at.whole("y", 0) * 16 + 8;
+			if ( x < 0 || y < 0 || x >= map.width * 16 || y >= map.height * 16 ) { bad = refuse("bad_target", "That tile is off the map."); return false; }
+			aimed = true;
+		}
+		return true;
+	}
+
+	// How far a gadget flies for each unit of speed, counted the way actThrown moves it: each tick it
+	// falls it goes on by its speed, which then drops by a hundredth.
+	static double throwReach(double z, int type, int sprite)
+	{
+		const double ground = (type == TOOL_SENTRYBOT || type == TOOL_SPELLBOT) ? 3.0 : 7.5 - models[sprite]->sizey * .25;
+		double reach = 0.0, speed = 1.0, fall = -.3;
+		for ( int tick = 0; z < ground && tick < 500; ++tick )
+		{
+			fall += 0.04;
+			z += fall;
+			reach += speed;
+			speed *= .99;
+		}
+		return reach;
+	}
+
+	// The throw itself is Entity::attack's for a tinkering gadget, which gives a creature's no speed.
+	Result throwItem(std::uint32_t uid, std::uint32_t itemUid, const SamValue& at)
+	{
+		Stat* s = nullptr;
+		Entity* monster = monsterOf(uid, &s);
+		if ( !monster || s->HP <= 0 ) { return refuse("no_monster", "That is not a living monster."); }
+		Item* item = findInPockets(s, itemUid);
+		if ( !item || isWorn(s, item) ) { return refuse("not_in_pockets", "That item is not in its pockets."); }
+		if ( !itemIsThrowableTinkerTool(item) ) { return refuse("unsupported", "It cannot throw that."); }
+
+		double tx = 0.0, ty = 0.0;
+		bool aimed = false;
+		Result bad;
+		if ( !throwTarget(monster, at, tx, ty, aimed, bad) ) { return bad; }
+		const int sprite = itemModel(item);
+		double yaw = monster->yaw, speed = 1.0;   // a player's speed is 1 to 1.5
+		if ( aimed )
+		{
+			const double dx = tx - monster->x, dy = ty - monster->y, dist = sqrt(dx * dx + dy * dy);
+			const double reach = throwReach(monster->z, item->type, sprite);
+			if ( dist > reach * 1.5 + 8.0 ) { return refuse("too_far", "It cannot throw that far."); }   // half a tile short is still that tile
+			if ( dist > 0.0 ) { yaw = atan2(dy, dx); }
+			speed = reach > 0.0 ? std::min(1.5, dist / reach) : 0.0;
+		}
+
+		const int leader = leaderOf(uid);
+		Entity* owner = leader >= 0 ? players[leader]->entity : nullptr;
+		const bool bomb = item->type >= TOOL_BOMB && item->type <= TOOL_TELEPORT_BOMB;
+		if ( item->isTinkeringItemWithThrownLimit() )
+		{
+			if ( !owner ) { return refuse("no_leader", "It follows no player the bot could belong to."); }
+			if ( !playerCanSpawnMoreTinkeringBots(stats[leader]) ) { return refuse("bot_limit", "Its leader has as many bots as they can control."); }
+		}
+
+		Entity* entity = newEntity(sprite, 1, map.entities, nullptr);
+		entity->parent = bomb || !owner ? monster->getUID() : owner->getUID();
+		entity->collisionIgnoreTargets.insert(monster->getUID());   // it starts inside the thrower
+		entity->x = monster->x;
+		entity->y = monster->y;
+		entity->z = monster->z;
+		entity->yaw = yaw;
+		entity->sizex = entity->sizey = bomb ? 2 : 4;
+		entity->behavior = &actThrown;
+		entity->flags[UPDATENEEDED] = true;
+		entity->flags[PASSABLE] = true;
+		entity->skill[10] = item->type;
+		entity->skill[11] = item->status;
+		entity->skill[12] = item->beatitude;
+		entity->skill[13] = 1;
+		entity->skill[14] = item->appearance;
+		entity->skill[15] = item->identified;
+		entity->vel_x = speed * cos(yaw);
+		entity->vel_y = speed * sin(yaw);
+		entity->vel_z = -.3;
+		entity->roll -= (PI / 2 - 0.1 + (local_rng.rand() % 10) * 0.02);
+		playSoundEntity(monster, 75, 64);
+		consumeItem(item, -1);
 		Result ok;
 		ok.ok = true;
 		return ok;

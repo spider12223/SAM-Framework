@@ -96,6 +96,7 @@
 "world.on_item_deployed",
 "world.on_loot_rolled",
 "world.on_map_script",
+"world.on_monster_attack_start",
 "world.on_monster_healed",
 "world.on_monster_inventory",
 "world.on_monster_spawned",

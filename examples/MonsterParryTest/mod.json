@@ -1,0 +1,9 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "monsterparrytest",
+  "name": "Monster Parry Test",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.18.0",
+  "description": "Checks sam_monster_parry and world.on_monster_attack_start: a member with a sword parries once at a time, gains armour while it lasts and can do it again; no weapon or no weapon arm is refused; a swing is reported with its target. Run it with tools/run_mod_test.sh MonsterParryTest."
+}
