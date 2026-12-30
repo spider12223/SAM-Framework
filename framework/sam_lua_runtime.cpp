@@ -2740,7 +2740,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 #endif
 	}
 
-	// sam_set_monster_nametag(uid [, opts]) -> boolean. opts: { color, font, glow, glow_size, glow_image, range, height, everyone }.
+	// sam_set_monster_nametag(uid [, opts]) -> boolean. opts: { color, font, glow, glow_size, glow_image, glint, range, height, everyone }.
 	// The real work, refusals included, is SAMNametags::set, which the JS twin calls too.
 	int lua_sam_set_monster_nametag(lua_State* Ls)
 	{

@@ -68,7 +68,7 @@ local steps = {
 		put(ash, 1)
 		for _, it in ipairs(sam_monster_get_inventory(ash).pockets) do sam_remove_item_from_container(ash, it.type, it.count) end
 		sentry, dummy, gyro = give(ash, "TOOL_SENTRYBOT"), give(ash, "TOOL_DUMMYBOT", 2), give(ash, "TOOL_GYROBOT")
-		bombs, sword = give(ash, "TOOL_BOMB", 2), give(ash, "IRON_SWORD")
+		bombs, sword = give(ash, "TOOL_FIRE_BOMB", 2), give(ash, "IRON_SWORD")
 		return 5
 	end,
 
@@ -92,7 +92,7 @@ local steps = {
 		local x, y = at(3)
 		wild = sam_spawn_monster(x, y, "goblin")
 		sam_apply_monster_effect(wild, "PARALYZED", 9000)
-		refused("a wild goblin's bot", "no_leader", wild, give(wild, "TOOL_DUMMYBOT"), tile(2))
+		refused("a wild goblin's bot", "no_leader", wild, give(wild, "TOOL_DUMMYBOT"))      -- no target: it is not on its feet yet
 		sam_remove_entity(wild)
 		check("Ash still has them all", pocket(ash, sentry) and pocket(ash, dummy).count == 2 and pocket(ash, bombs).count == 2)
 		return 5
