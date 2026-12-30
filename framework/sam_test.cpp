@@ -44,6 +44,8 @@
 #include "sam_colors.hpp"  // -samtestprobe=colors: what a colour reaches
 #include "sam_travel.hpp"  // -samtestprobe=screen: the label over an exit
 #include "sam_tuning.hpp"  // -samtestprobe=kit: a worn weight, a draw time, a drawn size
+#include "sam_tiles.hpp"   // -samtestprobe=tiles
+#include "init.hpp"        // bindTextureAtlas, for the same
 #include "sam_mp_input.hpp" // -samtestprobe=kit: a mod's entry in an item's menu
 #include "sam_nametags.hpp" // -samtestprobe=screen: the nametags a joiner draws
 #include "sam_lua_runtime.hpp" // sendModPacket: what the joiner saw, to the host's test
@@ -416,14 +418,16 @@ namespace
 			if ( Frame* f = rest("over item ").empty() ? nullptr : slotOf(uidToItem((Uint32)std::strtoul(rest("over item ").c_str(), nullptr, 10))) ) { s_at = f->getAbsoluteSize(); found = true; }
 			const std::string entry = rest("over menu ");
 			Frame* menu = entry.empty() ? nullptr : players[clientnum]->inventoryUI.interactFrame;
+			std::string shown;
 			for ( Field* t : menu ? menu->getFields() : std::vector<Field*>() )
 			{
+				if ( !t->isDisabled() ) { shown += std::string(" [") + t->getText() + "]"; }
 				if ( t->isDisabled() || entry != t->getText() ) { continue; }
 				const SDL_Rect f = menu->getAbsoluteSize(), r = t->getSize();
 				s_at = SDL_Rect{ f.x + r.x, f.y + r.y, r.w, r.h };
 				found = true;
 			}
-			if ( !found ) { SAM_INFO(MOD, "hands: nothing there for '" + now + "'"); }
+			if ( !found ) { SAM_INFO(MOD, "hands: nothing there for '" + now + "'" + (entry.empty() ? "" : ", the menu has" + (shown.empty() ? std::string(" nothing") : shown))); }
 			next({ "move", "move" });   // the engine swallows a session's first
 		}
 		else if ( now == "left" ) { next({ "hold", "release" }); }
@@ -509,7 +513,9 @@ namespace
 			getColor((Uint32)tag->skill[1], &r, &g, &b, &a);
 			Entity* of = uidToEntity(tag->parent);
 			snprintf(buf, sizeof buf, "|%02X%02X%02X%02X|%d|%.1f", r, g, b, a, st->glow ? 1 : 0, of ? of->z - 6 - tag->z : -99.0);
-			s_seenNow["tag:" + std::to_string(tag->parent)] = st->name + buf;
+			std::string shown = st->name + buf;
+			if ( st->glint ) { snprintf(buf, sizeof buf, "|%08X", st->glint); shown += buf; }
+			s_seenNow["tag:" + std::to_string(tag->parent)] = shown;
 		}
 		for ( auto& kv : players[clientnum]->worldUI.worldTooltipDialogue.sharedDialogues )
 		{
@@ -749,6 +755,30 @@ namespace
 		SAM_INFO(MOD, "Interface probe: slot box " + pictureColor(HOTBAR_BOX)
 			+ ", selected slot " + pictureColor("*#images/ui/HUD/hotbar/HUD_Quickbar_Slot_HighlightBox_02.png")
 			+ ", another picture " + pictureColor("*images/ui/HUD/HUD_Hunger_00.png") + ".");
+	}
+
+	// -samtestprobe=tiles: the middle pixel of each of these tiles, read back from the texture the
+	// walls and floors are drawn with.
+	void probeTiles()
+	{
+		GLint w = 0, h = 0;
+		glActiveTexture(GL_TEXTURE2);
+		bindTextureAtlas(0);
+		glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &w);
+		glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &h);
+		std::vector<Uint8> px((size_t)w * h * 4);
+		if ( !px.empty() ) { glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); }
+		glActiveTexture(GL_TEXTURE0);
+		std::string seen;
+		for ( const char* name : { "tilestest:wall", "tilestest:floor", "tilestest:pool", "tilestest:missing" } )
+		{
+			const int at = SAMTiles::indexFor(name), size = w / 32;
+			const size_t pixel = at < 0 ? px.size() : ((size_t)(at / 32 * size + size / 2) * w + at % 32 * size + size / 2) * 4;
+			char color[16] = "none";
+			if ( pixel + 3 < px.size() ) { snprintf(color, sizeof color, "%02X%02X%02X", px[pixel], px[pixel + 1], px[pixel + 2]); }
+			seen += std::string(" ") + name + " " + color + ";";
+		}
+		SAM_INFO(MOD, "Tiles probe:" + seen);
 	}
 
 	// (3.16.0) -samtestprobe=colors: what a creature's colour reaches (sam_set_entity_color). Player 1
@@ -1305,6 +1335,7 @@ void tick()
 		if ( s_probe == "allygive" ) { probeAllyGive(); }
 		else if ( s_probe == "colors" ) { probeColors(); }
 		else if ( s_probe == "uitheme" ) { probeUiTheme(); }
+		else if ( s_probe == "tiles" ) { probeTiles(); }
 		else if ( s_probe.rfind("select:", 0) == 0 ) { probeSelectSpell(s_probe.substr(7)); }
 		else { SAM_WARN(MOD, "No test probe is called '" + s_probe + "'."); }
 	}

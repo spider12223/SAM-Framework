@@ -1,6 +1,7 @@
 // Draws the Mod Builder's pixel art (window frames, plaques, the selector brackets, the fleur-de-lis,
 // gems, the stone floor) from the ASCII maps below and writes them to src/pixel-art.css as CSS custom
-// properties holding SVG data URIs.
+// properties holding SVG data URIs. The installer wears the same look, so the pieces it uses are written
+// from the same maps to installer/art/ as small PNGs (one pixel per character) and its icon.
 //
 //   node scripts/pixel-art.mjs
 //
@@ -8,12 +9,14 @@
 // is one art pixel per character; the CSS scales them by whole numbers (2px a pixel) with
 // border-image or background-size, so every edge stays crisp. Run it again after editing a map and
 // commit the regenerated CSS with it.
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { crc32, deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(here, '../src/pixel-art.css');
+const INSTALLER = path.resolve(here, '../../installer/art');
 
 // One palette for every map. '.' is transparent.
 const C = {
@@ -570,7 +573,7 @@ const ICONS = {
 // ---------------------------------------------------------------- the stone floor
 // Barony's menus sit on a dark slate speckled with light. A fixed-seed scatter, so a tile is the same on
 // every build.
-function stoneTile(ground, specks, seed = 0x5a3d, size = 32) {
+function stoneRows(seed = 0x5a3d, size = 32) {
   const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   const rows = [];
   for (let y = 0; y < size; y++) {
@@ -581,8 +584,12 @@ function stoneTile(ground, specks, seed = 0x5a3d, size = 32) {
     }
     rows.push(r);
   }
-  return svg(rows, specks, ground);
+  return rows;
 }
+const FLOOR = { '.': '#141925', b: '#1c2232', c: '#191e2c', d: '#26304a' };
+const SLATE = { '.': '#1c2333', b: '#242c3f', c: '#20283a', d: '#303b56' };
+const SLATE_SEED = 0x1f7b;
+const stoneTile = (pal, seed) => svg(stoneRows(seed), pal, pal['.']);
 
 const vars = {
   '--px-window': svg(WINDOW),
@@ -614,8 +621,8 @@ const vars = {
   '--px-grip': svg(GRIP),
   '--px-knot': svg(KNOT),
   // the floor, and the lighter slate inside every window
-  '--px-stone': stoneTile('#141925', { b: '#1c2232', c: '#191e2c', d: '#26304a' }),
-  '--px-stone-window': stoneTile('#1c2333', { b: '#242c3f', c: '#20283a', d: '#303b56' }, 0x1f7b),
+  '--px-stone': stoneTile(FLOOR),
+  '--px-stone-window': stoneTile(SLATE, SLATE_SEED),
   ...Object.fromEntries(Object.entries(ICONS).map(([name, rows]) => [`--icon-${name}`, svg(outlined(rows), ICON_PAL)])),
 };
 
@@ -626,3 +633,111 @@ ${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join('\n')}
 `;
 writeFileSync(OUT, css);
 console.log(`wrote ${path.relative(process.cwd(), OUT)} (${Object.keys(vars).length} images)`);
+
+// ---------------------------------------------------------------- the installer's copies
+// A map's stretchable middle (everything inside the slice) widened to `mid` pixels, so the installer has
+// fewer, larger tiles to lay; `fill` paints that middle, as the stone does inside a window.
+function widen(rows, slice, mid, fill = null) {
+  const grow = (line) => [...line.slice(0, slice), ...Array(mid).fill(line[slice]), ...line.slice(-slice)];
+  return grow(rows).map((r, y) => grow([...r]).map((c, x) => {
+    const inside = [x, y].every((v) => v >= slice && v < slice + mid);
+    return inside && fill ? fill[y - slice][x - slice] : c;
+  }).join(''));
+}
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const shade = (pal, fn) => Object.fromEntries(Object.entries(pal).map(([k, hex]) =>
+  [k, `#${fn(rgb(hex)).map((v) => Math.min(255, Math.round(v)).toString(16).padStart(2, '0')).join('')}`]));
+// The website's hover and disabled filters (brightness(1.1); grayscale(0.85) brightness(0.7)).
+const HOVER = shade(C, (c) => c.map((v) => v * 1.1));
+const OFF = shade(C, ([r, g, b]) => [r, g, b].map((v) => 0.7 * (0.15 * v + 0.85 * (0.21 * r + 0.72 * g + 0.07 * b))));
+
+function png(rows, pal = C, zoom = 1) {
+  const w = rows[0].length * zoom;
+  const h = rows.length * zoom;
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const hex = pal[rows[Math.floor(y / zoom)][Math.floor(x / zoom)]];
+      if (hex) raw.set([...rgb(hex), 255], y * (w * 4 + 1) + 1 + x * 4);
+    }
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(h, 4);
+  head.set([8, 6], 8); // 8 bits a channel, RGBA
+  return Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+// The icon: an S in gold on a crimson plaque, with the dark drop shadow the site's lettering has.
+const LETTER = [
+  '.YYYYYY.',
+  'YYY..YYY',
+  'YYY.....',
+  'YGGGGGG.',
+  '.GGGGGGG',
+  '.....GGG',
+  'GGG..GGG',
+  '.gggggg.',
+];
+const ICON = widen(recolor(PLAQUE, CRIMSON), 3, 10).map((r, y) => [...r].map((c, x) => {
+  const at = (dy) => LETTER[y - 4 - dy]?.[x - 4];
+  const lit = [at(0), at(1) && 'K'].find((v, i) => v && (i ? at(1) !== '.' : v !== '.'));
+  return lit ?? c;
+}).join(''));
+
+function ico(sizes) {
+  const images = sizes.map((s) => png(ICON, C, s / 16));
+  const head = Buffer.alloc(6 + 16 * sizes.length);
+  head.writeUInt16LE(1, 2);
+  head.writeUInt16LE(sizes.length, 4);
+  let at = head.length;
+  sizes.forEach((s, i) => {
+    const o = 6 + 16 * i;
+    head.set([s % 256, s % 256], o);
+    head.writeUInt16LE(1, o + 4);
+    head.writeUInt16LE(32, o + 6);
+    head.writeUInt32LE(images[i].length, o + 8);
+    head.writeUInt32LE(at, o + 12);
+    at += images[i].length;
+  });
+  return Buffer.concat([head, ...images]);
+}
+
+const plaque = (name, wood) => {
+  const up = widen(recolor(PLAQUE, wood), 3, 16);
+  return {
+    [name]: png(up),
+    [`${name}-hover`]: png(up, HOVER),
+    [`${name}-down`]: png(widen(recolor(PLAQUE_DOWN, wood), 3, 16)),
+    [`${name}-off`]: png(up, OFF),
+    [`${name}-focus`]: png(recolor(up, { K: 'W' }), HOVER),
+  };
+};
+const pieces = {
+  floor: png(stoneRows(), FLOOR),
+  slate: png(stoneRows(SLATE_SEED), SLATE),
+  // The slate's letters are moved out of the way of the frame's: b, c, d and '.' mean other things there.
+  window: png(widen(WINDOW, 5, 32, recolor(stoneRows(SLATE_SEED), { '.': '0', b: '1', c: '2', d: '3' })),
+    { ...C, 0: SLATE['.'], 1: SLATE.b, 2: SLATE.c, 3: SLATE.d }),
+  ...plaque('gold', {}),
+  ...plaque('oak', OAK),
+  row: png(widen(FIELD, 3, 16)),
+  'row-advice': png(widen(recolor(FIELD, { S: 'A' }), 3, 16)),
+  fleur: png(FLEUR),
+  crosses: png(CROSSES),
+  knot: png(KNOT),
+  ...Object.fromEntries(Object.entries(GEMS).map(([name, pal]) => [name, png(GEM, { ...C, ...pal })])),
+  icon: png(ICON),
+};
+mkdirSync(INSTALLER, { recursive: true });
+for (const [name, data] of Object.entries(pieces)) writeFileSync(path.join(INSTALLER, `${name}.png`), data);
+writeFileSync(path.join(INSTALLER, 'icon.ico'), ico([16, 32, 48, 64, 128, 256]));
+console.log(`wrote ${path.relative(process.cwd(), INSTALLER)} (${Object.keys(pieces).length} images and the icon)`);

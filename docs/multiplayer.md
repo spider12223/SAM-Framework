@@ -432,7 +432,7 @@ fires once, on the host, when the spell is actually learned.
   packet, which can occasionally be lost. The returned distance is what the host computed.
 - `sam_set_position` and `sam_move_entity` on a ground item or a bag of gold that has **already
   come to rest** place it exactly where you ask and leave it there: in mid-air, in a wall alcove, on a ledge, over a pit.
-  It does not fall, in any mode. Use `sam_push_entity` when you want it to fall or slide — that
+  It does not fall, in any mode. Use `sam_apply_force` when you want it to fall or slide — that
   call wakes the item on purpose. An item still in flight is simply moved mid-fall and lands where
   it lands. Every player whose game runs S.A.M sees the move; a player whose game does not keeps
   seeing it where it was, and the host says so once in the log.

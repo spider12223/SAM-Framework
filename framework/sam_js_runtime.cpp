@@ -95,6 +95,7 @@ extern "C" {
 #	include "sam_windows.hpp" // the game's own windows: sam_open_window, sam_is_window_open
 #	include "sam_catalog.hpp"  // reading the game content registries
 #	include "sam_world.hpp"   // world queries, terrain, mechanisms
+#	include "sam_tiles.hpp" // tiles of a mod's own
 #	include "sam_world_state.hpp" // per-character mod state carried in the savegame
 #	include "sam_workshop.hpp" // SAMModManifest (sam_get_mods)
 #	include "sam_net.hpp"     // multiplayer contracts + the channel that carries a call to its player
@@ -1466,6 +1467,17 @@ namespace
 		return JS_NewInt64(ctx, (int64_t)e->getUID());
 	}
 
+	// sam_tile_id("GrayBrick" | "namespace:tile") -> number|undefined
+	JSValue js_sam_tile_id(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv)
+	{
+		SAMLogger::noteApiCall();
+		if ( argc < 1 ) { return JS_UNDEFINED; }
+		std::string name;
+		{ const char* s = JS_ToCString(ctx, argv[0]); if ( s ) { name = s; JS_FreeCString(ctx, s); } }
+		const int id = SAMTiles::indexFor(name);
+		return id < 0 ? JS_UNDEFINED : JS_NewInt32(ctx, id);
+	}
+
 	// sam_item_id("VANILLA_NAME" | "namespace:item") -> number|undefined. Resolve an item
 	// type's numeric id, for matching against event fields like on_block's shield_type.
 	// A name containing ':' resolves a custom S.A.M item; otherwise the vanilla tooltip
@@ -2554,7 +2566,7 @@ namespace
 			return JS_UNDEFINED;
 		}
 		SAMLua::beforeMonsterDamageModify((long long)v);
-		return JS_UNDEFINED;
+		return JS_TRUE;
 	}
 
 	// sam_modify_value(new_value) — see the Lua runtime. Parity matters: the same script
@@ -2572,7 +2584,7 @@ namespace
 			return JS_UNDEFINED;
 		}
 		SAMLua::hookValueModify((long long)v);
-		return JS_UNDEFINED;
+		return JS_TRUE;
 	}
 
 	// v0.7.0 Feature 2: sam_deal_damage(entity_uid, amount) — deal damage to any entity
@@ -10088,6 +10100,7 @@ namespace
 		samJsRegister(ctx, g, "sam_list_data_keys", js_sam_list_data_keys, 0);
 		samJsRegister(ctx, g, "sam_spawn_item", js_sam_spawn_item, 6);
 		samJsRegister(ctx, g, "sam_item_id", js_sam_item_id, 1);
+		samJsRegister(ctx, g, "sam_tile_id", js_sam_tile_id, 1);
 		samJsRegister(ctx, g, "sam_message", js_sam_message, 2);
 		samJsRegister(ctx, g, "sam_play_sound", js_sam_play_sound, 2);
 		samJsRegister(ctx, g, "sam_get_nearby_entities", js_sam_get_nearby_entities, 2);

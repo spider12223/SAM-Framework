@@ -108,6 +108,8 @@ export function buildManifest(meta, paths, audio = {}) {
   // Likewise the declared pictures, prefab rooms and plugins (see importZip.js).
   if (Array.isArray(meta.images) && meta.images.length) manifest.images = meta.images;
   if (meta.rooms && typeof meta.rooms === 'object' && Object.keys(meta.rooms).length) manifest.rooms = meta.rooms;
+  if (Array.isArray(meta.tiles) && meta.tiles.length) manifest.tiles = meta.tiles;
+  if (meta.paint_maps && typeof meta.paint_maps === 'object' && Object.keys(meta.paint_maps).length) manifest.paint_maps = meta.paint_maps;
   manifest.plugins = Array.isArray(meta.plugins) ? meta.plugins : [];
   manifest.description = meta.description ?? '';
   return manifest;

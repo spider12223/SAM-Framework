@@ -1328,7 +1328,9 @@ void SAMMonsters::holdShield(Entity* my)
 	if ( s_shields.empty() ) { return; }
 	const auto it = s_shields.find(my->getUID());
 	if ( it == s_shields.end() ) { return; }
-	const bool up = (std::int32_t)(it->second - ::ticks) > 0;
+	// Gone, broken or swapped for a quiver: the order ends. Else Barony lowers what this raises, every tick, on the clients too.
+	const Stat* st = my->getStats();
+	const bool up = (std::int32_t)(it->second - ::ticks) > 0 && st && st->shield && !itemTypeIsQuiver(st->shield->type);
 	if ( !up ) { s_shields.erase(it); }
 	const int want = up ? MONSTER_DEFEND_HOLD : MONSTER_DEFEND_NONE;
 	if ( my->monsterDefend != want )

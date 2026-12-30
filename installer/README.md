@@ -32,6 +32,19 @@ Two constraints follow from this, and both matter:
 `resolve_payload()` still honours a bundled payload if one is present, so an
 offline/bundled build is a one-line `.spec` change away (see below).
 
+## The look
+
+The windows wear the Mod Builder's look: the same colours, frames, plaques, gems and fonts. Everything is in
+`art/`:
+
+- The PNGs and `icon.ico` are drawn by `node gui/scripts/pixel-art.mjs` from the website's own pixel maps.
+  Edit the maps there, run it, then rebuild the installer. Do not edit the PNGs.
+- `Pixelify Sans` (titles, bands, buttons) and `Barlow` (everything a person reads) are the website's fonts as
+  TTF, both under the SIL Open Font License (`art/OFL.txt`). The installer lends them to itself while it runs and
+  installs nothing on the PC.
+
+`python layout_test.py` checks the plan screen on a short and on a tall display.
+
 ## Build
 
 0. `python ../tools/check_versions.py` — fails if any file still carries the old
@@ -39,7 +52,7 @@ offline/bundled build is a one-line `.spec` change away (see below).
    guard so it can't happen quietly again.
 1. `pip install pyinstaller`
 2. `pyinstaller SAM_Framework_Installer.spec`
-3. Output: `dist/SAM_Framework_Installer.exe` (~11 MB — that's PyInstaller's
+3. Output: `dist/SAM_Framework_Installer.exe` (~12 MB — that's PyInstaller's
    Python + tkinter runtime; the payload is no longer inside)
 
 ### Building an offline/bundled installer instead
@@ -51,7 +64,7 @@ Populate `payload/` with the two runtime files (release artifacts, **not** commi
 - `payload/typescript.js`  — from `../framework/typescript/typescript.js`
 
 ```python
-datas=[('payload/sam_barony.exe', '.'), ('payload/typescript.js', '.')],
+datas=[('art', 'art'), ('payload/sam_barony.exe', '.'), ('payload/typescript.js', '.')],
 ```
 
 `resolve_payload()` prefers a bundled payload when it finds one, so no code changes

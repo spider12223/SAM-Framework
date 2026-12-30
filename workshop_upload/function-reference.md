@@ -1,6 +1,6 @@
 # S.A.M function reference
 
-Every script function the framework exposes: **410 functions** and **111 events**.
+Every script function the framework exposes: **411 functions** and **111 events**.
 All of them work identically in Lua, JavaScript and TypeScript.
 
 This page is generated from the API definition, so it cannot fall behind the code. If a
@@ -21,7 +21,7 @@ the kind, so the line is always what really happens:
 | `read` (52) | Reads a player. The host can read everyone; a client can read only its own player. |
 | `all` (17) | Changes a table every machine keeps (class and item patches, species resists). A host call runs everywhere and reaches players who join later. |
 | `local` (31) | Answers for the machine running it: its clock, its files, its music. |
-| `any` (62) | The same answer on every machine. Safe anywhere. |
+| `any` (63) | The same answer on every machine. Safe anywhere. |
 
 Every event ends with a **Multiplayer:** line that says which machine it fires on and for
 whom. The whole model, with examples, and how to test co-op on one computer:
@@ -62,7 +62,7 @@ For guides and worked examples, see [scripting-reference.md](scripting-reference
 - [Sound & music](#sound-music) (6)
 - [Spells](#spells) (10)
 - [Status effects](#status-effects) (9)
-- [Terrain](#terrain) (9)
+- [Terrain](#terrain) (10)
 - [Timers](#timers) (3)
 - [Truth](#truth) (17)
 - [World](#world) (27)
@@ -2329,7 +2329,7 @@ Whether a creature's AI knows how to use a kind of item. Only five species have 
 
 ### `sam_monster_charge(uid, [ticks])`
 
-Send a monster into a straight-line charge for N ticks (50 = 1 second, default 50, max 500). Aims at its target if it has line of sight, otherwise charges along its current facing.
+Send a monster into a straight-line charge for N ticks (50 = 1 second, default 50, max 500). Aims at its target if it has line of sight, otherwise charges along its current facing. A creature that is asleep or paralysed stays where it is.
 
 Self-terminating: it stops when the timer ends OR the instant it hits anything, so you cannot wedge a monster in a wall. Drives a charge behaviour that shipped in the engine fully written but unreachable.
 
@@ -2344,9 +2344,9 @@ Self-terminating: it stops when the timer ends OR the instant it hits anything, 
 
 ### `sam_monster_defend(uid, ticks)`
 
-Make a creature hold its shield up for that many ticks (50 to a second), in a fight or before one, with all a raised shield does for it. 0 lowers it. A new call replaces the time that is left. (unreleased)
+Make a creature hold its shield up for that many ticks (50 to a second), in a fight or before one, with all a raised shield does for it. 0 lowers it. A new call replaces the time that is left. (new in 3.19.0)
 
-It does not begin an attack while the shield is up, and a swing that already began finishes first. A quiver is not a shield. The shield comes down at once when it is taken away. Barony draws the raised arm only for kinds that have one, humans among them.
+It does not begin an attack while the shield is up, and a swing that already began finishes first. A quiver is not a shield. The shield comes down at once when it is taken away or breaks, and that ends the order: a new shield needs a new call. Barony draws the raised arm only for kinds that have one, humans among them.
 
 | argument | type |
 |---|---|
@@ -2403,7 +2403,7 @@ The monster counterpart of sam_has_effect — e.g. react when a monster you just
 
 ### `sam_monster_parry(uid)`
 
-Make a creature parry with the weapon in its hand, as a player does with a rapier or a claymore: for 35 ticks (0.7 seconds) the weapon counts as armour in place of its shield, and a rapier strikes back at whoever hits it. (unreleased)
+Make a creature parry with the weapon in its hand, as a player does with a rapier or a claymore: for 35 ticks (0.7 seconds) the weapon counts as armour in place of its shield, and a rapier strikes back at whoever hits it. (new in 3.19.0)
 
 It works with any melee weapon, though Barony lets players parry only with a rapier or a claymore: check the weapon yourself if you want the same rule. False without a word in the log while the creature is swinging, casting or already parrying; with one when it holds no melee weapon or its kind has no weapon arm (a rat, a spider). A swing it begins afterwards takes over the arm, but the parry runs on. Pair it with world.on_monster_attack_start to answer a blow.
 
@@ -2508,7 +2508,7 @@ A style is not kept in the save file: set it again after a load. A follower that
 | argument | type |
 |---|---|
 | `uid` | uid |
-| `opts` *(optional)* | table — one of: `color: int (0xRRGGBBAA; default the vanilla colour)`, `font: string (a font path inside your mod, the form sam_ui_font takes, e.g. "fonts/myfont.ttf#32#2"; default Barony's own)`, `glow: boolean (a soft pulse and a few sparkle motes; default false)`, `glow_size: number (the sparkle motes' size, times the default; 0.5 to 4, default 1)`, `glow_image: string (a picture inside your mod drawn as each sparkle mote, up to 64 x 64, e.g. "images/spark.png"; default a + in the tag's font)`, `glint: int (0xRRGGBBAA, e.g. 0xFFD700FF for gold; unreleased; a band of light in this colour crosses the letters every 3 seconds; default none)`, `range: number (tiles from the viewing player; 1 to 64, default 8)`, `height: number (how far above Barony's own height the tag sits, in world units, 16 to a tile; negative is lower; past -6 or 6 counts as that; default 0)`, `everyone: boolean (every player sees it; false: only its leader's machine; default true)` |
+| `opts` *(optional)* | table — one of: `color: int (0xRRGGBBAA; default the vanilla colour)`, `font: string (a font path inside your mod, the form sam_ui_font takes, e.g. "fonts/myfont.ttf#32#2"; default Barony's own)`, `glow: boolean (a soft pulse and a few sparkle motes; default false)`, `glow_size: number (the sparkle motes' size, times the default; 0.5 to 4, default 1)`, `glow_image: string (a picture inside your mod drawn as each sparkle mote, up to 64 x 64, e.g. "images/spark.png"; default a + in the tag's font)`, `glint: int (0xRRGGBBAA, e.g. 0xFFD700FF for gold; new in 3.19.0; a band of light in this colour crosses the letters every 3 seconds; default none)`, `range: number (tiles from the viewing player; 1 to 64, default 8)`, `height: number (how far above Barony's own height the tag sits, in world units, 16 to a tile; negative is lower; past -6 or 6 counts as that; default 0)`, `everyone: boolean (every player sees it; false: only its leader's machine; default true)` |
 
 **Returns:** true when the style is set (boolean); false, with the reason in the log, for a uid that is not a living monster, a range outside 1..64, a value of the wrong kind, or a font that does not load on the host or whose size is outside 8..128
 
@@ -2516,7 +2516,7 @@ A style is not kept in the save file: set it again after a load. A follower that
 
 ### `sam_set_monster_sneaking(uid, on)`
 
-Make a creature sneak, or stop: other creatures notice it as late as they notice a sneaking player, at about half the distance. (unreleased)
+Make a creature sneak, or stop: other creatures notice it as late as they notice a sneaking player, at about half the distance. (new in 3.19.0)
 
 It changes only how well others see it, not how fast it walks or how it looks. As for a player, a raised shield ends the benefit while it is up. Gone when the creature dies or the floor changes, and not saved: set it again after either.
 
@@ -3133,7 +3133,7 @@ The lock is kept in the ally's attributes under the key samlk; that key is reser
 
 ### `sam_monster_throw_item(uid, item_uid, [at])`
 
-A monster throws one tinkering gadget from its pockets: a bomb, a decoy, a bot, or a mod item with the trait tinker_throwable. With at it throws just hard enough to land there; without, straight ahead. What an ally throws belongs to the player it follows, as if they had thrown it: a bot joins that player and counts against the number of bots they can control (those that have landed). A bomb stays the monster's own, so its friends do not set it off. (unreleased)
+A monster throws one tinkering gadget from its pockets: a bomb, a decoy, a bot, or a mod item with the trait tinker_throwable. With at it throws just hard enough to land there; without, straight ahead. What an ally throws belongs to the player it follows, as if they had thrown it: a bot joins that player and counts against the number of bots they can control (those that have landed). A bomb stays the monster's own, so its friends do not set it off. (new in 3.19.0)
 
 It reaches no further than a player's throw: about 2 tiles, and a little more for a bomb; further is too_far. A wall or a creature in the way stops it short. A refusal uses nothing up. The gadget lands about half a second later, and Barony then places it as it does a player's: on water or lava it stays an item (a gyrobot does not), and world.on_item_deployed fires for everything but a bomb. A worn item is not_in_pockets. Any monster can throw a bomb or a decoy, but a bot needs a player to follow. The arm does not move.
 
@@ -3143,7 +3143,7 @@ It reaches no further than a player's throw: about 2 tiles, and a little more fo
 | `item_uid` | uid (an item in the monster's pockets) |
 | `at` *(optional)* | table — one of: `uid: the creature or thing to throw at`, `x, y: the tile to throw at, instead of uid` |
 
-**Returns:** a table { ok, reason, text }: ok is true when it was thrown; otherwise reason is one of no_monster, not_in_pockets, unsupported, bad_target, too_far, and for a bot no_leader, bot_limit. text is a sentence for the log.
+**Returns:** a table { ok, reason, text }: ok is true when it was thrown; otherwise reason is one of no_monster, not_in_pockets, unsupported, broken, bad_target, too_far, and for a bot no_leader, bot_limit. text is a sentence for the log.
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
 
@@ -4692,15 +4692,15 @@ Teach a player a spell: a vanilla SPELL_ name, a custom "namespace:spell", or th
 
 ### `sam_monster_cast_spell(uid, spell, [at])`
 
-Make a monster (or a companion) cast a spell along its own facing. Free cast, host-only. With at (unreleased) it casts at a creature ({ uid }) or a tile ({ x, y }), as a player aims, without turning its body. Spells that need a target or a place (a touch spell, a wall, an area, a summon) need it: without it they do little or nothing.
+Make a monster (or a companion) cast a spell along its own facing. Free cast, host-only. With at (new in 3.19.0) it casts at a creature ({ uid }) or a tile ({ x, y }), as a player aims, without turning its body. Spells that need a target or a place (a touch spell, a wall, an area, a summon) need it: without it they do little or nothing.
 
-Reach is Barony's own for a creature's cast: the spell's distance, at least 4 tiles, plus one, cut short by a wall. A touch spell needs a uid in reach and in sight, and answers false without a word in the log when it is not; anything wrong with the table is false with the reason in the log. Spells cast on a wall (Tunnel, Windgate) are refused. charge does what holding a focus does for a player: a holy one (spell_foci_light_...) helps every friend around the caster, a dark one (spell_foci_dark_...) opens in front of it, up to 4 tiles away. The creature needs no focus in its hand, and its charge does not build up by itself: wait as long as you want it to take.
+Barony spares a player's friends from that player's own spells only: a cloud a companion makes (a spore or mycelium bomb) hurts its own party too. Reach is Barony's own for a creature's cast: the spell's distance, at least 4 tiles, plus one, cut short by a wall. A touch spell needs a uid in reach and in sight, and answers false without a word in the log when it is not; anything wrong with the table is false with the reason in the log. Spells cast on a wall (Tunnel, Windgate) are refused. charge does what holding a focus does for a player: a holy one (spell_foci_light_...) helps every friend around the caster, a dark one (spell_foci_dark_...) opens in front of it, up to 4 tiles away. The creature needs no focus in its hand, and its charge does not build up by itself: wait as long as you want it to take.
 
 | argument | type |
 |---|---|
 | `uid` | uid |
 | `spell` | string — one of: `vanilla SPELL_ name`, `"namespace:spell" (custom)` |
-| `at` *(optional)* | table (unreleased) — one of: `uid: the creature or thing to cast at`, `x, y: the tile to cast at, instead of uid`, `charge: 1 to 127, for a focus` |
+| `at` *(optional)* | table (new in 3.19.0) — one of: `uid: the creature or thing to cast at`, `x, y: the tile to cast at, instead of uid`, `charge: 1 to 127, for a focus` |
 
 **Returns:** the missile's uid (int), or nil/undefined. With at: the missile's uid, true when the spell went out without a missile, or false when it did not
 
@@ -4969,6 +4969,20 @@ Write one map tile — dig a passage, wall something in, flood a room. Refuses o
 **Returns:** true on success (boolean)
 
 **Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Edits reach every S.A.M player in the order they were made, including a player who finishes loading late. A player whose game does not run S.A.M sees only dug walls (a wall set to 0), not placed walls or floor and ceiling changes. Tile ids only mean the same tile when every player has the same mods.
+
+### `sam_tile_id(name)`
+
+The number sam_set_tile takes and sam_get_tile gives, for a wall, floor or ceiling you know by name. (new in 3.19.0)
+
+Ask again each time the game starts instead of writing the number down: a mod's tiles come after the game's own, so their numbers depend on which mods are loaded.
+
+| argument | type |
+|---|---|
+| `name` | string — one of: `"namespace:tile" (one of a mod's "tiles")`, `a tile of the game by its file name, e.g. "GrayBrick" for images/tiles/GrayBrick.png` |
+
+**Returns:** the tile's number (int), or nil/undefined if there is no such tile
+
+**Multiplayer:** `any`. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
 
 ### `sam_tiles_connected(x1, y1, x2, y2, [flying])`
 
@@ -5492,7 +5506,7 @@ Move an entity to a map tile. Players go through the safe teleport path and cann
 
 **Returns:** true on success (boolean); false if refused (out of bounds, or a player teleport blocked by a wall)
 
-**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Items, gold bags and pinned props reach every player that can be told: S.A.M players see props Barony never updates on a client (a gate, a torch) move too, while a player without S.A.M keeps seeing the old spot and the log says so once. A teleported player on another machine does not snap back. A ground item or a bag of gold that has already come to REST stays at rest: it is placed exactly where you ask -- in mid-air, over a pit, inside a wall alcove -- and it does not fall, in any mode. Use sam_push_entity when you want it to fall or slide; that call wakes the item on purpose. An item still in flight is simply moved mid-fall and lands where it lands.
+**Multiplayer:** `host`. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Items, gold bags and pinned props reach every player that can be told: S.A.M players see props Barony never updates on a client (a gate, a torch) move too, while a player without S.A.M keeps seeing the old spot and the log says so once. A teleported player on another machine does not snap back. A ground item or a bag of gold that has already come to REST stays at rest: it is placed exactly where you ask -- in mid-air, over a pit, inside a wall alcove -- and it does not fall, in any mode. Use sam_apply_force when you want it to fall or slide; that call wakes the item on purpose. An item still in flight is simply moved mid-fall and lands where it lands.
 
 ### `sam_spawn_companion(player, model_id, [scale])`
 
@@ -7268,7 +7282,7 @@ In Barony's map editor, put this in a Text Source: @script @sam=mymod:ambush,3,g
 
 ### `world.on_monster_attack_start`
 
-Fires a creature that is not a player begins a melee swing, before the blow lands (unreleased).
+Fires a creature that is not a player begins a melee swing, before the blow lands (new in 3.19.0).
 
 | field | type |
 |---|---|
@@ -7363,7 +7377,7 @@ correct is 1 when the orb matched the pedestal (ritual advanced), 0 for the wron
 
 ### `world.on_projectile_hit`
 
-Fires a fired projectile strikes an entity.
+Fires an arrow, a bolt or a sling stone strikes an entity (a spell does not fire this).
 
 | field | type |
 |---|---|

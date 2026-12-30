@@ -53,10 +53,12 @@ def walk(widget):
 
 def find_text(app, needle):
     for w in walk(app):
+        if w.winfo_class() == "Canvas" and any(needle in w.itemcget(i, "text") for i in w.find_all() if w.type(i) == "text"):
+            return w                # a panel's title is drawn on its crimson band
         try:
             if needle in str(w.cget("text")):
                 return w
-        except Exception:  # noqa: BLE001 - frames and canvases have no text option
+        except Exception:  # noqa: BLE001 - frames have no text option
             pass
     return None
 
@@ -85,7 +87,8 @@ def end_of_warning_visible(app, warn):
 
 
 def build(screen_height):
-    inst.find_barony = lambda: r"C:\NoSuchFolder\Barony\barony.exe"   # a path, so Install is enabled
+    # A path, so Install is enabled, and a long one without spaces: it fills its line to the last pixel.
+    inst.find_barony = lambda: r"D:\NoSuchFolder\GamesOnTheSecondDrive\SteamLibrary\steamapps\common\Barony\barony.exe"
     inst.Installer.winfo_screenheight = lambda self: screen_height
     app = inst.Installer()
     settle(app)
@@ -95,7 +98,7 @@ def build(screen_height):
 # ---- a short display ------------------------------------------------------------------------
 app = build(600)
 canvas, inner = getattr(app, "_scroll_canvas", None), getattr(app, "_scroll_inner", None)
-bars = [w for w in walk(app) if w.winfo_class() == "Scrollbar"]
+bars = [w for w in walk(app) if w.winfo_class() == "TScrollbar"]
 check("SHORT: the plan screen has a scrolling area", canvas is not None and inner is not None)
 check("SHORT: the window stops at the display's height", app.winfo_height() <= 600 - 80, f"{app.winfo_height()} px")
 check("SHORT: the scrollbar is shown", bool(bars) and bars[0].winfo_ismapped())
@@ -106,6 +109,9 @@ check("SHORT: Install is on screen", install is not None and install.winfo_ismap
 check("SHORT: Close is on screen", close is not None and close.winfo_ismapped()
       and close.winfo_rooty() + close.winfo_height() <= app.winfo_rooty() + app.winfo_height())
 warn = find_text(app, "you lose three things")
+path = find_text(app, "NoSuchFolder")
+check("SHORT: the folder's path is not cut beside Browse and the scrollbar",
+      path is not None and path.winfo_width() >= path.winfo_reqwidth(), f"{path.winfo_width()} of {path.winfo_reqwidth()} px")
 check("SHORT: the end of Please Read First starts out of view (the case being fixed)",
       warn is not None and not end_of_warning_visible(app, warn))
 def wheel_over_panel_text(app):
@@ -138,7 +144,7 @@ check("SCREENS: the failure screen holds no mouse-wheel binding", app.bind_all("
 app.show_plan()
 app.show_plan()
 settle(app)
-canvases = [w for w in walk(app) if w.winfo_class() == "Canvas"]
+canvases = [w for w in walk(app) if w.winfo_class() == "Canvas" and w.cget("yscrollcommand")]
 check("SCREENS: the plan screen built twice has one scrolling area", len(canvases) == 1, f"{len(canvases)} canvas(es)")
 ok, saw = wheel_over_panel_text(app)
 check("SCREENS: after Back, the wheel over a panel's text still scrolls", ok, saw)
@@ -147,7 +153,7 @@ app.destroy()
 # ---- a tall display -------------------------------------------------------------------------
 app = build(1400)
 canvas = getattr(app, "_scroll_canvas", None)
-bars = [w for w in walk(app) if w.winfo_class() == "Scrollbar"]
+bars = [w for w in walk(app) if w.winfo_class() == "TScrollbar"]
 check("TALL: no scrollbar", not bars or not bars[0].winfo_ismapped())
 warn = find_text(app, "you lose three things")
 check("TALL: Please Read First shows whole without scrolling", end_of_warning_visible(app, warn)

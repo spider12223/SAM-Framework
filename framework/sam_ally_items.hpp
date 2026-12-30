@@ -97,7 +97,7 @@ namespace SAMAllyItems
 	// ({ uid }), at a tile ({ x, y }), or straight ahead (nil or {}). Aimed, it is thrown just hard enough
 	// to land there. A bomb stays the monster's own, so its friends do not set it off; anything else is the
 	// leader's, as if the leader had thrown it: a bot follows them and counts against their limit.
-	// Refused, with nothing used up: no_monster, not_in_pockets (not there, or worn), unsupported,
+	// Refused, with nothing used up: no_monster, not_in_pockets (not there, or worn), unsupported, broken,
 	// bad_target, too_far, and for a bot no_leader and bot_limit.
 	Result throwItem(std::uint32_t uid, std::uint32_t itemUid, const SamValue& at);
 

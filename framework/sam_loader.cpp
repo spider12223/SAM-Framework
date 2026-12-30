@@ -20,6 +20,7 @@
 #include "sam_recipes.hpp"
 #include "sam_workbench.hpp"
 #include "sam_rooms.hpp"
+#include "sam_tiles.hpp"
 #include "sam_combat.hpp"
 #include "sam_camera.hpp"
 #include "sam_rules.hpp"     // prefab rooms injected into vanilla levelsets
@@ -146,6 +147,7 @@ void SAMLoader::load(const std::vector<std::pair<std::string, std::string>>& mou
 	// generation (long after this hook), so the mount alone suffices.
 	SAMMonsters::applyAll(mods);
 	SAMRooms::applyAll(mods);   // prefab rooms added to existing levelsets (sorted for MP determinism)
+	SAMTiles::applyAll(mods);   // walls, floors and skies of the mods' own; they join the table with the next tile textures
 #endif
 
 	// S.A.M: re-install the framework's own built-in content BEFORE the per-mod loop, so a
@@ -386,6 +388,7 @@ void SAMLoader::unload()
 	// Mods::unloadMods just cleared it.
 #ifndef EDITOR   // GAME_SOURCES-only subsystems
 	SAMRooms::clear();         // drop injected rooms -> vanilla room pools
+	SAMTiles::clear();         // no map is repainted any more
 	SAMSpells::clear();   // drop the custom-spell registry
 	SAMImages::clear();   // drop mod pictures + any overlay still on screen
 	SAMUiTheme::clear();  // the game's own interface pictures come back

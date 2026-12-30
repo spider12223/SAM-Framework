@@ -388,6 +388,7 @@ static std::string contentDigestFor(const SAMModManifest& m)
 	for ( const auto& kv : m.models ) { rels.push_back(kv.second); }
 	for ( const auto& kv : m.images ) { rels.push_back(kv.second); }
 	for ( const auto& set : m.rooms ) { addAll(set.second); }
+	for ( const auto& t : m.tiles ) { addAll(t.files); }
 	std::vector<std::string> audio;
 	for ( const auto& d : m.soundDecls ) { audio.insert(audio.end(), d.files.begin(), d.files.end()); }
 	for ( const auto& d : m.musicDecls ) { audio.insert(audio.end(), d.files.begin(), d.files.end()); if ( !d.combat.empty() ) { audio.push_back(d.combat); } }
@@ -523,9 +524,10 @@ static bool parseManifest(const std::string& jsonText, const std::string& modPat
 			"framework_min_version", "framework_max_version", "barony_min_version", "barony_max_version",
 			"incompatible_with_barony_version", "dependencies", "classes", "items", "patches", "monsters",
 			"spells", "effects", "races", "sounds", "music", "recipes", "plugins", "models", "images", "rooms",
+			"tiles", "paint_maps",
 			"description", nullptr };
 		static const char* const kArrays[] = { "dependencies", "classes", "items", "patches", "monsters",
-			"spells", "effects", "races", "sounds", "music", "recipes", "plugins", "models", "images", nullptr };
+			"spells", "effects", "races", "sounds", "music", "recipes", "plugins", "models", "images", "tiles", nullptr };
 		for ( auto it = j.begin(); it != j.end(); ++it )
 		{
 			bool known = false;
@@ -668,6 +670,59 @@ static bool parseManifest(const std::string& jsonText, const std::string& modPat
 				}
 				out.images.push_back({ id, file });
 			}
+		}
+	}
+
+	// "tiles": [{ "id": "ns:name", "file": "tiles/x.png" }], or "frames": [..] for one that moves,
+	// and "paint_maps": { "<map>": { "<the game's tile>": "ns:name" } }.
+	if ( auto it = j.find("tiles"); it != j.end() && it->is_array() )
+	{
+		int index = 0;
+		for ( const auto& el : *it )
+		{
+			const std::string where = "/tiles/" + std::to_string(index++);
+			SAMTileDecl t;
+			if ( el.is_object() )
+			{
+				if ( auto v = el.find("id"); v != el.end() && v->is_string() ) { t.id = v->get<std::string>(); }
+				if ( auto v = el.find("liquid"); v != el.end() && v->is_string() ) { t.liquid = v->get<std::string>(); }
+				if ( auto v = el.find("file"); v != el.end() && v->is_string() ) { t.files.push_back(v->get<std::string>()); }
+				if ( auto v = el.find("frames"); v != el.end() && v->is_array() )
+				{
+					t.files.clear();
+					for ( const auto& f : *v ) { if ( f.is_string() ) { t.files.push_back(f.get<std::string>()); } }
+				}
+			}
+			if ( t.id.compare(0, out.ns.size() + 1, out.ns + ":") != 0 || t.files.empty() || t.files.size() > 8 )
+			{
+				SAMErrors::reportSemantic(MOD, fileLabel, where, el.dump().substr(0, 60), "not a tile",
+					"an id in this mod's namespace and a \"file\", or 1 to 8 \"frames\"",
+					"write it like { \"id\": \"" + out.ns + ":wall\", \"file\": \"tiles/wall.png\" }", "that tile ignored.", true);
+				continue;
+			}
+			if ( !t.liquid.empty() && t.liquid != "water" && t.liquid != "lava" && t.liquid != "none" )
+			{
+				SAMErrors::reportSemantic(MOD, fileLabel, where + "/liquid", t.liquid, "not a liquid",
+					"\"water\", \"lava\" or \"none\"", "use one of those, or leave it out", "the file name decides instead.", true);
+				t.liquid.clear();
+			}
+			bool escapes = false;
+			for ( const std::string& f : t.files ) { escapes = escapes || SAMErrors::relPathEscapes(f); }
+			if ( escapes ) { SAM_WARN(MOD, "Manifest 'tiles' entry '" + t.id + "' escapes the mod folder - ignored."); continue; }
+			out.tiles.push_back(t);
+		}
+	}
+	if ( auto it = j.find("paint_maps"); it != j.end() && it->is_object() )
+	{
+		for ( auto m = it->begin(); m != it->end(); ++m )
+		{
+			if ( !m.value().is_object() ) { continue; }
+			std::vector<std::pair<std::string, std::string>> colours;
+			for ( auto t = m.value().begin(); t != m.value().end(); ++t )
+			{
+				if ( t.value().is_string() ) { colours.emplace_back(t.key(), t.value().get<std::string>()); }
+			}
+			if ( !colours.empty() ) { out.paintMaps.emplace_back(m.key(), colours); }
 		}
 	}
 	out.modPath = modPath;

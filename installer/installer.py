@@ -21,6 +21,7 @@ Where the payload comes from (see resolve_payload):
   python installer.py --selftest-download-> exercise the real download + verification
 """
 
+import ctypes
 import filecmp
 import hashlib
 import os
@@ -33,6 +34,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import webbrowser
 
 # --------------------------------------------------------------------------- #
 #  Constants
@@ -62,20 +64,25 @@ MIN_EXE_BYTES = 4 * 1024 * 1024   # a real barony.exe is ~13 MB; anything tiny i
 # BSD 2-Clause requires this notice be reproduced when distributing the binary.
 ATTRIBUTION = "Built on Barony (BSD 2-Clause)  © 2013-2020 Turning Wheel LLC"
 
-# S.A.M palette (matches the Mod Builder GUI)
-STONE   = "#1a1208"
-WOOD    = "#2a1f0e"
-WELL    = "#211808"
-GOLD    = "#d4a84b"
-GOLD_HI = "#f0cd7a"
-GOLD_DIM= "#8a6d2e"
-PARCH   = "#e8d5a3"
-BORDER  = "#4a3617"
-GREEN   = "#8fc76a"
-RED     = "#e07a6a"
-AMBER   = "#e0b46a"
+# The Mod Builder's look, from gui/src/index.css: the same colours, the same two faces and the same
+# drawings. The PNGs in art/ come from the website's own pixel maps (gui/scripts/pixel-art.mjs).
+FLOOR   = "#141925"
+SLATE   = "#1c2333"
+ROW     = "#050608"   # every value and every text sits on a black row
+OUTLINE = "#07080b"
+EDGE    = "#3c4454"
+CRIMSON, CRIMSON_LIT, CRIMSON_DEEP = "#86202a", "#c2463f", "#45101a"
+GOLD, GOLD_LIT, GOLD_MID, GOLD_SHADE = "#e2b04e", "#f7d677", "#d9a23f", "#8c5a15"
+GOLD_INK = "#2b1907"  # lettering on a gold plaque
+BONE    = "#f2ead7"
+INK     = "#ded7c6"
+FAINT   = "#a49f93"
+RUBY, EMERALD = "#f08378", "#8fd49c"   # text beside a gem of that colour
 
-FONT_FAMILY = "Palatino Linotype"   # ships with Windows; Tk substitutes if absent
+# Pixelify Sans is the menu's voice (titles, bands, buttons), Barlow is everything a person reads.
+FONT_FILES = ("PixelifySans-Bold.ttf", "PixelifySans-Medium.ttf", "Barlow-Regular.ttf", "Barlow-Medium.ttf")
+WIDTH = 680           # of the window, at 100% display scaling
+MOD_BUILDER = "https://spider12223.github.io/SAM-Framework/"
 
 
 # --------------------------------------------------------------------------- #
@@ -550,39 +557,47 @@ def install_sam(barony_exe, sam_src, ts_src=None, on_progress=None):
 #  GUI
 # --------------------------------------------------------------------------- #
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import font as tkfont, ttk, filedialog, messagebox
 
 
 class Installer(tk.Tk):
     def __init__(self):
+        # The faces are lent to this program only (FR_PRIVATE), nothing is installed on the PC. Without
+        # them Tk falls back to a system face and the installer still works.
+        for name in FONT_FILES:
+            ctypes.windll.gdi32.AddFontResourceExW(resource_path(os.path.join("art", name)), 0x10, 0)
         super().__init__()
+        self.withdraw()     # shown once it is built, not piece by piece
         self.title(APP_TITLE)
-        self.configure(bg=STONE)
         # Vertically resizable on purpose. The window used to be pinned to 650px while the
-        # plan screen needs 975px, so the bottom of every screen was simply not drawn and the
+        # plan screen needs more, so the bottom of every screen was simply not drawn and the
         # user could not drag it taller. _fit_height() below sizes to content instead.
         self.resizable(False, True)
-        self._center(600, 650)
+        self._init_look()
+        self._center(self.u(WIDTH), self.u(650))
 
         self.barony_path = find_barony()  # may be None
 
-        self._build_header()
+        floor = ttk.Frame(self, style="Floor.TFrame")
+        floor.pack(fill="both", expand=True)
+        self._build_header(floor)
         # Persistent attribution footer — the always-visible "about" line
         # (BSD 2-Clause requires the Barony notice be reproduced in the binary).
-        footer = tk.Frame(self, bg=STONE)
-        footer.pack(side="bottom", fill="x")
-        tk.Label(footer, text=ATTRIBUTION, bg=STONE, fg=GOLD_DIM,
-                 font=(FONT_FAMILY, 8)).pack(pady=(5, 7))
-        tk.Frame(self, bg=BORDER, height=1).pack(side="bottom", fill="x", padx=18)
+        ttk.Label(floor, text=ATTRIBUTION, style="Floor.TLabel", anchor="center").pack(
+            side="bottom", fill="x", pady=(0, self.u(12)))
 
-        self.content = tk.Frame(self, bg=STONE)
-        self.content.pack(fill="both", expand=True, padx=18, pady=(4, 8))
+        self.content = ttk.Frame(floor, style="Floor.TFrame")
+        self.content.pack(fill="both", expand=True, padx=self.u(16), pady=self.u(12))
 
         self._installing = False
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
-        self._init_progress_style()
         self.show_plan()
+        self.deiconify()
+        self.update_idletasks()
+        # A dark title bar over a dark window (Windows 10 2004 and later; older ones ignore it).
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(
+            int(self.wm_frame(), 16), 20, ctypes.byref(ctypes.c_int(1)), 4)
 
     def _on_close(self):
         """Refuse to close mid-install. See start_install for why this matters: the worker
@@ -612,7 +627,10 @@ class Installer(tk.Tk):
             self.update_idletasks()
         want = self.winfo_reqheight()
         cap = self.winfo_screenheight() - 80          # leave room for the taskbar
-        self.geometry("600x%d" % max(420, min(want, cap)))
+        height = max(self.u(300), min(want, cap))
+        # Growing downwards must not push the buttons behind the taskbar.
+        top = max(0, min(self.winfo_y(), cap - height))
+        self.geometry(f"{self.u(WIDTH)}x{height}+{self.winfo_x()}+{top}")
 
     def _center(self, w, h):
         self.update_idletasks()
@@ -620,18 +638,78 @@ class Installer(tk.Tk):
         y = (self.winfo_screenheight() - h) // 3
         self.geometry(f"{w}x{h}+{x}+{y}")
 
-    def _init_progress_style(self):
+    def u(self, n):
+        """n pixels at 100% display scaling, in this display's pixels."""
+        return round(n * self.scale)
+
+    def _init_look(self):
+        """The website's menu look for ttk: every window, plaque and row is one of its drawings, stretched."""
+        self.scale = max(1.0, self.winfo_fpixels("1i") / 96)
+        self.art = a = max(2, round(2 * self.scale))    # a drawing's pixel: whole, so its edges stay crisp
+        self.images = {}
+
+        self.f_title = ("Pixelify Sans", -self.u(30), "bold")
+        self.f_result = ("Pixelify Sans Medium", -self.u(22))
+        self.f_menu = ("Pixelify Sans Medium", -self.u(17))
+        self.f_small = ("Pixelify Sans Medium", -self.u(14))
+        self.f_strong = ("Barlow Medium", -self.u(17))
+        self.f_body = ("Barlow", -self.u(15))
+        self.f_code = ("Consolas", -self.u(14))
+
         style = ttk.Style(self)
-        try:
-            style.theme_use("clam")
-        except tk.TclError:
-            pass
-        style.configure(
-            "SAM.Horizontal.TProgressbar",
-            troughcolor=WELL, bordercolor=BORDER,
-            background=GOLD, lightcolor=GOLD_HI, darkcolor=GOLD_DIM,
-            thickness=18,
-        )
+        style.theme_use("clam")
+
+        def element(name, art, edge=0, **states):
+            style.element_create(name, "image", self.img(art), *[(k, self.img(v)) for k, v in states.items()],
+                                 border=edge * a, padding=edge * a, width=0, height=0, sticky="nswe")
+
+        element("Floor.tile", "floor")
+        element("Window.frame", "window", 5)
+        element("Row.frame", "row", 3)
+        element("Advice.frame", "row-advice", 3)
+        for name, ground in (("Floor.tile", FLOOR), ("Window.frame", SLATE), ("Row.frame", SLATE), ("Advice.frame", SLATE)):
+            kind = name.split(".")[0] + ".TFrame"
+            style.layout(kind, [(name, {"sticky": "nswe"})])
+            style.configure(kind, background=ground)
+        style.layout("Floor.TLabel", [("Floor.tile", {"sticky": "nswe", "children": [("Label.label", {"sticky": "nswe"})]})])
+        style.configure("Floor.TLabel", background=FLOOR, foreground=FAINT, font=("Barlow", -self.u(13)))
+
+        for kind, art, ink in (("Gold", "gold", GOLD_INK), ("Oak", "oak", BONE)):
+            element(kind + ".plaque", art, 3, disabled=art + "-off", pressed=art + "-down",
+                    active=art + "-hover", focus=art + "-focus")
+            style.layout(kind + ".TButton", [(kind + ".plaque", {"sticky": "nswe", "children": [
+                ("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})]})])
+            style.configure(kind + ".TButton", font=self.f_menu, foreground=ink, anchor="center", width=-8,
+                            padding=(self.u(14), self.u(5)))
+            style.map(kind + ".TButton", foreground=[("disabled", OUTLINE)])
+            # What shows at a plaque's cut corners: the floor, or the black row it stands on.
+            for name, ground in ((kind, FLOOR), ("Row." + kind, ROW)):
+                style.configure(name + ".TButton", background=ground)
+                style.map(name + ".TButton", background=[("disabled", ground), ("active", ground)])
+        style.configure("Big.Gold.TButton", font=self.f_result, padding=(self.u(14), self.u(9)))
+
+        # The bar: the title's gold rod, growing along a black row.
+        element("SAM.trough", "row", 3)
+        element("SAM.pbar", "gold", 3)
+        style.layout("SAM.Horizontal.TProgressbar", [("SAM.trough", {"sticky": "nswe", "children": [
+            ("SAM.pbar", {"side": "left", "sticky": "ns"})]})])
+        style.configure("SAM.Horizontal.TProgressbar", background=SLATE)
+
+        style.layout("SAM.Vertical.TScrollbar", [("Vertical.Scrollbar.trough", {"sticky": "ns", "children": [
+            ("Vertical.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})]})])
+        style.configure("SAM.Vertical.TScrollbar", troughcolor=ROW, bordercolor=ROW, background="#6c707a",
+                        lightcolor="#8d929e", darkcolor="#44474f", gripcount=0, arrowsize=self.u(12))
+        style.map("SAM.Vertical.TScrollbar", background=[("active", "#8d929e")])
+
+        self.iconphoto(True, *(self.img("icon", n) for n in (1, 2, 3)))
+
+    def img(self, name, zoom=None):
+        """One of the drawings in art/, enlarged by whole pixels. Kept, because Tk does not keep it."""
+        zoom = zoom or self.art
+        if (name, zoom) not in self.images:
+            small = tk.PhotoImage(master=self, file=resource_path(os.path.join("art", name + ".png")))
+            self.images[name, zoom] = small.zoom(zoom)
+        return self.images[name, zoom]
 
     def _clear(self):
         for w in self.content.winfo_children():
@@ -648,11 +726,11 @@ class Installer(tk.Tk):
         Packed straight into the window, the panels at the bottom were cut off with no way to
         reach them: a player could not read "Please Read First". Pack the action buttons BEFORE
         calling this, outside it, so they stay on screen however the panels scroll."""
-        holder = tk.Frame(self.content, bg=STONE)
+        holder = ttk.Frame(self.content, style="Floor.TFrame")
         holder.pack(fill="both", expand=True)
-        canvas = tk.Canvas(holder, bg=STONE, highlightthickness=0, bd=0)
-        bar = tk.Scrollbar(holder, orient="vertical", command=canvas.yview)
-        inner = tk.Frame(canvas, bg=STONE)
+        canvas = tk.Canvas(holder, bg=FLOOR, highlightthickness=0, bd=0, width=1)
+        bar = ttk.Scrollbar(holder, orient="vertical", command=canvas.yview, style="SAM.Vertical.TScrollbar")
+        inner = ttk.Frame(canvas, style="Floor.TFrame")
         window = canvas.create_window((0, 0), window=inner, anchor="nw")
         canvas.configure(yscrollcommand=bar.set)
         canvas.pack(side="left", fill="both", expand=True)
@@ -662,7 +740,7 @@ class Installer(tk.Tk):
             # The bar only when there is something to scroll to.
             overflow = inner.winfo_reqheight() > canvas.winfo_height() > 1
             if overflow and not bar.winfo_ismapped():
-                bar.pack(side="right", fill="y", before=canvas)
+                bar.pack(side="right", fill="y", before=canvas, padx=(self.u(4), 0))
             elif not overflow and bar.winfo_ismapped():
                 bar.pack_forget()
                 canvas.yview_moveto(0)
@@ -687,47 +765,97 @@ class Installer(tk.Tk):
         return inner
 
     # ----- reusable widgets ------------------------------------------------- #
-    def _panel(self, parent, title=None):
-        outer = tk.Frame(parent, bg=BORDER)
-        inner = tk.Frame(outer, bg=WOOD)
-        inner.pack(fill="both", expand=True, padx=1, pady=1)
-        if title:
-            hdr = tk.Frame(inner, bg=WOOD)
-            hdr.pack(fill="x", padx=12, pady=(10, 2))
-            tk.Label(hdr, text=f"◆  {title}", bg=WOOD, fg=GOLD_HI,
-                     font=(FONT_FAMILY, 12, "bold")).pack(anchor="w")
-        body = tk.Frame(inner, bg=WOOD)
-        body.pack(fill="both", expand=True, padx=12, pady=(2, 12))
-        return outer, body
+    def _lettering(self, canvas, x, y, text, font, fill, **where):
+        """Menu lettering with the hard black shadow the website's has."""
+        canvas.create_text(x, y + self.art, text=text, font=font, fill="#000000", **where)
+        canvas.create_text(x, y, text=text, font=font, fill=fill, **where)
 
-    def _gold_button(self, parent, text, command, primary=False, enabled=True,
-                     full=False, big=False):
-        # `full` -> button fills its parent's width; `big` -> larger padded label.
-        edge = tk.Frame(parent, bg=GOLD if enabled and (primary or big) else GOLD_DIM)
-        fg = (GOLD_HI if (primary or big) else GOLD) if enabled else "#5b4a26"
-        btn = tk.Button(
-            edge, text=text, command=command if enabled else None,
-            bg=WOOD, fg=fg, activebackground=WELL, activeforeground=GOLD_HI,
-            font=(FONT_FAMILY, 14 if big else 11, "bold" if (primary or big) else "normal"),
-            relief="flat", bd=0, padx=20, pady=13 if big else 9,
-            cursor="hand2" if enabled else "arrow",
-            state="normal" if enabled else "disabled",
-            disabledforeground="#5b4a26",
-        )
-        btn.pack(fill="x" if full else None, padx=2, pady=2)
-        return edge
+    def _panel(self, parent, title):
+        """An oak-framed window that opens with Barony's crimson option band. Fill it with _row()s."""
+        a = self.art
+        panel = ttk.Frame(parent, style="Window.TFrame", padding=5 * a)
+        band = tk.Canvas(panel, height=17 * a, width=1, bg=CRIMSON, highlightthickness=0, bd=0)
+        band.pack(fill="x", pady=(0, self.u(4)))
+        half = tkfont.Font(font=self.f_menu).measure(title) // 2 + self.u(10)
+
+        def draw(event):
+            band.delete("all")
+            w, middle = event.width, 17 * a // 2
+            for y, colour in ((0, OUTLINE), (1, CRIMSON_LIT), (15, CRIMSON_DEEP), (16, OUTLINE)):
+                band.create_rectangle(0, y * a, w, (y + 1) * a, fill=colour, width=0)
+            band.create_image(self.u(10), middle, image=self.img("crosses"), anchor="w")
+            band.create_image(w - self.u(10), middle, image=self.img("crosses"), anchor="e")
+            band.create_image(w // 2 - half, middle, image=self.img("fleur"), anchor="e")
+            band.create_image(w // 2 + half, middle, image=self.img("fleur"), anchor="w")
+            self._lettering(band, w // 2, middle, title, self.f_menu, BONE)
+
+        band.bind("<Configure>", draw)
+        return panel
+
+    def _row(self, parent, advice=False, last=False):
+        """A black row, where every value and every text sits. `advice` gives it the sapphire edge."""
+        row = ttk.Frame(parent, style="Advice.TFrame" if advice else "Row.TFrame",
+                        padding=(3 * self.art + self.u(8), 3 * self.art + self.u(4)))
+        row.pack(fill="x", padx=self.u(8), pady=(self.u(4), self.u(8) if last else self.u(4)))
+        inner = tk.Frame(row, bg=ROW)
+        inner.pack(fill="both", expand=True)
+        return inner
+
+    def _text(self, parent, text, font=None, fill=INK, less=0):
+        """Text on a black row, wrapped to its width; `less` is what stands beside it on the row."""
+        beside = 2 * (16 + 8 + 8) + 16 + less       # margins, and the scrollbar when there is one
+        return tk.Label(parent, text=text, bg=ROW, fg=fill, font=font or self.f_body, justify="left", anchor="w",
+                        bd=0, padx=0, pady=0, wraplength=self.u(WIDTH - beside) - 16 * self.art)
+
+    def _state(self, parent, gem, text, fill, font=None, zoom=None, less=0):
+        """A line led by a gem: emerald done, ruby wrong, sapphire advice."""
+        line, font, gem = tk.Frame(parent, bg=ROW), font or self.f_strong, self.img(gem, zoom)
+        drop = max(0, tkfont.Font(font=font).metrics("linespace") - gem.height()) // 2 + self.u(1)    # level with the first line
+        tk.Label(line, image=gem, bg=ROW, bd=0, padx=0, pady=0).pack(side="left", anchor="n", pady=(drop, 0))
+        self._text(line, text, font, fill, less=less + 24).pack(side="left", padx=(self.u(8), 0))
+        return line
+
+    def _steps(self, panel, steps):
+        row = self._row(panel, last=True)
+        for i, step in enumerate(steps, start=1):
+            tk.Label(row, text=str(i), bg=ROW, fg=GOLD, font=self.f_menu, bd=0, pady=0).grid(
+                row=i, column=0, sticky="n", padx=(0, self.u(12)), pady=self.u(2))
+            self._text(row, step, less=28).grid(row=i, column=1, sticky="w", pady=self.u(2))
+
+    def _button(self, parent, text, command, style="Oak.TButton", enabled=True):
+        return ttk.Button(parent, text=text, command=command, style=style,
+                          cursor="hand2" if enabled else "arrow", state="normal" if enabled else "disabled")
 
     # ----- header ----------------------------------------------------------- #
-    def _build_header(self):
-        head = tk.Frame(self, bg=STONE)
-        head.pack(fill="x", pady=(16, 0))
-        tk.Label(head, text="◆   S.A.M  FRAMEWORK   ◆", bg=STONE, fg=GOLD,
-                 font=(FONT_FAMILY, 24, "bold")).pack()
-        tk.Label(head, text="—  Support All Mods  —", bg=STONE, fg=GOLD_DIM,
-                 font=(FONT_FAMILY, 10)).pack(pady=(2, 0))
-        tk.Label(head, text="Installer", bg=STONE, fg=PARCH,
-                 font=(FONT_FAMILY, 9)).pack()
-        tk.Frame(self, bg=BORDER, height=1).pack(fill="x", padx=18, pady=(12, 0))
+    def _build_header(self, parent):
+        """The website's title bar: the name on a black plaque, a gold rod and a gem either side."""
+        a, big = self.art, round(1.5 * self.art)
+        bar = ttk.Frame(parent, style="Window.TFrame", padding=5 * a)
+        bar.pack(fill="x", padx=self.u(16), pady=(self.u(12), 0))
+        w, h = self.u(WIDTH) - 2 * self.u(16) - 10 * a, self.u(84)
+        c = tk.Canvas(bar, width=w, height=h, bg=SLATE, highlightthickness=0, bd=0)
+        c.pack()
+        tile = self.img("slate")
+        for x in range(0, w, tile.width()):
+            for y in range(0, h, tile.height()):
+                c.create_image(x, y, image=tile, anchor="nw")
+
+        half = tkfont.Font(font=self.f_title).measure("S.A.M Framework") // 2 + self.u(24)
+        middle, top, bottom = h // 2 + self.u(3), self.u(11), h - self.u(5)
+        for side, gem in ((-1, "ruby"), (1, "emerald")):
+            x = w // 2 + side * (half + self.u(22))
+            rod = x + side * self.u(28)
+            for i, colour in enumerate((OUTLINE, GOLD_LIT, GOLD_MID, GOLD_SHADE, OUTLINE)):
+                y = middle + (2 * i - 5) * a // 2
+                c.create_rectangle(rod, y, 0 if side < 0 else w, y + a, fill=colour, width=0)
+            c.create_image(rod, middle, image=self.img("knot", big))
+            c.create_image(x, middle, image=self.img(gem, big))
+        c.create_rectangle(w // 2 - half, top + a, w // 2 + half, bottom - a, fill=EDGE, width=0)
+        c.create_rectangle(w // 2 - half + a, top, w // 2 + half - a, bottom, fill=EDGE, width=0)
+        c.create_rectangle(w // 2 - half + a, top + a, w // 2 + half - a, bottom - a, fill=ROW, width=0)
+        c.create_image(w // 2, top, image=self.img("sapphire", big))
+        self._lettering(c, w // 2, top + self.u(29), "S.A.M Framework", self.f_title, BONE)
+        c.create_text(w // 2, top + self.u(53), text="Support All Mods", font=self.f_small, fill=GOLD)
 
     # ----- screen: plan (detect + what-will-happen + install) --------------- #
     def show_plan(self):
@@ -738,78 +866,30 @@ class Installer(tk.Tk):
         # shorter than the content they were never mapped -- not clipped, not drawn at all,
         # leaving a plan screen with no way to start the install and no way to close it.
         # Reserving their space up front means they survive no matter how tall the rest gets.
-        actions = tk.Frame(self.content, bg=STONE)
-        actions.pack(side="bottom", fill="x")
+        actions = ttk.Frame(self.content, style="Floor.TFrame")
+        actions.pack(side="bottom", fill="x", pady=(self.u(12), 0))
         # Everything else scrolls when the display is too short to show it all.
         body = self._scroll_area()
 
         # --- Barony location panel ---
-        loc_outer, loc = self._panel(body, "Barony Location")
-        loc_outer.pack(fill="x", pady=(4, 10))
-
+        loc = self._panel(body, "Barony Location")
+        loc.pack(fill="x", pady=(0, self.u(12)))
+        row = self._row(loc, last=True)
+        browse = self._button(row, "Browse…", self.browse, "Row.Oak.TButton")
+        browse.pack(side="right", padx=(self.u(16), 0))
+        beside = 16 + round(browse.winfo_reqwidth() / self.scale)
         if self.barony_path:
-            row = tk.Frame(loc, bg=WOOD)
-            row.pack(fill="x", anchor="w")
-            tk.Label(row, text="✔", bg=WOOD, fg=GREEN,
-                     font=(FONT_FAMILY, 14, "bold")).pack(side="left")
-            tk.Label(row, text="  Barony found", bg=WOOD, fg=GREEN,
-                     font=(FONT_FAMILY, 12, "bold")).pack(side="left")
-            tk.Label(loc, text=os.path.dirname(self.barony_path), bg=WOOD, fg=PARCH,
-                     font=("Consolas", 9), wraplength=520, justify="left").pack(anchor="w", pady=(4, 0))
+            self._state(row, "emerald", "Barony found", EMERALD, less=beside).pack(anchor="w")
+            self._text(row, os.path.dirname(self.barony_path), self.f_code, less=beside).pack(
+                anchor="w", pady=(self.u(4), 0))
         else:
-            row = tk.Frame(loc, bg=WOOD)
-            row.pack(fill="x", anchor="w")
-            tk.Label(row, text="✖", bg=WOOD, fg=RED,
-                     font=(FONT_FAMILY, 14, "bold")).pack(side="left")
-            tk.Label(row, text="  Barony not found automatically", bg=WOOD, fg=RED,
-                     font=(FONT_FAMILY, 12, "bold")).pack(side="left")
-            tk.Label(loc, text="Click Browse and select your Barony folder "
-                               "(the one containing barony.exe).",
-                     bg=WOOD, fg=PARCH, font=(FONT_FAMILY, 10),
-                     wraplength=520, justify="left").pack(anchor="w", pady=(4, 0))
-
-        self._gold_button(loc, "Browse…", self.browse).pack(anchor="w", pady=(10, 0))
+            self._state(row, "ruby", "Barony not found automatically", RUBY, less=beside).pack(anchor="w")
+            self._text(row, "Click Browse and select your Barony folder (the one containing barony.exe).",
+                       less=beside).pack(anchor="w", pady=(self.u(4), 0))
 
         # --- what will happen panel ---
-        plan_outer, plan = self._panel(body, "What This Installer Will Do")
-        plan_outer.pack(fill="x", pady=(0, 10))
-        steps = [
-            "Back up your original  barony.exe  →  barony_vanilla.exe",
-            "Install the S.A.M Framework  barony.exe",
-            "Install  typescript.js  (TypeScript compiler for mod scripting)",
-            "On first launch, a  sam_log.txt  appears to confirm S.A.M is running",
-        ]
-        for s in steps:
-            r = tk.Frame(plan, bg=WOOD)
-            r.pack(fill="x", anchor="w", pady=1)
-            tk.Label(r, text="✔", bg=WOOD, fg=GOLD, font=(FONT_FAMILY, 11)).pack(side="left")
-            tk.Label(r, text="  " + s, bg=WOOD, fg=PARCH, font=(FONT_FAMILY, 10),
-                     wraplength=500, justify="left").pack(side="left")
-
-        # --- what you give up panel -------------------------------------------
-        # S.A.M ships a barony.exe we build ourselves, and we cannot build it with Epic
-        # Online Services: EOS needs Turning Wheel's private Epic product/sandbox/deployment
-        # credentials, which are not public. So crossplay with Epic Games Store players is
-        # gone while S.A.M is installed. A user reported this on the Workshop as a mystery
-        # breakage because nothing anywhere told them. Say it BEFORE they click Install.
-        warn_outer, warn = self._panel(body, "Please Read First")
-        warn_outer.pack(fill="x", pady=(0, 10))
-        tk.Label(warn,
-                 text=("While S.A.M is installed you lose three things: crossplay with Epic "
-                       "Games Store players, online leaderboard scores, and video playback "
-                       "(the intro and animated signs). Everything else, including Steam "
-                       "multiplayer, works normally.\n\n"
-                       "These are not bugs we can fix: they need private Epic and PlayFab "
-                       "credentials that only the game's developer has.\n\n"
-                       "Your original game is kept as barony_vanilla.exe. To go back to it, "
-                       "delete barony.exe and then rename barony_vanilla.exe to barony.exe "
-                       "(renaming alone will not work, because both files exist). Steam's "
-                       "Verify integrity of game files does the same thing for you. Your "
-                       "saves and mods are untouched either way."),
-                 bg=WOOD, fg=PARCH, font=(FONT_FAMILY, 9),
-                 wraplength=520, justify="left").pack(anchor="w")
-
-
+        plan = self._panel(body, "What This Installer Will Do")
+        plan.pack(fill="x", pady=(0, self.u(12)))
         # warn if a previous S.A.M install exists
         if self.barony_path:
             vanilla = os.path.join(os.path.dirname(self.barony_path), "barony_vanilla.exe")
@@ -817,30 +897,44 @@ class Installer(tk.Tk):
             # so the screen promised "your backup will be KEPT" on exactly the runs where the
             # backup is damaged and gets replaced, or where the install is refused outright.
             if _looks_like_real_exe(vanilla) and not _is_sam_exe(vanilla, on_error=True):
-                tk.Label(plan,
-                         text="⚠  A previous S.A.M install was detected. Your original "
-                              "backup will be KEPT; S.A.M will be re-installed. If Steam has updated "
-                              "Barony since, the new original is backed up too.",
-                         bg=WOOD, fg=AMBER, font=(FONT_FAMILY, 9),
-                         wraplength=510, justify="left").pack(anchor="w", pady=(8, 0))
+                self._state(self._row(plan, advice=True), "sapphire",
+                            "S.A.M is already installed here. Your original backup is kept and S.A.M is "
+                            "installed again. If Steam has updated Barony since, the new original is backed "
+                            "up too.", INK, self.f_body).pack(anchor="w")
+        self._steps(plan, [
+            "Back up your original barony.exe as barony_vanilla.exe",
+            "Install the S.A.M Framework barony.exe",
+            "Install typescript.js, the TypeScript compiler for mod scripting",
+            "On first launch, sam_log.txt appears to confirm S.A.M is running",
+        ])
 
-        tk.Label(body,
-                 text="Nothing is deleted. To return to vanilla anytime, delete barony.exe "
-                      "and rename barony_vanilla.exe back to barony.exe.",
-                 bg=STONE, fg=GOLD_DIM, font=(FONT_FAMILY, 9),
-                 wraplength=540, justify="left").pack(anchor="w", pady=(0, 12))
+        # --- what you give up panel -------------------------------------------
+        # S.A.M ships a barony.exe we build ourselves, and we cannot build it with Epic
+        # Online Services: EOS needs Turning Wheel's private Epic product/sandbox/deployment
+        # credentials, which are not public. So crossplay with Epic Games Store players is
+        # gone while S.A.M is installed. A user reported this on the Workshop as a mystery
+        # breakage because nothing anywhere told them. Say it BEFORE they click Install.
+        warn = self._panel(body, "Please Read First")
+        warn.pack(fill="x")
+        self._text(self._row(warn, last=True),
+                   "While S.A.M is installed you lose three things: crossplay with Epic "
+                   "Games Store players, online leaderboard scores, and video playback "
+                   "(the intro and animated signs). Everything else, including Steam "
+                   "multiplayer, works normally.\n\n"
+                   "These are not bugs we can fix: they need private Epic and PlayFab "
+                   "credentials that only the game's developer has.\n\n"
+                   "Nothing is deleted. Your original game is kept as barony_vanilla.exe. To go "
+                   "back to it, delete barony.exe and then rename barony_vanilla.exe to barony.exe "
+                   "(renaming alone will not work, because both files exist). Steam's "
+                   "Verify integrity of game files does the same thing for you. Your "
+                   "saves and mods are untouched either way.").pack(anchor="w")
 
-        # --- prominent, full-width Install button (top-packed so it can't clip) ---
-        self._gold_button(
-            actions, "Install S.A.M Framework", self.start_install,
-            enabled=bool(self.barony_path), full=True, big=True,
-        ).pack(fill="x", pady=(0, 4))
         if not self.barony_path:
-            tk.Label(actions,
-                     text="Select your Barony folder above to enable install.",
-                     bg=STONE, fg=RED, font=(FONT_FAMILY, 9)).pack(pady=(0, 2))
-
-        self._gold_button(actions, "Close", self.destroy).pack(pady=(2, 0))
+            ttk.Label(actions, text="Select your Barony folder above to enable install", style="Floor.TLabel",
+                      foreground=RUBY, font=self.f_body, anchor="center").pack(fill="x", pady=(0, self.u(8)))
+        self._button(actions, "Close", self.destroy).pack(side="right", fill="y", padx=(self.u(12), 0))
+        self._button(actions, "Install S.A.M Framework", self.start_install, "Big.Gold.TButton",
+                     enabled=bool(self.barony_path)).pack(side="left", fill="x", expand=True)
         self._fit_height()
 
     # ----- browse ----------------------------------------------------------- #
@@ -873,14 +967,13 @@ class Installer(tk.Tk):
     # ----- screen: installing ---------------------------------------------- #
     def show_installing(self):
         self._clear()
-        outer, body = self._panel(self.content, "Installing")
-        outer.pack(fill="both", expand=True, pady=(30, 30))
-        self.status_lbl = tk.Label(body, text="Preparing…", bg=WOOD, fg=PARCH,
-                                    font=(FONT_FAMILY, 11), wraplength=500, justify="left")
-        self.status_lbl.pack(anchor="w", pady=(20, 12))
-        self.pb = ttk.Progressbar(body, style="SAM.Horizontal.TProgressbar",
-                                  mode="determinate", maximum=100, length=520)
-        self.pb.pack(pady=(0, 24))
+        panel = self._panel(self.content, "Installing")
+        panel.pack(fill="x")
+        self.status_lbl = self._text(self._row(panel), "Preparing…")
+        self.status_lbl.pack(anchor="w")
+        self.pb = ttk.Progressbar(panel, style="SAM.Horizontal.TProgressbar",
+                                  mode="determinate", maximum=100)
+        self.pb.pack(fill="x", padx=self.u(8), pady=(self.u(4), self.u(8)), ipady=self.u(4))
         self._fit_height()
 
     def start_install(self):
@@ -950,54 +1043,42 @@ class Installer(tk.Tk):
     # ----- screen: success -------------------------------------------------- #
     def show_success(self, ts_error=None):
         self._clear()
-        tk.Label(self.content, text="✔", bg=STONE, fg=GREEN,
-                 font=(FONT_FAMILY, 40)).pack(pady=(8, 0))
-        tk.Label(self.content, text="S.A.M Framework installed successfully!",
-                 bg=STONE, fg=GOLD_HI, font=(FONT_FAMILY, 15, "bold"),
-                 wraplength=540).pack(pady=(2, 10))
+        done = self._panel(self.content, "Installed")
+        done.pack(fill="x", pady=(0, self.u(12)))
+        self._state(self._row(done, last=True), "emerald", "S.A.M Framework is installed", EMERALD,
+                    self.f_result, zoom=round(1.5 * self.art)).pack()
 
         # Report a missing TypeScript compiler instead of claiming a clean install. This was
         # swallowed entirely: .ts mods simply failed later with nothing to point at.
         if ts_error:
-            warn_outer, warn = self._panel(self.content, "One Thing Did Not Install")
-            warn_outer.pack(fill="x", pady=(0, 10))
-            tk.Label(warn,
-                     text=("typescript.js could not be downloaded, so mods written in "
-                           "TypeScript (.ts) will not run. Lua and JavaScript mods are "
-                           "unaffected and S.A.M itself is installed correctly.\n\n"
-                           "To fix it, download typescript.js from the releases page and put "
-                           "it in your Barony folder next to barony.exe.\n\n"
-                           "Reason: " + ts_error),
-                     bg=WOOD, fg=AMBER, font=(FONT_FAMILY, 9),
-                     wraplength=520, justify="left").pack(anchor="w")
+            warn = self._panel(self.content, "One Thing Did Not Install")
+            warn.pack(fill="x", pady=(0, self.u(12)))
+            self._state(self._row(warn, advice=True, last=True), "sapphire",
+                        "typescript.js could not be downloaded, so mods written in "
+                        "TypeScript (.ts) will not run. Lua and JavaScript mods are "
+                        "unaffected and S.A.M itself is installed correctly.\n\n"
+                        "To fix it, download typescript.js from the releases page and put "
+                        "it in your Barony folder next to barony.exe.\n\n"
+                        "Reason: " + ts_error, INK, self.f_body).pack(anchor="w")
 
-        outer, body = self._panel(self.content, "Next Steps")
-        outer.pack(fill="x", pady=(0, 10))
-        for i, step in enumerate([
-            "Launch Barony from Steam.",
-            "Open the  Mods  menu.",
-            "Enable the mods you want to play.",
-            "Check  sam_log.txt  in your Barony folder to confirm S.A.M is running.",
-        ], start=1):
-            r = tk.Frame(body, bg=WOOD)
-            r.pack(fill="x", anchor="w", pady=1)
-            tk.Label(r, text=f"{i}.", bg=WOOD, fg=GOLD, font=(FONT_FAMILY, 11, "bold"),
-                     width=2).pack(side="left")
-            tk.Label(r, text=" " + step, bg=WOOD, fg=PARCH, font=(FONT_FAMILY, 10),
-                     wraplength=490, justify="left").pack(side="left")
+        steps = self._panel(self.content, "Next Steps")
+        steps.pack(fill="x", pady=(0, self.u(12)))
+        self._steps(steps, [
+            "Launch Barony from Steam",
+            "Open the Mods menu",
+            "Enable the mods you want to play",
+            "Check sam_log.txt in your Barony folder to confirm S.A.M is running",
+        ])
 
-        tk.Label(self.content,
-                 text="Build with the free Mod Builder:  "
-                      "https://spider12223.github.io/SAM-Framework/",
-                 bg=STONE, fg=GOLD_DIM, font=(FONT_FAMILY, 9),
-                 wraplength=540, justify="left").pack(anchor="w", pady=(0, 4))
-        tk.Label(self.content, text=ATTRIBUTION, bg=STONE, fg=GOLD_DIM,
-                 font=(FONT_FAMILY, 9)).pack(anchor="w", pady=(0, 8))
-
-        actions = tk.Frame(self.content, bg=STONE)
+        actions = ttk.Frame(self.content, style="Floor.TFrame")
         actions.pack(fill="x", side="bottom")
-        self._gold_button(actions, "Open Barony Folder", self.open_folder).pack(side="left")
-        self._gold_button(actions, "Close", self.destroy, primary=True).pack(side="right")
+        self._button(actions, "Open Barony Folder", self.open_folder).pack(side="left")
+        self._button(actions, "Close", self.destroy, "Gold.TButton").pack(side="right")
+
+        link = ttk.Label(self.content, text="Make your own mods with the free Mod Builder: " + MOD_BUILDER,
+                         style="Floor.TLabel", foreground=GOLD, font=self.f_body, cursor="hand2", anchor="center")
+        link.pack(fill="x", pady=(0, self.u(12)))
+        link.bind("<Button-1>", lambda _event: webbrowser.open(MOD_BUILDER))
         self._fit_height()
 
     def open_folder(self):
@@ -1010,22 +1091,19 @@ class Installer(tk.Tk):
     # ----- screen: failure -------------------------------------------------- #
     def show_failure(self, exc):
         self._clear()
-        tk.Label(self.content, text="✖", bg=STONE, fg=RED,
-                 font=(FONT_FAMILY, 40)).pack(pady=(8, 0))
-        tk.Label(self.content, text="Installation could not finish",
-                 bg=STONE, fg=RED, font=(FONT_FAMILY, 15, "bold")).pack(pady=(2, 10))
+        panel = self._panel(self.content, "What Happened")
+        panel.pack(fill="x", pady=(0, self.u(12)))
+        self._state(self._row(panel), "ruby", "Installation could not finish", RUBY,
+                    self.f_result, zoom=round(1.5 * self.art)).pack()
+        row = self._row(panel, last=True)
+        self._text(row, self._friendly_error(exc)).pack(anchor="w")
+        self._text(row, f"Details: {type(exc).__name__}: {exc}", self.f_code, FAINT).pack(
+            anchor="w", pady=(self.u(12), 0))
 
-        outer, body = self._panel(self.content, "What happened")
-        outer.pack(fill="both", expand=True, pady=(0, 10))
-        tk.Label(body, text=self._friendly_error(exc), bg=WOOD, fg=PARCH,
-                 font=(FONT_FAMILY, 10), wraplength=510, justify="left").pack(anchor="w", pady=(4, 6))
-        tk.Label(body, text=f"Details: {type(exc).__name__}: {exc}", bg=WOOD, fg=GOLD_DIM,
-                 font=("Consolas", 8), wraplength=510, justify="left").pack(anchor="w")
-
-        actions = tk.Frame(self.content, bg=STONE)
+        actions = ttk.Frame(self.content, style="Floor.TFrame")
         actions.pack(fill="x", side="bottom")
-        self._gold_button(actions, "Back", self.show_plan).pack(side="left")
-        self._gold_button(actions, "Close", self.destroy, primary=True).pack(side="right")
+        self._button(actions, "Back", self.show_plan).pack(side="left")
+        self._button(actions, "Close", self.destroy, "Gold.TButton").pack(side="right")
         self._fit_height()
 
     @staticmethod
@@ -1106,6 +1184,9 @@ def main():
             print("RESULT             : DOWNLOAD FAILED")
             print("error              :", exc)
             return 1
+    # Draw at the display's own resolution. Otherwise Windows enlarges the finished window at 125% and up,
+    # and the pixel art and the text come out blurred.
+    ctypes.windll.shcore.SetProcessDpiAwareness(1)
     Installer().mainloop()
     return 0
 

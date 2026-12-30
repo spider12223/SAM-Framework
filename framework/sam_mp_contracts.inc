@@ -379,6 +379,7 @@ SAM_MP(sam_get_item_category,             Any,    None,      0, Nil)
 SAM_MP(sam_grant_gold,                    Host,   None,      0, False)
 SAM_MP(sam_grant_item,                    Host,   None,      0, False)
 SAM_MP(sam_item_id,                       Any,    None,      0, Nil)
+SAM_MP(sam_tile_id,                       Any,    None,      0, Nil)
 SAM_MP(sam_spawn_item,                    Host,   None,      0, Nil)
 
 // ---- Rules

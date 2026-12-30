@@ -4,7 +4,7 @@
 // Drop this beside your mod's .ts files, or reference it:
 //   /// <reference path="sam.d.ts" />
 //
-// 410 functions, 111 events. Each function's "Multiplayer:" line starts with
+// 411 functions, 111 events. Each function's "Multiplayer:" line starts with
 // its kind (host, owner, screen, read, all, local, any); see docs/multiplayer.md.
 
 declare global {
@@ -1556,21 +1556,21 @@ declare global {
   function sam_monster_can_wield(uid: number, item_type: number): boolean | undefined;
 
   /**
-   * Make a monster (or a companion) cast a spell along its own facing. Free cast, host-only. With at (unreleased) it casts at a creature ({ uid }) or a tile ({ x, y }), as a player aims, without turning its body. Spells that need a target or a place (a touch spell, a wall, an area, a summon) need it: without it they do little or nothing.
+   * Make a monster (or a companion) cast a spell along its own facing. Free cast, host-only. With at (new in 3.19.0) it casts at a creature ({ uid }) or a tile ({ x, y }), as a player aims, without turning its body. Spells that need a target or a place (a touch spell, a wall, an area, a summon) need it: without it they do little or nothing.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript).
    */
   function sam_monster_cast_spell(uid: number, spell: string, at?: any): number | undefined;
 
   /**
-   * Send a monster into a straight-line charge for N ticks (50 = 1 second, default 50, max 500). Aims at its target if it has line of sight, otherwise charges along its current facing.
+   * Send a monster into a straight-line charge for N ticks (50 = 1 second, default 50, max 500). Aims at its target if it has line of sight, otherwise charges along its current facing. A creature that is asleep or paralysed stays where it is.
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
   function sam_monster_charge(uid: number, ticks?: number): boolean;
 
   /**
-   * Make a creature hold its shield up for that many ticks (50 to a second), in a fight or before one, with all a raised shield does for it. 0 lowers it. A new call replaces the time that is left. (unreleased)
+   * Make a creature hold its shield up for that many ticks (50 to a second), in a fight or before one, with all a raised shield does for it. 0 lowers it. A new call replaces the time that is left. (new in 3.19.0)
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
@@ -1633,7 +1633,7 @@ declare global {
   function sam_monster_lock_slot(uid: number, slot: string, locked: boolean): any;
 
   /**
-   * Make a creature parry with the weapon in its hand, as a player does with a rapier or a claymore: for 35 ticks (0.7 seconds) the weapon counts as armour in place of its shield, and a rapier strikes back at whoever hits it. (unreleased)
+   * Make a creature parry with the weapon in its hand, as a player does with a rapier or a claymore: for 35 ticks (0.7 seconds) the weapon counts as armour in place of its shield, and a rapier strikes back at whoever hits it. (new in 3.19.0)
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
@@ -1647,7 +1647,7 @@ declare global {
   function sam_monster_path_to(uid: number, tileX: number, tileY: number): boolean;
 
   /**
-   * A monster throws one tinkering gadget from its pockets: a bomb, a decoy, a bot, or a mod item with the trait tinker_throwable. With at it throws just hard enough to land there; without, straight ahead. What an ally throws belongs to the player it follows, as if they had thrown it: a bot joins that player and counts against the number of bots they can control (those that have landed). A bomb stays the monster's own, so its friends do not set it off. (unreleased)
+   * A monster throws one tinkering gadget from its pockets: a bomb, a decoy, a bot, or a mod item with the trait tinker_throwable. With at it throws just hard enough to land there; without, straight ahead. What an ally throws belongs to the player it follows, as if they had thrown it: a bot joins that player and counts against the number of bots they can control (those that have landed). A bomb stays the monster's own, so its friends do not set it off. (new in 3.19.0)
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns nil (undefined in JavaScript). Host only, like the monsters themselves.
    */
@@ -2340,7 +2340,7 @@ declare global {
   function sam_set_monster_nametag(uid: number, opts?: any): boolean;
 
   /**
-   * Make a creature sneak, or stop: other creatures notice it as late as they notice a sneaking player, at about half the distance. (unreleased)
+   * Make a creature sneak, or stop: other creatures notice it as late as they notice a sneaking player, at about half the distance. (new in 3.19.0)
    *
    * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false.
    */
@@ -2405,7 +2405,7 @@ declare global {
   /**
    * Move an entity to a map tile. Players go through the safe teleport path and cannot tunnel into walls; everything else is relocated and re-broadcast to clients. Anything that is not a player is placed where you asked even when the tile is blocked, because putting a decoration inside a wall alcove is a real thing mods do, but you get a logged warning: a monster dropped into a wall is stuck there for good. Call sam_can_stand first when the answer matters. A shared engine marker uid (0 or a negative number) and a limb uid are both refused with a reason.
    *
-   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Items, gold bags and pinned props reach every player that can be told: S.A.M players see props Barony never updates on a client (a gate, a torch) move too, while a player without S.A.M keeps seeing the old spot and the log says so once. A teleported player on another machine does not snap back. A ground item or a bag of gold that has already come to REST stays at rest: it is placed exactly where you ask -- in mid-air, over a pit, inside a wall alcove -- and it does not fall, in any mode. Use sam_push_entity when you want it to fall or slide; that call wakes the item on purpose. An item still in flight is simply moved mid-fall and lands where it lands.
+   * Multiplayer: host. Runs on the host (and in singleplayer). A client's call is refused with a one-time warning and returns false. Items, gold bags and pinned props reach every player that can be told: S.A.M players see props Barony never updates on a client (a gate, a torch) move too, while a player without S.A.M keeps seeing the old spot and the log says so once. A teleported player on another machine does not snap back. A ground item or a bag of gold that has already come to REST stays at rest: it is placed exactly where you ask -- in mid-air, over a pit, inside a wall alcove -- and it does not fall, in any mode. Use sam_apply_force when you want it to fall or slide; that call wakes the item on purpose. An item still in flight is simply moved mid-fall and lands where it lands.
    */
   function sam_set_position(uid: number, tile_x: number, tile_y: number): boolean;
 
@@ -2660,6 +2660,13 @@ declare global {
    * Multiplayer: local. Answers for the machine running the script.
    */
   function sam_test_done(passed: number, failed: number): boolean;
+
+  /**
+   * The number sam_set_tile takes and sam_get_tile gives, for a wall, floor or ceiling you know by name. (new in 3.19.0)
+   *
+   * Multiplayer: any. The same answer on every machine; safe to call anywhere, including a client's on_packet handler.
+   */
+  function sam_tile_id(name: string): number | undefined;
 
   /**
    * Can something WALK (or fly) from A to B at all? The softlock check: after a mod edits terrain, ask whether the exit is still reachable before committing.
@@ -3078,7 +3085,7 @@ declare global {
     | "world.on_loot_rolled"
     /** Fires a map's Text Source runs a script with @sam=namespace:name in it (new in 3.17.0). Multiplayer: Fires on the host. */
     | "world.on_map_script"
-    /** Fires a creature that is not a player begins a melee swing, before the blow lands (unreleased). Multiplayer: Fires on the host. */
+    /** Fires a creature that is not a player begins a melee swing, before the blow lands (new in 3.19.0). Multiplayer: Fires on the host. */
     | "world.on_monster_attack_start"
     /** Fires a creature that is not a player gets HP back from a healing spell or a thrown healing potion (new in 3.16.0). Multiplayer: Fires on the host. */
     | "world.on_monster_healed"
@@ -3090,7 +3097,7 @@ declare global {
     | "world.on_monster_spell_cast"
     /** Fires a player places an orb on a pedestal. Multiplayer: Fires on the host, for every player. */
     | "world.on_orb_placed"
-    /** Fires a fired projectile strikes an entity. Multiplayer: Fires on the host. */
+    /** Fires an arrow, a bolt or a sling stone strikes an entity (a spell does not fire this). Multiplayer: Fires on the host. */
     | "world.on_projectile_hit"
     /** Fires a shopkeeper's stock has been generated, laid out by price and had its consumables added (potions are normalised right after). Multiplayer: Fires on the host, for every shopkeeper on its first tick. */
     | "world.on_shop_stocked"

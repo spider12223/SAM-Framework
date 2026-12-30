@@ -1142,7 +1142,7 @@ void SAMMpEntities::moved(Entity* e)
 	// cannot be moved on a stock client at all (see below): all the wake really bought was
 	// destroying placed items in singleplayer, where nearly every mod is written and tested.
 	// An item still in flight is simply moved mid-fall and lands where it lands. And the call that
-	// means "make this move", sam_push_entity, wakes the item itself before it sets a velocity.
+	// means "make this move", sam_apply_force, wakes the item itself before it sets a velocity.
 	const bool atRest = ( item && e->itemNotMoving != 0 ) || ( gold && e->goldBouncing != 0 );
 	if ( multiplayer != SERVER ) { return; }
 	// Players move by TELE or a nudge; monsters and S.A.M-owned entities through ENTU, which

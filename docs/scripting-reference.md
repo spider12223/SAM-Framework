@@ -134,11 +134,11 @@ other half — **and it lasts one frame**. The engine writes that field from the
 single frame, so your value is an override for the current frame, not a latch: set it just
 before reading combat maths, or re-apply it from a per-frame handler. `sam_is_parrying` /
 `sam_set_parry` expose a field nothing could see, though the engine has always used it to
-produce parried damage. They are for players; `sam_monster_parry(uid)` (unreleased) makes any other
+produce parried damage. They are for players; `sam_monster_parry(uid)` (new in 3.19.0) makes any other
 creature with a melee weapon parry, and `world.on_monster_attack_start` tells you when to.
-`sam_monster_defend(uid, ticks)` (unreleased) makes it hold its shield up for a time, and
-`sam_set_monster_sneaking(uid, on)` (unreleased) makes others notice it as late as a sneaking player.
-`sam_monster_throw_item(uid, item_uid, at)` (unreleased) makes it throw a bomb, a decoy or a bot from its pockets.
+`sam_monster_defend(uid, ticks)` (new in 3.19.0) makes it hold its shield up for a time, and
+`sam_set_monster_sneaking(uid, on)` (new in 3.19.0) makes others notice it as late as a sneaking player.
+`sam_monster_throw_item(uid, item_uid, at)` (new in 3.19.0) makes it throw a bomb, a decoy or a bot from its pockets.
 
 ```lua
 sam_set_monster_target_uid(guard_uid, intruder_uid)
@@ -655,7 +655,7 @@ end
 
 `on_monster_damaged` `on_monster_died` `on_before_monster_damage`
 `world.on_monster_spawned` `world.on_monster_spell_cast` (new in 3.16.0)
-`world.on_monster_healed` (new in 3.16.0) `world.on_monster_attack_start` (unreleased)
+`world.on_monster_healed` (new in 3.16.0) `world.on_monster_attack_start` (new in 3.19.0)
 
 ### World
 

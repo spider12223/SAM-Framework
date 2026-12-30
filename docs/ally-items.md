@@ -228,7 +228,7 @@ More reasons: `bad_slot`, `empty_slot`, `cursed_scroll` (a cursed scroll is neve
 would do nothing for that item). A refusal uses nothing up. Creatures never identify anything, so unlike a
 player's menu it does not ask for an identified item.
 
-## Throwing gadgets (unreleased)
+## Throwing gadgets (new in 3.19.0)
 
 `sam_monster_throw_item(uid, item_uid, [at])` makes a monster throw one tinkering gadget from its pockets: a
 bomb, a decoy, a bot, or a mod item with the trait `tinker_throwable`.
@@ -244,7 +244,7 @@ player the ally follows and counts against the number of bots that player can co
 monster's own, so its friends do not set it off.
 
 It answers `{ ok, reason, text }`, and a refusal uses nothing up. Reasons: `no_monster`, `not_in_pockets`,
-`unsupported`, `bad_target`, `too_far`, and for a bot `no_leader` and `bot_limit`. Host only.
+`unsupported`, `broken`, `bad_target`, `too_far`, and for a bot `no_leader` and `bot_limit`. Host only.
 
 ## Turning it off
 

@@ -90,6 +90,7 @@ extern "C" {
 #	include "sam_windows.hpp" // the game's own windows: sam_open_window, sam_is_window_open
 #	include "sam_catalog.hpp" // reading the game content registries
 #	include "sam_world.hpp" // world queries, terrain, mechanisms
+#	include "sam_tiles.hpp" // tiles of a mod's own
 #	include "sam_world_state.hpp" // per-character mod state carried in the savegame
 #	include "sam_workshop.hpp" // SAMModManifest (sam_get_mods)
 #	include "sam_classes.hpp" // v0.7.0 F5: SAMClasses::patchClass / addClassPassive
@@ -2050,6 +2051,17 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		SAM_INFO("LUA", "Spawned item " + itemName + " at (" + std::to_string(x) + "," + std::to_string(y)
 			+ ") uid " + std::to_string((unsigned long long)e->getUID()));
 		lua_pushinteger(Ls, (lua_Integer)e->getUID());
+		return 1;
+	}
+
+	// sam_tile_id("GrayBrick" | "namespace:tile") -> number|nil. The number sam_set_tile takes and
+	// sam_get_tile gives.
+	int lua_sam_tile_id(lua_State* Ls)
+	{
+		SAMLogger::noteApiCall();
+		const int id = SAMTiles::indexFor(luaL_checkstring(Ls, 1));
+		if ( id < 0 ) { lua_pushnil(Ls); return 1; }
+		lua_pushinteger(Ls, (lua_Integer)id);
 		return 1;
 	}
 
@@ -5446,7 +5458,8 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			return 0;
 		}
 		SAMLua::beforeMonsterDamageModify(v);
-		return 0;
+		lua_pushboolean(Ls, 1);
+		return 1;
 	}
 
 	// sam_modify_value(newValue) — rewrite the number the engine is about to use, inside any
@@ -5465,7 +5478,8 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 			return 0;
 		}
 		SAMLua::hookValueModify(v);
-		return 0;
+		lua_pushboolean(Ls, 1);
+		return 1;
 	}
 
 	// v0.7.0 Feature 2: sam_deal_damage(entity_uid, amount [, player]) — deal `amount` damage to
@@ -11966,6 +11980,7 @@ bool protectedCall(int nargs, int nresults, const std::string& what)
 		samLuaRegister(L, "sam_list_data_keys", lua_sam_list_data_keys);
 		samLuaRegister(L, "sam_spawn_item", lua_sam_spawn_item);
 		samLuaRegister(L, "sam_item_id", lua_sam_item_id);
+		samLuaRegister(L, "sam_tile_id", lua_sam_tile_id);
 		samLuaRegister(L, "sam_message", lua_sam_message);
 		samLuaRegister(L, "sam_play_sound", lua_sam_play_sound);
 		samLuaRegister(L, "sam_get_nearby_entities", lua_sam_get_nearby_entities);

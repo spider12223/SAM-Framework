@@ -356,6 +356,14 @@ picture rows, label and right-click entries. `examples/RuneForge` does all of it
 `examples/CardChooser` deals three cards at every level up and you keep one, with the mouse or a
 controller; `examples/EndlessMode` lets you go on below the last floor. Both work online.
 
+## Places that look like yours
+
+Add your own walls, floors, ceilings, pools and skies next to the game's, and say on which maps they
+appear. `examples/WaveArena` is a whole wave survival mode built on it: two arenas, 40 waves, four
+bosses with a health bar, a merchant, and armor sets that get stronger the more of them you wear.
+
+**[docs/worlds-and-assets.md](docs/worlds-and-assets.md#your-own-walls-floors-and-skies-new-in-3190)**
+
 ## Use anything, items that remember, maps that run scripts
 
 A mod can let players press Use on anything it made (a quest giver, a bench, an altar), write on one
@@ -461,7 +469,8 @@ release-notes/   One file per release
 
 - **[RumpleIVSkin](https://github.com/RumpleIVSkin)**: party members, lobby cards and gear on allies
   (`sam_party_*`, `sam_lobby_*` and the ally item functions; 3.14.0), and the companion tools: gear locks,
-  potions and scrolls, tactics, nametags, colours, speech bubbles and item buttons (3.16.0).
+  potions and scrolls, tactics, nametags, colours, speech bubbles and item buttons (3.16.0). Then companion moves: parrying, raised
+  shields, sneaking, thrown gadgets, aimed spells and the glint of a nametag (3.19.0).
 
 Want your name here? [CONTRIBUTING.md](CONTRIBUTING.md) is the map of where things live and how a
 feature reaches a mod.

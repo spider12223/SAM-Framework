@@ -1,0 +1,24 @@
+{
+  "$schema": "https://spider12223.github.io/SAM-Framework/schemas/mod.schema.json",
+  "namespace": "wavearena",
+  "name": "Wave Arena",
+  "author": "S.A.M Framework",
+  "version": "1.0.0",
+  "framework_min_version": "3.19.0",
+  "description": "Pick an arena and survive 40 waves, with a merchant every few waves, a boss every ten, and armor that gets stronger when you wear a whole set.",
+  "tiles": [
+    { "id": "wavearena:canyon_wall", "file": "tiles/canyon_wall.png" },
+    { "id": "wavearena:canyon_floor", "file": "tiles/canyon_floor.png" },
+    { "id": "wavearena:canyon_path", "file": "tiles/canyon_path.png" },
+    { "id": "wavearena:canyon_sky", "file": "tiles/canyon_sky.png" },
+    { "id": "wavearena:temple_wall", "file": "tiles/temple_wall.png" },
+    { "id": "wavearena:temple_floor", "file": "tiles/temple_floor.png" },
+    { "id": "wavearena:temple_path", "file": "tiles/temple_path.png" },
+    { "id": "wavearena:temple_sky", "file": "tiles/temple_sky.png" },
+    { "id": "wavearena:temple_pool", "frames": ["tiles/temple_pool_a.png", "tiles/temple_pool_b.png", "tiles/temple_pool_c.png", "tiles/temple_pool_d.png"], "liquid": "water" }
+  ],
+  "paint_maps": {
+    "arena_canyon": { "GrayBrick": "wavearena:canyon_wall", "Dirt": "wavearena:canyon_floor", "Wood": "wavearena:canyon_path", "sand": "wavearena:canyon_sky" },
+    "arena_temple": { "GrayBrick": "wavearena:temple_wall", "Dirt": "wavearena:temple_floor", "Wood": "wavearena:temple_path", "sand": "wavearena:temple_sky", "water1": "wavearena:temple_pool" }
+  }
+}

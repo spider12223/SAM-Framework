@@ -398,6 +398,46 @@
         }
       }
     },
+    "tiles": {
+      "type": "array",
+      "description": "(New in 3.19.0) Walls, floors, ceilings and skies of your own, added behind the game's instead of replacing them. Put them on a map with 'paint_maps', or from a script with sam_set_tile and sam_tile_id. The game has room for about 560 more pictures, all mods together. In multiplayer every player must have the same mods enabled.",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The tile's name with your namespace, e.g. 'mymod:canyon_wall'.",
+            "pattern": "^[a-z0-9_]+:[a-z0-9_]+$"
+          },
+          "file": {
+            "type": "string",
+            "description": "Mod-relative path to a PNG, 32 by 32 pixels like the game's own. Another size is scaled to that with hard pixels. A name with 'lava' or 'water' in it makes the tile that liquid, unless 'liquid' says otherwise."
+          },
+          "frames": {
+            "type": "array",
+            "description": "Instead of 'file': 1 to 8 PNGs shown one after the other, for a tile that moves.",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": { "type": "string" }
+          },
+          "liquid": {
+            "type": "string",
+            "description": "What the tile is as a floor: 'water' is swum in, 'lava' burns and monsters walk around it, 'none' is solid whatever the file is called.",
+            "enum": ["water", "lava", "none"]
+          }
+        }
+      }
+    },
+    "paint_maps": {
+      "type": "object",
+      "description": "(New in 3.19.0) Which tiles become which when a map is loaded. Build your map in Barony's editor with the game's own tiles, then name here what each of them turns into: { \"canyon\": { \"GrayBrick\": \"mymod:canyon_wall\" } }. The key is a map's file name without .lmp, and it covers the rooms of that set as well (canyon00, canyon01b, canyon_lock02, canyonsecret). Inside it, the left side is one of the game's tiles by its file name in images/tiles, the right side one of your 'tiles' or another of the game's. The map's ceiling and sky are painted too. The game's own maps work as well: 'mine' gives the Mines another look.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "type": "string" }
+      }
+    },
     "description": {
       "type": "string",
       "description": "Short description of what the mod adds, shown to players."

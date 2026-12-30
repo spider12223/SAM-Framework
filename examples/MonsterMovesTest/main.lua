@@ -20,6 +20,7 @@ local px, py, dx, dy, room = 0, 0, 1, 0, 0
 local lookX, lookY, lookDx, lookDy   -- the line for sneaking: the goblin on its first tile, Ash on its fourth
 local swings = 0
 local looking, sawAsh = false, false
+local blind, brightest = 0, 0
 local phase, ticksLeft = nil, nil
 
 local function at(n) return px + dx * n, py + dy * n end
@@ -71,18 +72,20 @@ local function hologramNear(x, y)
 	end
 end
 
--- The light on Ash changes: some goblins carry a torch.
+-- The light on Ash flickers, and some goblins carry a torch: the brightest moment counts, and the goblin is blind until it is known.
 local function setSight()
-	local light = math.max(24, sam_get_light_at(sam_get_position(ash)))
-	sam_set_monster_stat(goblin, "PER", math.floor((72 - light) / 4))
+	brightest = math.max(brightest, 24, sam_get_light_at(sam_get_position(ash)))
+	blind = blind - 1
+	sam_set_monster_stat(goblin, "PER", blind > 0 and -200 or math.floor((72 - brightest) / 4))
 end
 
 local function lookForAsh()
 	local gx, gy = lookAt(0)
 	newGoblin(gx, gy, false)
+	blind, brightest = 100, 0
 	setSight()
 	looking, sawAsh = true, false
-	return 150      -- it looks around once a second
+	return 250      -- it looks around once a second
 end
 
 -- Wild creatures near Ash would join in.

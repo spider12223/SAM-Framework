@@ -826,6 +826,7 @@ namespace SAMAllyItems
 		Item* item = findInPockets(s, itemUid);
 		if ( !item || isWorn(s, item) ) { return refuse("not_in_pockets", "That item is not in its pockets."); }
 		if ( !itemIsThrowableTinkerTool(item) ) { return refuse("unsupported", "It cannot throw that."); }
+		if ( item->status == BROKEN ) { return refuse("broken", "It is broken: a player could not take it in hand either."); }
 
 		double tx = 0.0, ty = 0.0;
 		bool aimed = false;

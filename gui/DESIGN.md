@@ -174,6 +174,7 @@ section is opened by the crimson option band from Barony's Settings menu, and ev
 option row. The art is pixel work drawn in `scripts/pixel-art.mjs` (oak-and-iron frames with gold rivets,
 plaques, brackets, gems, the fleur-de-lis) and scaled by whole numbers, 2px to a pixel, so no edge ever
 blurs. Nothing is taken from the game except the item icons the site already ships for its pickers.
+The Windows installer wears the same look: the same script writes its pieces to `installer/art/`.
 
 It is a working tool used for an hour at a time, so the world contributes type, palette, density and one
 signature, the crimson band, and never the layout or the controls: a rail of destinations on the left, the

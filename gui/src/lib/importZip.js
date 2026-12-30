@@ -114,6 +114,8 @@ export async function parseModZip(file) {
     // import/export cycle broke a mod's declared pictures (images) and prefab rooms (rooms).
     images: Array.isArray(manifest.images) ? manifest.images : [],
     rooms: manifest.rooms && typeof manifest.rooms === 'object' && !Array.isArray(manifest.rooms) ? manifest.rooms : {},
+    tiles: Array.isArray(manifest.tiles) ? manifest.tiles : [],
+    paint_maps: manifest.paint_maps && typeof manifest.paint_maps === 'object' && !Array.isArray(manifest.paint_maps) ? manifest.paint_maps : {},
     plugins: Array.isArray(manifest.plugins) ? manifest.plugins : [],
     framework_max_version: manifest.framework_max_version ?? '',
     barony_min_version: manifest.barony_min_version ?? '',

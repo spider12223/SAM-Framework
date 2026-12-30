@@ -265,7 +265,7 @@ namespace SAMCamera
 		if ( y ) { *y = cameras[player].y; }
 		if ( height ) { *height = (-cameras[player].z - SAM_FLOOR_WORLD) / SAM_Z_PER_TILE; }
 		if ( yaw ) { *yaw = cameras[player].ang; }
-		if ( pitch ) { *pitch = cameras[player].vang; }
+		if ( pitch ) { *pitch = std::remainder(cameras[player].vang, 2 * PI); }   // looking up is negative, the way sam_set_camera_angle takes it; the engine keeps it as almost a full turn
 		if ( mode ) { *mode = (int)s_rig[player].pos; }
 		(void)s_lastX; (void)s_lastY; (void)s_lastZ; (void)s_lastYaw; (void)s_lastPitch;
 		return true;

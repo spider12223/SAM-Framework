@@ -31,6 +31,8 @@ const manifest = {
   models: [{ id: 'roundtrip:statue', file: 'models/statue.vox' }],
   images: [{ id: 'roundtrip:jumpscare', file: 'art/jumpscare.png' }],
   rooms: { mine: ['rooms/mine_shrine.lmp'], swamp: ['rooms/swamp_hut.lmp', 'rooms/swamp_pond.lmp'] },
+  tiles: [{ id: 'roundtrip:wall', file: 'tiles/wall.png' }],
+  paint_maps: { mine: { GrayBrick: 'roundtrip:wall' } },
   plugins: [],
   description: 'A mod that declares pictures and rooms.',
 };
@@ -51,6 +53,8 @@ const out = JSON.parse(files.find((f) => f.path === 'mod.json').text);
 eq('models survive an import and export', out.models, manifest.models);
 eq('images survive an import and export', out.images, manifest.images);
 eq('rooms survive an import and export', out.rooms, manifest.rooms);
+eq('tiles survive an import and export', out.tiles, manifest.tiles);
+eq('paint_maps survive an import and export', out.paint_maps, manifest.paint_maps);
 eq('the description survives', out.description, manifest.description);
 eq('the room files still ship', ['rooms/mine_shrine.lmp', 'rooms/swamp_hut.lmp', 'rooms/swamp_pond.lmp'].every((p) => files.some((f) => f.path === p)), true);
 eq('the picture still ships', files.some((f) => f.path === 'art/jumpscare.png'), true);
@@ -64,6 +68,7 @@ const plain = await parseModZip(await (() => {
 const plainOut = JSON.parse(buildModFiles(plain).find((f) => f.path === 'mod.json').text);
 eq('no images key when the mod had none', 'images' in plainOut, false);
 eq('no rooms key when the mod had none', 'rooms' in plainOut, false);
+eq('no tiles or paint_maps key when the mod had none', 'tiles' in plainOut || 'paint_maps' in plainOut, false);
 
 // Every example, in and out again. Nothing may go missing: main.lua, item scripts and files the builder
 // cannot edit used to be dropped without a word.

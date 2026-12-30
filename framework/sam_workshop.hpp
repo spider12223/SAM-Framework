@@ -45,6 +45,14 @@ struct SAMAudioDecl
 	bool fromFolder = false;           // found in a folder rather than written in mod.json
 };
 
+// One entry of "tiles": one picture, or one a frame.
+struct SAMTileDecl
+{
+	std::string id;                   // "mymod:canyon_wall"
+	std::vector<std::string> files;   // mod-relative .png, 1 to 8
+	std::string liquid;               // "water", "lava" or "none"; empty = read it from the file name
+};
+
 // One parsed mod.json. Field names mirror mod.schema.json (except `ns`, since
 // `namespace` is a C++ keyword).
 struct SAMModManifest
@@ -88,6 +96,11 @@ struct SAMModManifest
 	//   "rooms": { "mine": ["rooms/collapsed_shaft.lmp"], "swamp": [...] }
 	// levelset name -> mod-relative .lmp paths.
 	std::vector<std::pair<std::string, std::vector<std::string>>> rooms;
+
+	// Walls, floors, ceilings and skies of the mod's own, and which of the game's tiles they
+	// stand in for on a map (sam_tiles.hpp).
+	std::vector<SAMTileDecl> tiles;
+	std::vector<std::pair<std::string, std::vector<std::pair<std::string, std::string>>>> paintMaps;
 
 	std::string modPath;      // absolute directory this mod was loaded from
 	std::string displayName;  // Workshop/local display name (from mountedFilepaths)

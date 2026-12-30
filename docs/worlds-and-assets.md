@@ -1,12 +1,13 @@
 # Worlds and Assets
 
-Three things S.A.M mods can do that almost nobody knows about, because they were never
+Four things S.A.M mods can do that almost nobody knows about, because they were never
 written down. Two of them need no framework support at all: they work because a mod folder
 is mounted ahead of the game's own files, so anything you ship wins.
 
 1. [Ship your own dungeon](#ship-your-own-dungeon)
 2. [Replace any texture or font](#replace-any-texture-or-font)
-3. [Make your own lava and water](#make-your-own-lava-and-water)
+3. [Your own walls, floors and skies](#your-own-walls-floors-and-skies-new-in-3190)
+4. [Make your own lava and water](#make-your-own-lava-and-water)
 
 At the end: [driving monsters from a script](#driving-monsters-from-a-script), which is new
 in 1.10.2.
@@ -164,6 +165,40 @@ sam_set_ui_color("images/ui/HUD/hotbar/*", 0xFF33CCFF)   -- a neon pink action b
 
 That is a whole mod: see [`examples/NeonHotbar`](../examples/NeonHotbar). `sam_set_ui_image` swaps
 a picture while the game runs. Both take one picture's path, or the start of one and `*`.
+
+---
+
+## Your own walls, floors and skies (new in 3.19.0)
+
+Replacing `images/tiles/GrayBrick.png` changes that brick in the whole game. If you want walls that
+only your own places have, add tiles instead. In `mod.json`:
+
+```json
+"tiles": [
+  { "id": "mymod:canyon_wall", "file": "tiles/canyon_wall.png" },
+  { "id": "mymod:canyon_sky", "file": "tiles/canyon_sky.png" },
+  { "id": "mymod:pool", "frames": ["tiles/pool_a.png", "tiles/pool_b.png"], "liquid": "water" }
+],
+"paint_maps": {
+  "canyon": { "GrayBrick": "mymod:canyon_wall", "sand": "mymod:canyon_sky", "water1": "mymod:pool" }
+}
+```
+
+- **`tiles`** are your pictures: 32 by 32 pixels, any other size is scaled. `frames` (up to 8) makes one
+  move. `liquid` is `"water"`, `"lava"` or `"none"`; left out, the file name decides, as for the game's own.
+- **`paint_maps`** says what the game's tiles turn into on one map. Barony's editor does not know your
+  tiles, so build the map with the game's, `GrayBrick` for the walls for example, and say here what they
+  become. It covers walls, floors, ceilings and the sky, and the map's rooms too: `canyon` also paints
+  `canyon00`, `canyon01` and `canyonsecret`. The game's own maps work as well: `"mine"` is the Mines.
+- **From a script**, `sam_tile_id("mymod:canyon_wall")` is the number `sam_set_tile` takes, so a wall
+  can change while people play.
+
+A tile is named by its file in `images/tiles`, without the folder and `.png`. A name nobody has is
+reported in `sam_log.txt`, and a picture that cannot be read is drawn pink. The game holds 1024 tiles
+and has 456 itself; all mods share the rest, and every frame counts as one. Lava of your own burns and
+bubbles, but does not get the extra glow the game draws over its own.
+
+[`examples/WaveArena`](../examples/WaveArena) has two arenas made this way.
 
 ---
 

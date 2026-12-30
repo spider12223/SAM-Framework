@@ -11,7 +11,7 @@ import { Panel, GoldButton } from '@/components/ui.jsx';
 import { NAV_ICONS } from '@/data/navIcons.js';
 
 /** The framework's own version (mods declare their own framework_min_version). */
-const SAM_FRAMEWORK_VERSION = '3.18.0';
+const SAM_FRAMEWORK_VERSION = '3.19.0';
 
 /** Where players get S.A.M itself (the framework is a dependency, not a mod). */
 const WORKSHOP_URL = 'https://steamcommunity.com/sharedfiles/filedetails/?id=3763844472';
@@ -29,6 +29,12 @@ const TRAVELS = [
  * thing a returning modder sees, and the point is 'here is what you can do now that you
  * could not before', not a changelog. */
 const WHATS_NEW = [
+  ["Companions that fight smarter, by RumpleIVSkin (3.19.0)",
+   "A companion can parry, hold its shield up, sneak, throw a bomb or a bot, and aim a spell at a creature or a spot. world.on_monster_attack_start tells your script that a swing is coming, in time to answer it. A name tag can have a glint."],
+  ["Walls, floors and skies of your own (3.19.0)",
+   "Add tiles to mod.json and say with paint_maps where they appear. The game's own places keep theirs. The WaveArena example is a whole mode built on it: two arenas, 40 waves, four bosses, a merchant and armor sets."],
+  ["Steadier on a bad connection (3.19.0)",
+   "Teleports and other important messages could reach a joining player many seconds late while a mod was sending a lot. They come soon now."],
   ["Your own things inside the game's windows (3.18.0)",
    "Put a picture button in the inventory, the shop or any other window, ask a player to choose an item, or take one they drop on your button. sam_customize_item now draws an item's whole box: rows with icons, a border, a label and its own menu entries. The RuneForge example does all of it."],
   ["Shots that do more than fly (3.18.0)",
@@ -37,16 +43,6 @@ const WHATS_NEW = [
    "CardChooser deals three cards at every level up, with a mouse or a controller. EndlessMode lets you go on below the last floor. Both work online."],
   ["Steadier online games (3.18.0)",
    "On a bad connection, windows, colours, followers and a mod's own messages could get lost. Lost messages are now asked for again. Everybody in a party should run the same version."],
-  ["Towns, exits and safe places (3.17.0)",
-   "Send the party to any map by name, put a labelled way there on any tile, and bring them back to the same rooms. player.on_before_exit can refuse any way off a floor or lead it somewhere else. A run saved in town continues in town. The TownHub example is all of it."],
-  ["Press Use on anything (3.17.0)",
-   "sam_set_usable puts a prompt on a townsperson, a bench or an altar, and Use on it fires player.on_use_entity. And a map can call your script: put @sam=mymod:name in a Text Source."],
-  ["Items that remember (3.17.0)",
-   "sam_set_item_data writes on one item, and it stays with that item through trades, drops, floors and saves. sam_customize_item gives one item its own name, tooltip lines and weight."],
-  ["Classes that play by their own rules (3.17.0)",
-   "Attack speed, weightless armour, a bigger body, a second blade in the other hand, a class that starts as one race, and a monster with its own arms and legs. sam_deal_damage can give a player the kill and its XP."],
-  ["Scripts and saves that hold up (3.17.0)",
-   "One script error now skips one call instead of stopping the whole script, and the log suggests the right name for a misspelt function. A save made from now on keeps what a missing mod added. Importing a mod here keeps every file."],
 ];
 
 /** sam-well stat box: big gold number over a small-caps label. */

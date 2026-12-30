@@ -5,7 +5,9 @@ a = Analysis(
     ['installer.py'],
     pathex=[],
     binaries=[],
-    datas=[],  # lean build: payload is downloaded from the latest GitHub release at install time
+    # The look only (pictures and fonts). Lean build: the payload is downloaded from the latest GitHub
+    # release at install time.
+    datas=[('art', 'art')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -23,6 +25,7 @@ exe = EXE(
     a.datas,
     [],
     name='SAM_Framework_Installer',
+    icon='art/icon.ico',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
