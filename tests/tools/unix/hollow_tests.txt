@@ -1,0 +1,64 @@
+AskTest --probe hands --timeout 60
+BadArgsTest
+Batch1Test --floor 1
+Batch2Test --floor 1
+ColorTest --probe colors @@ tests/mods/ColorTest/check_log.sh
+EmoteTest --race emotetest:hushed --class rogue @@ tests/mods/EmoteTest/check_log.sh
+EmoteTest --race emotetest:purrkin --class rogue @@ tests/mods/EmoteTest/check_log.sh
+EmoteTest --race emotetest:rattlekin --class rogue @@ tests/mods/EmoteTest/check_log.sh
+FormTest --floor 1 --probe forms @@ tests/mods/FormTest/check_log.sh
+GrabTest --floor 1 --seed 1 --probe hands
+HelloTest
+HelmTwinTest,HelmTwinJS
+ItemButtonJsTest
+ItemButtonTest
+ItemMoveTest --timeout 240
+LootTest --floor 1
+MapScriptTest --timeout 60
+NeutralTest --race neutraltest:grubber --class rogue --timeout 240
+PocketJsTest
+ProblemsTest --timeout 60 @@ tests/mods/ProblemsTest/check_log.sh
+QuickWinsTest --race quickwins:ratkin --class rogue @@ tests/mods/QuickWinsTest/check_log.sh
+RemapTestA,RemapTestB --class aaremap:squire --race aaremap:beast --timeout 40
+RulesTest,RulesTestB --floor 1
+SettingsTest
+ShotsTest,ShotsTestJS --floor 2 --seed 1 --timeout 200
+SpeechBubbleJsTest
+SpeechBubbleTest
+SwayTest --race swaytest:swayer --class rogue
+TilesTestJS --floor 1 --timeout 40
+ToolkitTest
+UiCancelTest --escape 300,400,500,600
+WaveArenaTest,WaveArena --class wavetest:knight --probe hands --seed 1 --timeout 75
+WaveArenaTest,WaveArena --class wavetest:knight --probe hands --seed 2 --reload 1500 --timeout 50
+WindowTest,WindowTestJS --probe hands --timeout 120
+WornTest --floor 1 --probe hands
+online AskOnlineTest --timeout 60 -- --probe hands --timeout 60
+online CarryOnlineTest --probe carry -- --probe carry   @@ tests/mods/CarryOnlineTest/check_log.sh
+online FormOnlineTest -- --probe forms   @@ tests/mods/FormOnlineTest/check_log.sh
+online GrabOnlineTest --probe hands -- --probe hands
+online ItemDataOnlineTest -- --probe screen
+online KitOnlineTest -- --class kitonline:shadow --probe kit   @@ tests/mods/KitOnlineTest/check_log.sh
+online ShotsOnlineTest -- --probe hands
+online WindowOnlineTest -- --probe hands
+online WornOnlineTest
+online eat=EATME LostMessageTest -- --probe hands
+online eat=TAILME LostMessageTest -- --probe hands
+online late=CHST:3 CarryOnlineTest --probe carry -- --probe carry   @@ tests/mods/CarryOnlineTest/check_log.sh
+online late=SHOP:3 AskOnlineTest --timeout 60 -- --probe hands --timeout 60
+online loss=10 AskOnlineTest --timeout 60 -- --probe hands --timeout 60
+online loss=10 AttackLikeOnlineTest
+online loss=10 CarryOnlineTest --probe carry -- --probe carry   @@ tests/mods/CarryOnlineTest/check_log.sh
+online loss=10 FormOnlineTest -- --probe forms   @@ tests/mods/FormOnlineTest/check_log.sh
+online loss=10 GrabOnlineTest --probe hands -- --probe hands
+online loss=10 ItemDataOnlineTest -- --probe screen
+online loss=10 KitOnlineTest -- --class kitonline:shadow --probe kit   @@ tests/mods/KitOnlineTest/check_log.sh
+online loss=10 ShotsOnlineTest -- --probe hands
+online loss=10 WindowOnlineTest -- --probe hands
+online loss=10 WornOnlineTest
+real AudioTest --floor 1
+real TopDownTest,TopDown --probe hands --floor 3 --seed 5 --timeout 60
+then KitTest,KitTestJS --continue
+then RemapTestA,RemapTestB --continue --timeout 40
+then RemapTestB --continue --timeout 40
+then WornTest --continue

@@ -1,0 +1,90 @@
+# Builds the game with S.A.M for Linux and macOS and plays the test mods with it, on GitHub's own computers.
+# The engine comes from Barony-SAM, from the branch or tag with the same name.
+#
+# What may not lie around in public (FMOD's and Steam's headers, and a hollow copy of the game for the tests: file names
+# and numbers, no art, no texts) is one encrypted file in the release "ci". Its key is the secret CI_KEY.
+name: Linux and Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [linux-mac]
+permissions:
+  contents: read
+env:
+  PARTS: https://github.com/${{ github.repository }}/releases/download/ci/parts.enc
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest   # what Steam runs Barony in, so what it has to work with
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: SAM-Framework }
+      - uses: actions/checkout@v4
+        with: { path: Barony, repository: '${{ github.repository_owner }}/Barony-SAM', ref: '${{ github.ref_name }}' }
+      - name: Headers
+        run: bash SAM-Framework/tools/unix/parts.sh deps
+        env: { CI_KEY: '${{ secrets.CI_KEY }}' }
+      - name: Tools and libraries
+        run: |
+          apt-get update -qq && apt-get install -y -qq ninja-build cmake rapidjson-dev libpng-dev zlib1g-dev libsdl2-dev libsdl2-image-dev libsdl2-net-dev libsdl2-ttf-dev > /dev/null
+          bash SAM-Framework/tools/unix/physfs.sh "$PWD/physfs"
+          g++ --version | head -1; cmake --version | head -1; ldd --version | head -1
+      - name: Build
+        run: DEPS="$PWD/deps" PHYSFSDIR="$PWD/physfs" bash SAM-Framework/tools/unix/build.sh build Barony && mkdir out && cp build/barony out/barony.x86_64
+      - name: It needs nothing a player does not have
+        run: bash SAM-Framework/tools/unix/needs.sh out/barony.x86_64
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: out/barony.x86_64 }
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-stand-ins, path: build/stand_ins/*.so }
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: SAM-Framework }
+      - uses: actions/checkout@v4
+        with: { path: Barony, repository: '${{ github.repository_owner }}/Barony-SAM', ref: '${{ github.ref_name }}' }
+      - name: Headers
+        run: bash SAM-Framework/tools/unix/parts.sh deps
+        env: { CI_KEY: '${{ secrets.CI_KEY }}' }
+      - name: Build, for Apple Silicon and for Intel
+        run: bash SAM-Framework/tools/unix/build_mac.sh out
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: out/barony-macos }
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-stand-ins, path: out/libs }
+
+  play:
+    needs: [linux, mac]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, get: linux, program: barony.x86_64, copies: 3 }
+          - { os: macos-15, get: mac, program: barony-macos, copies: 2 }          # Apple Silicon
+          - { os: macos-15-intel, get: mac, program: barony-macos, copies: 2 }    # Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: '${{ matrix.get }}', path: play }
+      - uses: actions/download-artifact@v4
+        with: { name: '${{ matrix.get }}-stand-ins', path: play }
+      - name: A hollow game
+        run: bash tools/unix/parts.sh deps
+        env: { CI_KEY: '${{ secrets.CI_KEY }}' }
+      - name: A hidden screen and the libraries (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libsdl2-2.0-0 libsdl2-image-2.0-0 libsdl2-net-2.0-0 libsdl2-ttf-2.0-0 libgl1-mesa-dri libopengl0 > /dev/null
+      - name: The installer
+        run: bash installer/unix/test.sh
+      - name: Play
+        run: |
+          chmod 755 "play/${{ matrix.program }}"
+          python3 tests/tools/unix/run_tests.py --game deps/hollow --exe "play/${{ matrix.program }}" --work work --copies ${{ matrix.copies }} --list tests/tools/unix/hollow_tests.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'results-${{ matrix.os }}', path: work/results }

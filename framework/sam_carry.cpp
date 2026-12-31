@@ -31,6 +31,7 @@
 #include "collision.hpp"
 #include "engine/audio/sound.hpp"
 #include "interface/interface.hpp"   // openedChest
+#include "mod_tools.hpp"             // numCurrentModsLoaded
 #include "ui/Frame.hpp"
 
 #include <algorithm>
@@ -264,6 +265,14 @@ list_t* SAMCarry::stashOpenBy(int player)
 	return stash(chest && chest->chestVoidState != 0 ? chest : nullptr);
 }
 
+unsigned char SAMCarry::newPage()
+{
+	static unsigned char page = 0;
+	if ( Mods::numCurrentModsLoaded <= 0 ) { return 0; }
+	page = page == 255 ? 1 : page + 1;
+	return page;
+}
+
 bool SAMCarry::nameStash(Entity& chest, const std::string& name, std::string& why)
 {
 	if ( name.size() > 64 || name.find_first_of("|\r\n") != std::string::npos ) { why = "a stash name has at most 64 characters, and no | or line break."; return false; }
@@ -300,7 +309,9 @@ bool SAMCarry::nameStash(Entity& chest, const std::string& name, std::string& wh
 	strcpy((char*)net_packet->data, "CHST");
 	SDLNet_Write32((Uint32)chest.getUID(), &net_packet->data[4]);
 	net_packet->data[8] = 1;
-	send(9);
+	const unsigned char page = newPage();
+	net_packet->data[9] = page;
+	send(10);
 	for ( node_t* n = items->first; n; n = n->next )
 	{
 		const Item* it = (const Item*)n->element;
@@ -314,7 +325,8 @@ bool SAMCarry::nameStash(Entity& chest, const std::string& name, std::string& wh
 		net_packet->data[25] = 1;
 		net_packet->data[26] = (Sint8)it->x;
 		net_packet->data[27] = (Sint8)it->y;
-		send(28);
+		net_packet->data[28] = page;
+		send(29);
 	}
 	return true;
 }

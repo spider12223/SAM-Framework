@@ -24,6 +24,15 @@ You need Barony on Steam. Subscribing on the Workshop alone does not install S.A
    It finds your game and keeps your original `barony.exe` as `barony_vanilla.exe`.
 3. Start Barony, click **Play Modded Game** and load the mods you want.
 
+**Linux, Steam Deck and Mac** (new in 3.21.0, unreleased): close Barony, open a terminal (on a Deck: Desktop Mode, Konsole) and paste
+
+```
+curl -fsSL https://github.com/spider12223/SAM-Framework/releases/latest/download/install.sh | bash
+```
+
+It keeps your original game too, and the same line updates S.A.M. Mods go into `~/.barony/mods`; Workshop mods are found by themselves.
+To go back, put ` -s -- --uninstall` at the end of the line.
+
 Windows warns about the installer because it is not signed. Its [source](installer/) is in this repository.
 To go back, delete `barony.exe` and rename `barony_vanilla.exe` to `barony.exe`, or let Steam verify the game's files.
 

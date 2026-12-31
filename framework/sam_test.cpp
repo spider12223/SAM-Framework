@@ -12,6 +12,9 @@
 #define NOMINMAX
 #endif
 
+#ifndef _WIN32
+#include <dlfcn.h>
+#endif
 #include "sam_test.hpp"
 #include "sam_logger.hpp"
 #include "sam_loader.hpp"   // samScriptLoadFailures
@@ -398,8 +401,12 @@ namespace
 	}
 	void* sdlFunction(const char* name)
 	{
+#ifdef _WIN32
 		static void* const dll = SDL_LoadObject("SDL2.dll");
 		return dll ? SDL_LoadFunction(dll, name) : nullptr;
+#else
+		return dlsym(RTLD_DEFAULT, name);
+#endif
 	}
 	bool padButton(const std::string& name, bool down)
 	{
@@ -1079,7 +1086,9 @@ namespace
 	//   CARRY open <chest uid> <player>   (host) that player clicks the chest
 	//   CARRY put <item name> | take      into, or the first thing out of, the chest this machine has open
 	//   CARRY show <words>                the bag, the worn rings and the open chest of this machine's player
-	void carry(const std::string& line)
+	//   CARRY when <n> <one of these>     as soon as the open chest shows n things: a lost message brings them late
+	std::vector<std::pair<std::string, int>> s_carryLater;   // what waits, and for how many more ticks
+	bool carry(const std::string& line, bool last = false)
 	{
 		const int p = clientnum;
 		std::istringstream in(line);
@@ -1087,7 +1096,17 @@ namespace
 		in >> what;
 		std::getline(in >> std::ws, name);
 		list_t* chest = !openedChest[p] ? nullptr : multiplayer == CLIENT ? &chestInv[p] : openedChest[p]->getChestInventoryList();
-		if ( what == "open" )
+		if ( what == "when" )
+		{
+			std::istringstream more(name);
+			int n = 0, there = 0;
+			more >> n;
+			std::getline(more >> std::ws, name);
+			for ( node_t* i = chest ? chest->first : nullptr; i; i = i->next ) { ++there; }
+			if ( there != n && !last ) { return false; }
+			carry(name);
+		}
+		else if ( what == "open" )
 		{
 			Uint32 uid = 0; int who = 0;
 			Entity* e = std::sscanf(name.c_str(), "%u %d", &uid, &who) == 2 ? uidToEntity(uid) : nullptr;
@@ -1129,6 +1148,7 @@ namespace
 			for ( node_t* n = chest ? chest->first : nullptr; n; n = n->next ) { const Item* it = (Item*)n->element; out += " " + SAMMpInventory::inventoryName(it->type) + "*" + std::to_string(it->count); }
 			SAM_INFO(MOD, "Carry probe: " + out + ".");
 		}
+		return true;
 	}
 
 	// (from 3.14.1) -samtestprobe=select:<spell>: teach player 1 a spell and put it in their hands, as
@@ -1512,6 +1532,12 @@ void tick()
 		doNewGame(false);   // with loadingsavegame set this reads the file, as Continue does
 	}
 	if ( seesScreen() ) { watchScreen(); s_probed = true; }
+	while ( !s_carryLater.empty() && !intro )
+	{
+		auto& next = s_carryLater.front();
+		if ( !carry(next.first, --next.second <= 0) ) { break; }
+		s_carryLater.erase(s_carryLater.begin());
+	}
 	if ( s_probe == "hands" ) { useHands(); s_probed = true; }
 	if ( s_probe == "carry" ) { s_probed = true; }
 	if ( s_probe == "forms" && !intro && !loading ) { watchForms(); s_probed = true; }
@@ -1564,7 +1590,12 @@ void hands(const std::string& line)
 	}
 	if ( s_active && line == "HANDS now watch" ) { s_watched.clear(); s_watching = true; return; }
 	if ( s_active && (line == "HANDS now hold" || line == "HANDS now release") ) { pushMouse(line == "HANDS now hold" ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP, s_at, SDL_BUTTON_LEFT); return; }
-	if ( s_active && s_probe == "carry" && line.compare(0, 6, "CARRY ") == 0 && !intro ) { carry(line.substr(6)); return; }
+	if ( s_active && s_probe == "carry" && line.compare(0, 6, "CARRY ") == 0 && !intro )
+	{
+		if ( line.compare(6, 5, "when ") == 0 ) { s_carryLater.push_back({ line.substr(6), 10 * TICKS_PER_SECOND }); }
+		else { carry(line.substr(6)); }
+		return;
+	}
 	if ( s_active && s_probe == "hands" && line.compare(0, 6, "HANDS ") == 0 ) { s_hands.push_back(line.substr(6)); }
 }
 

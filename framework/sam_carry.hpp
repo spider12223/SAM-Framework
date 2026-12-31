@@ -65,6 +65,9 @@ namespace SAMCarry
 	list_t* stashOpenBy(int player);      // the game's own when they have no such chest open
 	// Host. "" is the game's own. An open chest shows the new list to whoever looks into it.
 	bool nameStash(Entity& chest, const std::string& name, std::string& why);
+	// Host. What a joiner sees in a chest comes in messages of its own, which can overtake the one that opens it. Both end
+	// with this number, so the joiner's game knows what belongs together (net.cpp, CHST and CITM). 0 without mods.
+	unsigned char newPage();
 
 	// The rings these stats wear, the one in the slot first. No nullptr among them.
 	struct Rings

@@ -32,6 +32,7 @@ end
 local function str() return sam_get_effective_stat(sam_get_player_uid(J), "STR") end
 
 local answer, asked, equips, floors = nil, 0, 0, 0
+local did   -- the last thing the joiner was told to do and did
 local opened = {}   -- who opened which chest
 local own, plain, a, b
 -- Ask the joiner's machine until it says this and the host sees the same, or the stage's time is up.
@@ -99,13 +100,15 @@ local steps = {
 		sam_add_item_to_container(b, "IRON_SWORD")
 		check("the joiner's chest shows another page", sam_set_chest_stash(b, true, "third") == true and sam_set_chest_stash(a, true, "second") == true)
 	end, holds(function() return b end, "apple*3 iron helm*1"), 100 },
-	{ function() tell("CARRY show the second page"); tell("CARRY take") end, nil, 100 },
+	{ function() tell("CARRY when 1 show the second page"); tell("CARRY when 1 take") end, nil, 100 },
 	{ function()
 		check("what the joiner takes out is gone", inside(a) == "", inside(a))
-		tell("CARRY show taken")
+		tell("CARRY when 0 show taken")
+	end, holds(function() return a end, "") },
+	{ function()
 		floors = 0
 		sam_travel_to_level(2)
-	end, holds(function() return a end, "") },
+	end, function() return did == "CARRY when 0 show taken" end },
 	{ function()
 		check("after the stairs both see the same", answer == "3 2 " .. own + 2 .. " " .. own + 2 and state(J) == answer, answer .. " | " .. state(J))
 		check("and the strength", str() == plain + 4, str())
@@ -125,9 +128,9 @@ local steps = {
 local at, waited, rest = 0, 0, nil
 function on_event(e)
 	if e.name == "on_packet" then
-		if sam_is_host() then if e.tag == "answer" then answer = tostring(e.payload) end
+		if sam_is_host() then if e.tag == "answer" then answer = tostring(e.payload) elseif e.tag == "did" then did = e.payload end
 		elseif e.tag == "ask" then sam_send_packet(0, "answer", state(J))
-		elseif e.tag == "do" then sam_log(e.payload)
+		elseif e.tag == "do" then sam_log(e.payload); sam_send_packet(0, "did", e.payload)
 		elseif e.tag == "over" then sam_test_done(1, 0) end   -- the verdict is the host's
 	elseif not sam_is_host() then return
 	elseif e.name == "game.on_game_start" and at == 0 then at, rest = 1, 100

@@ -32,6 +32,16 @@ Two constraints follow from this, and both matter:
 `resolve_payload()` still honours a bundled payload if one is present, so an
 offline/bundled build is a one-line `.spec` change away (see below).
 
+## Linux, Steam Deck and macOS (new in 3.21.0, unreleased)
+
+`unix/install.sh` does the same job in a terminal. It finds the game in every Steam folder (Flatpak and Snap Steam and other drives
+too), keeps the original program, checks the download before it touches anything, and undoes it with `--uninstall`. On a Mac it
+signs the changed `Barony.app` for that Mac, because macOS does not start an app whose program was replaced. A Barony that
+runs through Proton gets the Windows version. `bash unix/test.sh` tries all of it in made-up Steam folders.
+
+Its release assets are `install.sh`, `barony.x86_64` (Linux) and `barony-macos` (Apple Silicon and Intel in one file). As with the
+Windows ones, never rename them.
+
 ## The look
 
 The windows wear the Mod Builder's look: the same colours, frames, plaques, gems and fonts. Everything is in

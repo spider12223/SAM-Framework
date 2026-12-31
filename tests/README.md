@@ -44,6 +44,7 @@ died of what.
 | `tools/stacks.py` | where a running game spends its time |
 | `tools/mouse_check.py` | does a hidden test move the real mouse? |
 | `tools/loopback_net/` | keeps online tests on this PC, loses messages on purpose, and makes the test copies fast |
+| `tools/unix/run_tests.py` | the same list on Linux and macOS (unreleased), with a game built by [build.sh](../tools/unix/build.sh) |
 | `node tests/tools/doc.mjs sam_x` | what the reference promises about a function, in one line |
 
 ## A test for your own mod

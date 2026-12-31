@@ -18,6 +18,9 @@ my_first_mod/
     oakstaff.json
 ```
 
+Write file names exactly as they are, capitals included: to Linux `Sword.png` and `sword.png` are two files, and a mod that mixes
+them up works on Windows only.
+
 ## 2. Turn on autocomplete (recommended)
 
 S.A.M publishes JSON Schemas so your editor validates and autocompletes as you type: you'll see the valid options for every field and get red squiggles on typos *before* you ever launch the game.

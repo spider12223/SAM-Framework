@@ -86,6 +86,9 @@ def end_of_warning_visible(app, warn):
     return warn.winfo_rooty() + warn.winfo_height() <= limit
 
 
+_root = inst.tk.Tk(); REAL_HEIGHT = _root.winfo_screenheight(); _root.destroy()   # before build() fakes it
+
+
 def build(screen_height):
     # A path, so Install is enabled, and a long one without spaces: it fills its line to the last pixel.
     inst.find_barony = lambda: r"D:\NoSuchFolder\GamesOnTheSecondDrive\SteamLibrary\steamapps\common\Barony\barony.exe"
@@ -151,16 +154,20 @@ check("SCREENS: after Back, the wheel over a panel's text still scrolls", ok, sa
 app.destroy()
 
 # ---- a tall display -------------------------------------------------------------------------
-app = build(1400)
-canvas = getattr(app, "_scroll_canvas", None)
-bars = [w for w in walk(app) if w.winfo_class() == "TScrollbar"]
-check("TALL: no scrollbar", not bars or not bars[0].winfo_ismapped())
-warn = find_text(app, "you lose three things")
-check("TALL: Please Read First shows whole without scrolling", end_of_warning_visible(app, warn)
-      and (canvas is None or canvas.canvasy(0) == 0))
-install = find_text(app, "Install S.A.M Framework")
-check("TALL: Install is on screen", install is not None and install.winfo_ismapped())
-app.destroy()
+# Windows never makes a window taller than the real screen, so a small one (GitHub's have 768 lines) cannot show this.
+if REAL_HEIGHT < 1050:
+    print(f"SKIP  TALL: this screen has only {REAL_HEIGHT} lines")
+else:
+    app = build(1400)
+    canvas = getattr(app, "_scroll_canvas", None)
+    bars = [w for w in walk(app) if w.winfo_class() == "TScrollbar"]
+    check("TALL: no scrollbar", not bars or not bars[0].winfo_ismapped())
+    warn = find_text(app, "you lose three things")
+    check("TALL: Please Read First shows whole without scrolling", end_of_warning_visible(app, warn)
+          and (canvas is None or canvas.canvasy(0) == 0))
+    install = find_text(app, "Install S.A.M Framework")
+    check("TALL: Install is on screen", install is not None and install.winfo_ismapped())
+    app.destroy()
 
 print(f"LAYOUT CHECK: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

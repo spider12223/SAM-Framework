@@ -156,6 +156,7 @@ online late=SAMQ:48 OnlineTest -- --probe screen --modifiers shift,none   # the 
 online loss=10 KitOnlineTest -- --class kitonline:shadow --probe kit   @@ tests/mods/KitOnlineTest/check_log.sh
 online loss=10 FormOnlineTest -- --probe forms   @@ tests/mods/FormOnlineTest/check_log.sh
 online loss=10 CarryOnlineTest --probe carry -- --probe carry   @@ tests/mods/CarryOnlineTest/check_log.sh
+online late=CHST:3 CarryOnlineTest --probe carry -- --probe carry   @@ tests/mods/CarryOnlineTest/check_log.sh   # what is in a chest comes before the message that opens it
 online loss=10 MPTest --floor 1
 online loss=10 ItemDataOnlineTest -- --probe screen
 online loss=10 OnlineCarryTest
