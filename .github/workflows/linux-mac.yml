@@ -31,7 +31,10 @@ jobs:
           bash SAM-Framework/tools/unix/physfs.sh "$PWD/physfs"
           g++ --version | head -1; cmake --version | head -1; ldd --version | head -1
       - name: Build
-        run: DEPS="$PWD/deps" PHYSFSDIR="$PWD/physfs" bash SAM-Framework/tools/unix/build.sh build Barony && mkdir out && cp build/barony out/barony.x86_64
+        run: |   # libpng and zlib are built in, and hidden from SDL_image, which brings its own
+          L=/usr/lib/x86_64-linux-gnu
+          export SAM_CMAKE="-DPNG_LIBRARY=$L/libpng16.a -DZLIB_LIBRARY=$L/libz.a -DCMAKE_EXE_LINKER_FLAGS=-Wl,--exclude-libs,ALL"
+          DEPS="$PWD/deps" PHYSFSDIR="$PWD/physfs" bash SAM-Framework/tools/unix/build.sh build Barony && mkdir out && cp build/barony out/barony.x86_64
       - name: It needs nothing a player does not have
         run: bash SAM-Framework/tools/unix/needs.sh out/barony.x86_64
       - uses: actions/upload-artifact@v4
