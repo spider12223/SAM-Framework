@@ -75,6 +75,11 @@
 static const char* MOD = "TEST";
 
 
+#ifndef _WIN32
+__attribute__((visibility("default"), used))
+#endif
+extern "C" volatile int sam_test_looking = 0;
+
 namespace SAMTest
 {
 namespace
@@ -1373,6 +1378,9 @@ void filmFrame()
 }
 bool filming() { return s_filmFrames > 0; }
 unsigned int fpsCap(unsigned int limit) { return fast() && s_fast > 0 ? 60u * s_fast : limit; }
+double fps(double measured) { return fast() && s_fast > 0 ? 60.0 : measured; }
+Looking::Looking() { sam_test_looking = 1; }
+Looking::~Looking() { sam_test_looking = 0; }
 Lobby lobbyRole() { return s_active ? s_lobbyRole : Lobby::None; }
 const std::string& joinAddress() { return s_joinAddress; }
 bool seesScreen() { return s_active && s_probe == "screen"; }

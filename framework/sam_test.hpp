@@ -112,6 +112,10 @@ namespace SAMTest
 	bool fast();
 	double frameMs(double realMs);
 	unsigned int fpsCap(unsigned int limit);
+	double fps(double measured);
+	// Around the only picture a test needs drawn, the one that finds the thing under the cursor (GO_GetPixelU32). The test
+	// tools read it by its name, sam_test_looking, and skip the drawing of all the others.
+	struct Looking { Looking(); ~Looking(); };
 	// -samtestrecord: the film's name, empty without it; and one finished frame, from GO_SwapBuffers.
 	const std::string& film();
 	void filmFrame();

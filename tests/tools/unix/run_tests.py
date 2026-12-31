@@ -7,7 +7,8 @@
   --work DIR    where the copies' own folders go (default: ./sam-tests)
   --copies N    how many games at once (default 4)
   --only TEXT   only the lines with TEXT in them (a regular expression);   --repeat N;   --also LIST
-  --draw        really draw every picture (Linux; slower)
+  --patience N  a slow computer: N times the usual time limits
+  --draw        really draw every picture (much slower)
   --list FILE   only the lines that are in this file too
   --speed N     how many times faster than real time (default 100: as fast as it goes)
 
@@ -20,7 +21,7 @@ ap = argparse.ArgumentParser()
 for a in ('--game', '--exe'): ap.add_argument(a, required=True)
 ap.add_argument('--libs'); ap.add_argument('--work', default='sam-tests'); ap.add_argument('--copies', type=int, default=4)
 ap.add_argument('--only', default=''); ap.add_argument('--repeat', type=int, default=1); ap.add_argument('--also', action='append', default=[])
-ap.add_argument('--speed', type=int, default=100); ap.add_argument('--draw', action='store_true'); ap.add_argument('--list'); ap.add_argument('--try', dest='tries', action='append', default=[])
+ap.add_argument('--speed', type=int, default=100); ap.add_argument('--draw', action='store_true'); ap.add_argument('--list'); ap.add_argument('--patience', type=int, default=1); ap.add_argument('--try', dest='tries', action='append', default=[])
 opt = ap.parse_args(); GAME, EXE, WORK = (os.path.abspath(p) for p in (opt.game, opt.exe, opt.work)); OUT = os.path.join(WORK, 'results')
 LIBS = os.path.abspath(opt.libs or os.path.dirname(EXE)); os.makedirs(OUT, exist_ok=True)
 BIN = os.path.join(WORK, 'bin'); os.makedirs(BIN, exist_ok=True)   # the log checks say python
@@ -28,8 +29,6 @@ if not shutil.which('python'): shutil.rmtree(BIN); os.makedirs(BIN); os.symlink(
 DEV = os.path.join(WORK, 'dev.dylib' if MAC else 'dev.so')
 subprocess.run([os.environ.get('CC', 'cc'), '-O1', '-w', '-shared', '-fPIC', '-o', DEV, os.path.join(HERE, 'dev.c'), *(['-undefined', 'dynamic_lookup'] if MAC else ['-ldl'])], check=True)
 
-names = '' if MAC else subprocess.run(['nm', '-C', EXE], capture_output=True, text=True).stdout
-at = lambda f: next((l.split()[0] for l in names.splitlines() if f' {f}(' in l), '')
 if MAC:   # as on a player's Mac: an app with the game's data and libraries in it, signed for this Mac after the program was put in
     app = os.path.join(WORK, 'Barony.app', 'Contents'); shutil.rmtree(os.path.dirname(app), ignore_errors=True); os.makedirs(os.path.join(app, 'MacOS'))
     shutil.copy2(EXE, os.path.join(app, 'MacOS', 'Barony')); shutil.copytree(GAME, os.path.join(app, 'Resources')); os.makedirs(os.path.join(app, 'Frameworks'))
@@ -39,9 +38,8 @@ if MAC:   # as on a player's Mac: an app with the game's data and libraries in i
     open(os.path.join(app, 'Info.plist'), 'w').write('<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Barony</string><key>CFBundleIdentifier</key><string>sam.test</string></dict></plist>')
     subprocess.run(['codesign', '--force', '--deep', '--sign', '-', os.path.dirname(app)], check=True)
     GAME = os.path.join(app, 'Resources'); EXE = os.path.join(app, 'MacOS', 'Barony')
-PIXEL, SLIDE = at('GO_GetPixelU32'), at('getFPSScale')
 
-FLAGS = {'--continue': 'continue'}; SILENT = 90
+FLAGS = {'--continue': 'continue'}; SILENT = 90 * opt.patience
 read = lambda p: open(p, encoding='utf-8', errors='replace').read() if os.path.exists(p) else ''
 
 
@@ -57,7 +55,7 @@ class Copy:
             if os.path.exists(os.path.join(at, f)) and not os.path.exists(os.path.join(self.dir, f)): shutil.copy2(os.path.join(at, f), os.path.join(self.dir, f))
 
     def start(self, mods, args, speed, more):
-        args = list(args) + ([] if '--timeout' in args else ['--timeout', '180'])
+        args = list(args) + ([] if '--timeout' in args else ['--timeout', '180']); i = args.index('--timeout') + 1; args[i] = str(int(args[i]) * opt.patience)
         cmd = [EXE, '-samtest=' + mods, '-windowed', '-size=640x480', f'-samtestfast={speed}']; self.limit = 180
         while args:
             a = args.pop(0)
@@ -65,10 +63,10 @@ class Copy:
             cmd.append('-samtest' + (FLAGS[a] if a in FLAGS else a[2:] + '=' + args.pop(0)))
         for f in ('sam_log.txt', 'log.txt'):
             if os.path.exists(os.path.join(self.dir, f)): os.remove(os.path.join(self.dir, f))
-        env = dict(os.environ, HOME=self.home, SDL_AUDIODRIVER='dummy', SteamAppId='371970', **more); env.pop('WAYLAND_DISPLAY', None)
+        env = dict(os.environ, HOME=self.home, SDL_AUDIODRIVER='dummy', SteamAppId='371970', SAMLP_DRAW=str(int(opt.draw)), **more); env.pop('WAYLAND_DISPLAY', None)
         if MAC: env.update(DYLD_INSERT_LIBRARIES=DEV)
         else:   # a screen of its own that nobody sees, drawn by the processor
-            env.update(LD_LIBRARY_PATH=LIBS + os.pathsep + env.get('LD_LIBRARY_PATH', ''), LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', SDL_VIDEODRIVER='x11', SAMLP_PIXEL='' if opt.draw else PIXEL, SAMLP_SLIDE=SLIDE if speed else '')
+            env.update(LD_LIBRARY_PATH=LIBS + os.pathsep + env.get('LD_LIBRARY_PATH', ''), LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', SDL_VIDEODRIVER='x11')
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 640x480x24', 'env', 'LD_PRELOAD=' + DEV, *cmd]
         self.began = time.time(); self.out = open(os.path.join(self.home, 'out.txt'), 'w+')
         self.p = subprocess.Popen(cmd, cwd=GAME, env=env, stdout=self.out, stderr=subprocess.STDOUT, start_new_session=True)

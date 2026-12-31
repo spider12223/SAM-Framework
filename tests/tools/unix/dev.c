@@ -4,9 +4,8 @@
      SAMLP_LATE=<tag>:<count>   the first sends of that one message are thrown away, so it comes late
      SAMLP_EAT=<text>           the message with that text in it is lost for good, every retry of it too
      SAMLP_PAIR=<file>:<0 host, 1 joiner>   neither copy gets more than two frames ahead of the other
-     SAMLP_PIXEL=<hex>          Linux: where GO_GetPixelU32 is in the program. Then only what it draws, to find the thing
-                                under the cursor, is really drawn: no graphics card, and nobody looks
-     SAMLP_SLIDE=<hex>          the same for getFPSScale: windows slide in game time */
+     SAMLP_DRAW=1               draw every picture. Without it only the one that finds the thing under the cursor is drawn (the
+                                game says when: sam_test_looking), because nobody looks and there may be no graphics card */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -93,78 +92,34 @@ static int lost(const char* b, size_t n) {
 	return 0;
 }
 
-struct SDL_Window;
-#ifdef __APPLE__
-void SDL_GL_SwapWindow(struct SDL_Window*);
-static void my_swap(struct SDL_Window* w) { SDL_GL_SwapWindow(w); frame(); }
-static int my_bind(int s, const struct sockaddr* a, socklen_t n) { return bind_here(s, a, n, bind); }
-static ssize_t my_sendto(int s, const void* b, size_t n, int f, const struct sockaddr* to, socklen_t tn) { return to && lost(b, n) ? (ssize_t)n : sendto(s, b, n, f, to, tn); }
-#define INSTEAD(mine, theirs) __attribute__((used, section("__DATA,__interpose"))) static const struct { const void *a, *b; } _##mine = { (const void*)mine, (const void*)theirs };
-INSTEAD(my_swap, SDL_GL_SwapWindow) INSTEAD(my_bind, bind) INSTEAD(my_sendto, sendto)
-#else
-static int skipping, looking;
-typedef unsigned (*Pixel)(int, int, void*);
-static Pixel pixel;
-static unsigned under_cursor(int x, int y, void* camera) { unsigned uid; looking = 1; uid = pixel(x, y, camera); looking = 0; return uid; }
-/* windows slide by the measured frame rate; here a frame is always 1/60 s of game, however fast it is drawn */
-static double slide(double at_fps) { return at_fps / 60; }
+/* ---- only the picture a test needs is drawn ---- */
+static int seen(void) {
+	static volatile int* looking; static int asked_;
+	if (!asked_) { const char* v = getenv("SAMLP_DRAW"); asked_ = 1; looking = v && atoi(v) ? NULL : (volatile int*)dlsym(RTLD_DEFAULT, "sam_test_looking"); }
+	return !looking || *looking;
+}
 
-static char *base, *from, *to;
-static int find_program(void) {
-	FILE* maps; char line[512], how[8], exe[400], self[400]; unsigned long a, b; ssize_t k = readlink("/proc/self/exe", self, sizeof self - 1);
-	if (k < 0 || !(maps = fopen("/proc/self/maps", "r"))) return 0;
-	self[k] = 0;
-	while (fgets(line, sizeof line, maps)) {
-		exe[0] = 0; if (sscanf(line, "%lx-%lx %7s %*s %*s %*s %399[^\n]", &a, &b, how, exe) < 3 || strcmp(exe, self)) continue;
-		if (!base) base = (char*)a;
-		if (strchr(how, 'x')) { if (!from) from = (char*)a; to = (char*)b; }
-	}
-	fclose(maps); return base && from;
-}
-/* every "call <it>" in the program calls mine instead; how many there were */
-static int calls(char* it, void* mine) {
-	char *near_exe = NULL, *p; int n = 0, d;
-	for (p = base - 0x100000; !near_exe && p > base - 0x40000000; p -= 0x100000) {
-		near_exe = mmap(p, 4096, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-		if (near_exe == MAP_FAILED) near_exe = NULL;
-	}
-	if (!near_exe || mprotect(from, to - from, PROT_READ | PROT_WRITE | PROT_EXEC)) return 0;
-	memcpy(near_exe, "\x48\xB8", 2); memcpy(near_exe + 2, &mine, 8); memcpy(near_exe + 10, "\xFF\xE0", 2);   /* mov rax, mine; jmp rax */
-	for (p = from; p < to - 5; ++p) {
-		if (*p != (char)0xE8 && *p != (char)0xE9) continue;
-		memcpy(&d, p + 1, 4); if (p + 5 + d != it) continue;
-		d = (int)(near_exe - (p + 5)); memcpy(p + 1, &d, 4); ++n;
-	}
-	mprotect(from, to - from, PROT_READ | PROT_EXEC); return n;
-}
-static void take_over(void) {
-	const char *v = getenv("SAMLP_PIXEL"), *w = getenv("SAMLP_SLIDE"); int n = 0, m = 0;
-	if (!find_program()) return;
-	if (v && *v) { pixel = (Pixel)(base + strtoul(v, NULL, 16)); n = calls((char*)pixel, (void*)under_cursor); skipping = n > 0; }
-	if (w && *w) m = calls(base + strtoul(w, NULL, 16), (void*)slide);
-	fprintf(stderr, "dev: drawing is skipped, %d places look under the cursor; %d places slide\n", n, m);
-}
-void glDrawArrays(unsigned what, int first, int count) {
-	static void (*real)(unsigned, int, int); if (!real) real = dlsym(RTLD_NEXT, "glDrawArrays");
-	if (!skipping || looking) real(what, first, count);
-}
-void glClear(unsigned what) {
-	static void (*real)(unsigned); if (!real) real = dlsym(RTLD_NEXT, "glClear");
-	if (!skipping || looking) real(what);
-}
-void glBlitFramebuffer(int a, int b, int c, int d, int e, int f, int g, int h, unsigned what, unsigned how) {
-	static void (*real)(int, int, int, int, int, int, int, int, unsigned, unsigned); if (!real) real = dlsym(RTLD_NEXT, "glBlitFramebuffer");
-	if (!skipping || looking) real(a, b, c, d, e, f, g, h, what, how);
-}
-void SDL_GL_SwapWindow(struct SDL_Window* w) {
-	static void (*real)(struct SDL_Window*); if (!real) { real = dlsym(RTLD_NEXT, "SDL_GL_SwapWindow"); take_over(); }
-	if (!skipping || frames % 64 == 0) real(w);
-	frame();
-}
-int bind(int s, const struct sockaddr* a, socklen_t n) { return bind_here(s, a, n, dlsym(RTLD_NEXT, "bind")); }
+struct SDL_Window;
+void glDrawArrays(unsigned, int, int); void glClear(unsigned); void glBlitFramebuffer(int, int, int, int, int, int, int, int, unsigned, unsigned);
+void SDL_GL_SwapWindow(struct SDL_Window*);
+#ifdef __APPLE__
+static void my_draw(unsigned what, int first, int count) { if (seen()) glDrawArrays(what, first, count); }
+static void my_clear(unsigned what) { if (seen()) glClear(what); }
+static void my_blit(int a, int b, int c, int d, int e, int f, int g, int h, unsigned what, unsigned how) { if (seen()) glBlitFramebuffer(a, b, c, d, e, f, g, h, what, how); }
+static void my_swap(struct SDL_Window* w) { if (seen() || frames % 64 == 0) SDL_GL_SwapWindow(w); frame(); }
+static int my_bind(int s, const struct sockaddr* a, socklen_t n) { return bind_here(s, a, n, bind); }
+static ssize_t my_sendto(int s, const void* b, size_t n, int f, const struct sockaddr* to, socklen_t tn) { return to && to->sa_family == AF_INET && lost(b, n) ? (ssize_t)n : sendto(s, b, n, f, to, tn); }
+#define INSTEAD(mine, theirs) __attribute__((used, section("__DATA,__interpose"))) static const struct { const void *a, *b; } _##mine = { (const void*)mine, (const void*)theirs };
+INSTEAD(my_draw, glDrawArrays) INSTEAD(my_clear, glClear) INSTEAD(my_blit, glBlitFramebuffer) INSTEAD(my_swap, SDL_GL_SwapWindow) INSTEAD(my_bind, bind) INSTEAD(my_sendto, sendto)
+#else
+#define THEIRS(name) static __typeof__(name)* real; if (!real) real = dlsym(RTLD_NEXT, #name)
+void glDrawArrays(unsigned what, int first, int count) { THEIRS(glDrawArrays); if (seen()) real(what, first, count); }
+void glClear(unsigned what) { THEIRS(glClear); if (seen()) real(what); }
+void glBlitFramebuffer(int a, int b, int c, int d, int e, int f, int g, int h, unsigned what, unsigned how) { THEIRS(glBlitFramebuffer); if (seen()) real(a, b, c, d, e, f, g, h, what, how); }
+void SDL_GL_SwapWindow(struct SDL_Window* w) { THEIRS(SDL_GL_SwapWindow); if (seen() || frames % 64 == 0) real(w); frame(); }
+int bind(int s, const struct sockaddr* a, socklen_t n) { THEIRS(bind); return bind_here(s, a, n, real); }
 ssize_t sendto(int s, const void* b, size_t n, int f, const struct sockaddr* to, socklen_t tn) {
-	static ssize_t (*real)(int, const void*, size_t, int, const struct sockaddr*, socklen_t); if (!real) real = dlsym(RTLD_NEXT, "sendto");
-	if (to && to->sa_family == AF_INET && lost(b, n)) return (ssize_t)n;
+	THEIRS(sendto); if (to && to->sa_family == AF_INET && lost(b, n)) return (ssize_t)n;
 	return real(s, b, n, f, to, tn);
 }
 #endif

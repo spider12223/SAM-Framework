@@ -71,7 +71,7 @@ jobs:
           - { os: macos-15, get: mac, program: barony-macos, copies: 2 }          # Apple Silicon
           - { os: macos-15-intel, get: mac, program: barony-macos, copies: 2 }    # Intel
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -90,7 +90,7 @@ jobs:
         run: |
           chmod 755 "play/${{ matrix.program }}"; [ ! -f play/libfmod.so ] || ln -sf libfmod.so play/libfmod.so.13
           [ ! -f play/libs.tgz ] || tar -xzf play/libs.tgz -C play
-          python3 tests/tools/unix/run_tests.py --game deps/hollow --exe "play/${{ matrix.program }}" --work work --copies ${{ matrix.copies }} --list tests/tools/unix/hollow_tests.txt
+          python3 tests/tools/unix/run_tests.py --game deps/hollow --exe "play/${{ matrix.program }}" --work work --copies ${{ matrix.copies }} --patience 4 --list tests/tools/unix/hollow_tests.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'results-${{ matrix.os }}', path: work/results }
