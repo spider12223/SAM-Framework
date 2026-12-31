@@ -53,7 +53,7 @@ jobs:
         run: bash SAM-Framework/tools/unix/parts.sh deps
         env: { CI_KEY: '${{ secrets.CI_KEY }}' }
       - name: Build, for Apple Silicon and for Intel
-        run: bash SAM-Framework/tools/unix/build_mac.sh out
+        run: NINJA_FLAGS="-k 0" bash SAM-Framework/tools/unix/build_mac.sh out   # every error at once
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: out/barony-macos }
       - uses: actions/upload-artifact@v4
