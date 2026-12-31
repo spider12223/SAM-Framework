@@ -75,10 +75,13 @@
 static const char* MOD = "TEST";
 
 
+extern "C"
+{
 #ifndef _WIN32
-__attribute__((visibility("default"), used))
+	__attribute__((visibility("default"), used))
 #endif
-extern "C" volatile int sam_test_looking = 0;
+	volatile int sam_test_looking = 0;
+}
 
 namespace SAMTest
 {
