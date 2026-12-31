@@ -30,6 +30,15 @@ subprocess.run([os.environ.get('CC', 'cc'), '-O1', '-w', '-shared', '-fPIC', '-o
 
 names = '' if MAC else subprocess.run(['nm', '-C', EXE], capture_output=True, text=True).stdout
 at = lambda f: next((l.split()[0] for l in names.splitlines() if f' {f}(' in l), '')
+if MAC:   # as on a player's Mac: an app with the game's data and libraries in it, signed for this Mac after the program was put in
+    app = os.path.join(WORK, 'Barony.app', 'Contents'); shutil.rmtree(os.path.dirname(app), ignore_errors=True); os.makedirs(os.path.join(app, 'MacOS'))
+    shutil.copy2(EXE, os.path.join(app, 'MacOS', 'Barony')); shutil.copytree(GAME, os.path.join(app, 'Resources')); os.makedirs(os.path.join(app, 'Frameworks'))
+    for n in os.listdir(LIBS):
+        if n.endswith('.dylib') and n != os.path.basename(DEV): shutil.copy2(os.path.join(LIBS, n), os.path.join(app, 'Frameworks', n))
+        elif n.endswith('.framework'): shutil.copytree(os.path.join(LIBS, n), os.path.join(app, 'Frameworks', n), symlinks=True)
+    open(os.path.join(app, 'Info.plist'), 'w').write('<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Barony</string><key>CFBundleIdentifier</key><string>sam.test</string></dict></plist>')
+    subprocess.run(['codesign', '--force', '--deep', '--sign', '-', os.path.dirname(app)], check=True)
+    GAME = os.path.join(app, 'Resources'); EXE = os.path.join(app, 'MacOS', 'Barony')
 PIXEL, SLIDE = at('GO_GetPixelU32'), at('getFPSScale')
 
 FLAGS = {'--continue': 'continue'}; SILENT = 90
@@ -57,7 +66,7 @@ class Copy:
         for f in ('sam_log.txt', 'log.txt'):
             if os.path.exists(os.path.join(self.dir, f)): os.remove(os.path.join(self.dir, f))
         env = dict(os.environ, HOME=self.home, SDL_AUDIODRIVER='dummy', SteamAppId='371970', **more); env.pop('WAYLAND_DISPLAY', None)
-        if MAC: env.update(DYLD_INSERT_LIBRARIES=DEV, DYLD_LIBRARY_PATH=LIBS, DYLD_FRAMEWORK_PATH=LIBS)
+        if MAC: env.update(DYLD_INSERT_LIBRARIES=DEV)
         else:   # a screen of its own that nobody sees, drawn by the processor
             env.update(LD_LIBRARY_PATH=LIBS + os.pathsep + env.get('LD_LIBRARY_PATH', ''), LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2', SDL_VIDEODRIVER='x11', SAMLP_PIXEL='' if opt.draw else PIXEL, SAMLP_SLIDE=SLIDE if speed else '')
             cmd = ['xvfb-run', '-a', '-s', '-screen 0 640x480x24', 'env', 'LD_PRELOAD=' + DEV, *cmd]
@@ -77,6 +86,7 @@ class Copy:
         # The game's own crash handler prints the calls and ends with code 0.
         if 'Caught segfault' in said or 'dumping stack' in said: code = 139; bad += ['CRASHED: ' + ' < '.join(re.findall(r'(\S+\([^)]*\)|\S+\[0x[0-9a-f]+\])', said)[:14])]
         elif 'TEST    ] Test run finished' not in text and not code: code = 3; bad += ['it ended without a verdict: ' + ' | '.join(said.splitlines()[-4:])[:400]]
+        if code and not text: bad += ['it said: ' + ' | '.join(l for l in said.splitlines() if l.strip())[-500:]]
         if code: bad += re.findall(r'(?:failed: |FAIL  ).*', text)[:6] + list(dict.fromkeys(re.sub(r'^.*?ERROR\s*', 'log: ', l) for l in text.splitlines() if l.startswith('!!!')))[:5]
         note = (re.findall(r'The mod reported (.*)', text) or re.findall(r'RESULT.*', text) or [''])[-1]
         return code, note, bad, text

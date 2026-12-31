@@ -53,11 +53,13 @@ jobs:
         run: bash SAM-Framework/tools/unix/parts.sh deps
         env: { CI_KEY: '${{ secrets.CI_KEY }}' }
       - name: Build, for Apple Silicon and for Intel
-        run: NINJA_FLAGS="-k 0" bash SAM-Framework/tools/unix/build_mac.sh out   # every error at once
+        run: |
+          NINJA_FLAGS="-k 0" bash SAM-Framework/tools/unix/build_mac.sh out   # every error at once
+          tar -czf out/libs.tgz -C out/libs .   # an artifact forgets the links inside a framework
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: out/barony-macos }
       - uses: actions/upload-artifact@v4
-        with: { name: mac-stand-ins, path: out/libs }
+        with: { name: mac-stand-ins, path: out/libs.tgz }
 
   play:
     needs: [linux, mac]
@@ -86,7 +88,8 @@ jobs:
         run: bash installer/unix/test.sh
       - name: Play
         run: |
-          chmod 755 "play/${{ matrix.program }}"
+          chmod 755 "play/${{ matrix.program }}"; [ ! -f play/libfmod.so ] || ln -sf libfmod.so play/libfmod.so.13
+          [ ! -f play/libs.tgz ] || tar -xzf play/libs.tgz -C play
           python3 tests/tools/unix/run_tests.py --game deps/hollow --exe "play/${{ matrix.program }}" --work work --copies ${{ matrix.copies }} --list tests/tools/unix/hollow_tests.txt
       - uses: actions/upload-artifact@v4
         if: always()
