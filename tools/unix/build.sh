@@ -10,7 +10,7 @@ deps="${DEPS:-$src/../deps}"; deps="$(cd "$deps" && pwd)"; mac=; [ "$(uname)" = 
 export OPTIMIZATION_LEVEL="${OPTIMIZATION_LEVEL:--O2}"
 mkdir -p "$out/first"; echo 'int none;' > "$out/first/none.c"
 for l in fmod steam_api; do [ -f "$out/first/lib$l.$lib" ] || ${CC:-cc} -shared -fPIC -o "$out/first/lib$l.$lib" "$out/first/none.c"; done
-configure() { cmake -S "$src" -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTEAMWORKS_ENABLED=1 -DGAME_ENABLED=1 -DEDITOR_ENABLED=0 -DFMOD_ENABLED=ON \
+configure() { cmake -S "$src" -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTEAMWORKS_ENABLED=1 -DGAME_ENABLED=1 -DEDITOR_ENABLED=0 -DFMOD_ENABLED=ON -DCMAKE_SKIP_RPATH=ON \
 	-DFMOD_INCLUDE_DIR="$deps/fmod/inc" -DFMOD_LIBRARY="$1/libfmod.$lib" -DSTEAMWORKS_INCLUDE_DIR="$deps/steam/public" \
 	-DSTEAMWORKS_LIBRARY="$1/libsteam_api.$lib" -DSTEAMWORKS_LIBRARIES="$1/libsteam_api.$lib" ${SAM_CMAKE:-} > "$out/cmake.log" 2>&1 || { tail -25 "$out/cmake.log"; exit 1; }; }
 # Twice: the compiled files say which functions of FMOD and Steam the program needs, and the stand-ins are made from that.
